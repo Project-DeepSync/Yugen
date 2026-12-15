@@ -37,7 +37,7 @@
 | App | Platform | Status | Download |
 | --- | --- | --- | --- |
 | [**Yugen**](android) | Android | Beta (stable 0.1.0 is also available) | [Releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true) |
-| [**ShinYomi**](https://github.com/Project-DeepSync/Shinyomi) | Linux, Windows, macOS | Alpha | [Releases](https://github.com/Project-DeepSync/Shinyomi/releases) |
+| [**ShinYomi**](https://github.com/Project-DeepSync/Shinyomi) | Linux, Windows, macOS | Stable (0.1.0) | [Releases](https://github.com/Project-DeepSync/Shinyomi/releases) |
 
 **The desktop apps moved.** Shinkai (Linux) and Yomi (Windows) are no longer developed here. They were merged into **ShinYomi**, a single Rust app with a repository of its own, which has both looks built in. Their old releases stay on this repository's Releases page.
 
