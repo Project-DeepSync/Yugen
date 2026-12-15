@@ -1,26 +1,24 @@
 <p align="center">
-  <img src="android/assets/app-icon.png" alt="DeepSync app icon" width="112" />
+  <img src="android/assets/app-icon.png" alt="Yugen app icon" width="112" />
 </p>
 
-<h1 align="center">DeepSync</h1>
+<h1 align="center">Yugen</h1>
 
 <p align="center">
-  One project, one app per platform: a manga, light-novel and anime reader with tracker sync (AniList, MyAnimeList, MangaBaka).<br />
-  <strong>Yugen</strong> for Android, <strong>Shinkai</strong> for Linux, <strong>Yomi</strong> for Windows.
+  A manga, light-novel and anime reader for Android with tracker sync (AniList, MyAnimeList, MangaBaka).<br />
+  Part of the DeepSync project. The desktop app is <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>ShinYomi</strong></a>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><strong>Android (Yugen)</strong></a>
+  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><strong>Download</strong></a>
   |
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=shinkai-v&expanded=true"><strong>Linux (Shinkai)</strong></a>
-  |
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=yomi-v&expanded=true"><strong>Windows (Yomi)</strong></a>
+  <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>Desktop (ShinYomi)</strong></a>
   |
   <a href="https://discord.gg/ydkG7qAG3B"><strong>Discord</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?include_prereleases&style=for-the-badge&logo=github&label=latest"></a>
+  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><img alt="Yugen release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=android-v*&include_prereleases&style=for-the-badge&logo=android&logoColor=white&label=Yugen"></a>
   <a href="https://github.com/Arthurpendragon9876/DeepSync/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Arthurpendragon9876/DeepSync/total?style=for-the-badge&logo=github&label=downloads"></a>
   <a href="https://github.com/Arthurpendragon9876/DeepSync/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arthurpendragon9876/DeepSync?style=for-the-badge&logo=github"></a>
   <a href="https://discord.gg/ydkG7qAG3B"><img alt="Join the Discord" src="https://img.shields.io/badge/discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
@@ -28,30 +26,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><img alt="Yugen release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=android-v*&include_prereleases&style=for-the-badge&logo=android&logoColor=white&label=Yugen"></a>
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=shinkai-v&expanded=true"><img alt="Shinkai release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=shinkai-v*&include_prereleases&style=for-the-badge&logo=linux&logoColor=white&label=Shinkai"></a>
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=yomi-v&expanded=true"><img alt="Yomi release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=yomi-v*&include_prereleases&style=for-the-badge&logo=windows&logoColor=white&label=Yomi"></a>
-</p>
-
-<p align="center">
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
-  <img alt="Linux" src="https://img.shields.io/badge/Linux-AppImage%20%7C%20deb%20%7C%20pacman-FCC624?style=for-the-badge&logo=linux&logoColor=black">
-  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white">
   <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
-  <img alt="Electron" src="https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white">
 </p>
 
 ## About
 
-**DeepSync** is the project. Each platform gets its own app with its own name:
+**Yugen** is the Android app of the DeepSync project. It is free and open source, and it does not include any content: sources come from extensions and repositories that you add yourself.
 
 | App | Platform | Status | Download |
 | --- | --- | --- | --- |
 | [**Yugen**](android) | Android | Beta (stable 0.1.0 is also available) | [Releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true) |
-| [**Shinkai**](desktop/shinkai) | Linux | Beta | [Releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=shinkai-v&expanded=true) |
-| [**Yomi**](desktop/yomi) | Windows | Beta | [Releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=yomi-v&expanded=true) |
+| [**ShinYomi**](https://github.com/Project-DeepSync/Shinyomi) | Linux, Windows, macOS | Alpha | [Releases](https://github.com/Project-DeepSync/Shinyomi/releases) |
 
-All three are free and open source. None of them includes any content: sources come from extensions and repositories that you add yourself.
+**The desktop apps moved.** Shinkai (Linux) and Yomi (Windows) are no longer developed here. They were merged into **ShinYomi**, a single Rust app with a repository of its own, which has both looks built in. Their old releases stay on this repository's Releases page.
 
 Please give the repo a star if you like the project. It helps more people find it.
 
@@ -76,32 +64,15 @@ Please give the repo a star if you like the project. It helps more people find i
   <sub>Yugen (Android): anime player</sub>
 </p>
 
-<p align="center">
-  <img src="desktop/shinkai/docs/home.jpg" alt="Shinkai home" width="48%" />
-  <img src="desktop/yomi/docs/home.jpg" alt="Yomi home" width="48%" />
-</p>
-
-<p align="center">
-  <sub>Shinkai (Linux) | Yomi (Windows)</sub>
-</p>
-
 ## Highlights
 
-- Manga, webtoon, light-novel and anime in one project, with the same Home layout, themes and tracker behaviour on every platform.
+- Manga, webtoon, light-novel and anime in one app, with tracker behaviour shared with the desktop app.
 - Tracking with AniList, MyAnimeList and MangaBaka. Progress is never moved backwards, so syncing twice or from two devices is safe.
-- **Yugen:** extension engine for Mihon, Tsundoku and Aniyomi APK extensions and LNReader JS plugins, EPUB import, GitHub, Dropbox and WebDAV sync, local backup and restore (Kotatsu, Mihon and Anikku backups), widgets and app lock.
-- **Shinkai:** Seanime-style layout, 13 colour themes (light and dark), local library scanner, built-in player or mpv, EPUB and manga readers.
-- **Yomi:** Windows 11 look (Mica backdrop, native caption buttons), per-user installer with Java and the extension bridge bundled, taskbar progress, jump list and tray.
+- Extension engine for Mihon, Tsundoku and Aniyomi APK extensions and LNReader JS plugins, EPUB import, GitHub, Dropbox and WebDAV sync, local backup and restore (Kotatsu, Mihon and Anikku backups), widgets and app lock.
+- Works with ShinYomi on desktop: favourites, categories, history and AniList links can travel between the two.
 - Free and open source under the GPLv3 license.
 
-<details>
-<summary><strong>More about each app</strong></summary>
-
-- **Yugen (Android):** full details, features and the project structure are in [`android/README.md`](android/README.md). The release history is in [`android/CHANGELOG.md`](android/CHANGELOG.md).
-- **Shinkai (Linux):** [`desktop/shinkai/README.md`](desktop/shinkai/README.md) covers running from source, themes, packages and what each part does.
-- **Yomi (Windows):** [`desktop/yomi/README.md`](desktop/yomi/README.md) covers the installer, the bundled Java runtime and the Windows-specific features.
-
-</details>
+Full details, features and the project structure are in [`android/README.md`](android/README.md). The release history is in [`android/CHANGELOG.md`](android/CHANGELOG.md).
 
 ## Install
 
@@ -111,24 +82,13 @@ Please give the repo a star if you like the project. It helps more people find i
 2. Install it on an Android 8.0+ device. Android may ask you to allow installs from your browser or file manager. That is normal for APKs downloaded outside the Play Store.
 3. Open **Explore > Manage**, add an extension repository, install the extensions you want and start reading.
 
-### Linux (Shinkai)
+### Desktop (ShinYomi)
 
-1. Open the [Shinkai releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=shinkai-v&expanded=true) and pick a package:
-   - **AppImage:** `chmod +x Shinkai-*.AppImage && ./Shinkai-*.AppImage`
-   - **Arch / CachyOS:** `sudo pacman -U shinkai-*.pacman`
-   - **Debian / Ubuntu:** `sudo apt install ./shinkai_*.deb`
-   - **tar.gz:** unpack it anywhere and run the executable inside.
-2. If the AppImage stops with a sandbox error on your distro, start it with `--no-sandbox`.
-
-### Windows (Yomi)
-
-1. Open the [Yomi releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=yomi-v&expanded=true) and download `Yomi-Setup-*.exe`.
-2. Run it. The installer is per-user, so it does not ask for administrator rights. It is **unsigned**, so Windows SmartScreen may show a warning: choose **More info > Run anyway**.
-3. Java and the extension bridge are inside the installer, so extensions work without installing anything else.
+Download ShinYomi for Windows, macOS or Linux from the [ShinYomi releases](https://github.com/Project-DeepSync/Shinyomi/releases).
 
 ## Backups between apps
 
-The Android app and the desktop apps use different backup formats for now. Favourites, categories and history can be moved from Android to Shinkai (for titles that are tracked with AniList), and progress stays in step through AniList itself. The details and the limits are in [docs/BACKUP.md](docs/BACKUP.md).
+Yugen and ShinYomi use different backup formats. Favourites, categories and history can move between them (for titles that are tracked with AniList), and progress stays in step through AniList itself. ShinYomi can read a Yugen backup and write one that Yugen restores. The details and the limits are in [docs/BACKUP.md](docs/BACKUP.md).
 
 ## Star History
 
@@ -142,8 +102,11 @@ The Android app and the desktop apps use different backup formats for now. Favou
 
 ## FAQ
 
-### What is the difference between DeepSync, Yugen, Shinkai and Yomi?
-> DeepSync is the project. Yugen is its Android app, Shinkai its Linux app and Yomi its Windows app.
+### What is the difference between DeepSync, Yugen and ShinYomi?
+> DeepSync is the project. Yugen is its Android app. ShinYomi is its desktop app for Linux, Windows and macOS, in [its own repository](https://github.com/Project-DeepSync/Shinyomi).
+
+### What happened to Shinkai and Yomi?
+> They were merged into ShinYomi, which has both looks built in. They are no longer developed in this repository.
 
 ### Do the apps include manga, novels or anime?
 > No. They do not include any built-in content. Sources come from external extensions, plugins and repositories added by users.
@@ -152,10 +115,7 @@ The Android app and the desktop apps use different backup formats for now. Favou
 > Yes. All of them are free and open source under the GPLv3 license.
 
 ### How do updates work?
-> Releases are published on GitHub, one per platform, tagged `android-v...`, `shinkai-v...` and `yomi-v...`. Download the newest one for your platform from the Releases page. Releases marked **Pre-release** are betas.
-
-### Why does Windows warn me when I install Yomi?
-> The installer is not code-signed yet. Choose **More info > Run anyway**.
+> Releases are published on GitHub, tagged `android-v...`. Download the newest one from the Releases page. Releases marked **Pre-release** are betas.
 
 ### Can I contribute?
 > Yes. Pull requests for patches, fixes and new features are welcome.
@@ -165,32 +125,25 @@ The Android app and the desktop apps use different backup formats for now. Favou
 ```plaintext
 DeepSync/
 ├── android/           # Yugen: the Android app (Kotlin, Jetpack Compose, Gradle)
-├── desktop/
-│   ├── shinkai/       # Linux app (Electron)
-│   └── yomi/          # Windows app (Electron)
-├── docs/              # Cross-app documentation (backups)
-└── .github/workflows/ # One workflow per build: android-*, shinkai-linux, yomi-windows
+├── docs/              # Documentation (backups, sync, glossary)
+└── .github/workflows/ # Android builds and tests
 ```
 
 ## GitHub Actions
 
-Each build has its own workflow and its own tag prefix, so releasing one never starts another.
+Each Android build has its own workflow, and releases are tagged `android-v<version>`.
 
 | Workflow | When it runs | Output |
 | --- | --- | --- |
 | `android-preview.yml` | manually | preview APK artifact |
 | `android-release.yml` | manually (enter a version such as `0.1.2-beta.1`) | GitHub release `android-v<version>` with the APK. A version with a suffix is published as a pre-release |
-| `shinkai-linux.yml` | manually, or tag `shinkai-v*` | Linux packages as an artifact, pre-release on tag |
-| `yomi-windows.yml` | manually, or tag `yomi-v*` | Windows installer as an artifact, release on tag |
 | `backup-bridge-test.yml` | pull requests touching the backup converter | test run |
-
-A Shinkai or Yomi tag must match the `version` in that app's `package.json`, or the build stops. For example: `git tag shinkai-v0.4.15 && git push origin shinkai-v0.4.15`.
 
 ## Contribute
 
 1. Fork the repository.
 2. Create a focused branch for your change.
-3. Build the part you are changing: `cd android && ./gradlew :app:assembleDebug`, or `cd desktop/shinkai && npm ci && npm start` (the same in `desktop/yomi`).
+3. Build and test: `cd android && ./gradlew :app:assembleDebug`. Desktop changes belong in the [ShinYomi repository](https://github.com/Project-DeepSync/Shinyomi).
 4. For user-visible Android changes, add a line to the unreleased section of `android/CHANGELOG.md`.
 5. Open a Pull Request with a short explanation of what changed.
 
