@@ -98,7 +98,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			headerBrand.setOnClickListener { showYugenPreferences() }
 			headerSettings.setOnClickListener { router.openSettings() }
 			headerBell.setOnClickListener { router.openMangaUpdates() }
-			headerMode.setOnClickListener { cycleMode(it) }
+			headerMode.setOnClickListener { if (config.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU) showModeMenu(it) else cycleMode(it) }
 			headerMode.setOnLongClickListener { showModeMenu(it); true }
 			headerSearch.setOnClickListener {
 				(activity as? androidx.appcompat.app.AppCompatActivity)?.onSupportNavigateUp()
@@ -123,6 +123,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		// Card and Spotlight
 		with(binding.heroAlt) {
 			cardRoot.setOnClickListener(open)
+			edgeRoot.setOnClickListener(open)
+			buttonCardArtMode.setOnClickListener {
+				viewModel.setCardBannerArt(!config.cardBannerArt)
+			}
 			// Swipe the Card banner sideways to move through the titles: left = next, right = previous
 			val density = resources.displayMetrics.density
 			val swipe = android.view.GestureDetector(
@@ -183,7 +187,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				while (true) {
 					delay(HERO_INTERVAL_MS)
-					if (heroItems.size > 1 && config.autoRotate && config.banner != HomeBannerStyle.SPOTLIGHT) promote(1)
+					if (heroItems.size > 1 && config.autoRotate && effectiveBanner(config) != HomeBannerStyle.SPOTLIGHT) promote(1)
 				}
 			}
 		}
@@ -197,13 +201,17 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 	override fun onResume() {
 		super.onResume()
 		// Home draws its own header, so the activity's top bar (settings, search, overflow) steps aside
-		if (!isHidden) syncMainAppBar()
+		if (!isHidden) {
+			syncMainAppBar()
+			currentHero()?.let { (activity as? MainActivity)?.updateYugenCover(it.coverUrl) }
+		}
 	}
 
 	/** Switching tabs hides this fragment without stopping it, so the bar comes back (or goes) here. */
 	override fun onHiddenChanged(hidden: Boolean) {
 		super.onHiddenChanged(hidden)
 		syncMainAppBar()
+		(activity as? MainActivity)?.updateYugenCover(currentHero()?.coverUrl, visible = !hidden)
 	}
 
 	/**
@@ -211,7 +219,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 	 * then made the old search bar flash for a moment. onStop comes once the other screen has covered it.
 	 */
 	override fun onStop() {
-		(activity as? MainActivity)?.syncAppBarVisibility(forceShow = true)
+		(activity as? MainActivity)?.let {
+			it.syncAppBarVisibility(forceShow = true)
+			it.updateYugenCover(currentHero()?.coverUrl, visible = false)
+		}
 		super.onStop()
 	}
 
@@ -245,6 +256,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		val modeChanged = modeShown != null && (modeShown != state.config.mode || kindShown != state.config.streamingKind)
 		kindShown = state.config.streamingKind
 		config = state.config
+		applyHomeVisualTheme(binding, state.config)
 		renderConfig(binding, state.config)
 		renderHero(binding, state.hero)
 		renderRows(binding, state.rows)
@@ -331,19 +343,72 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 	}
 
+	private fun effectiveBanner(c: HomeConfig): HomeBannerStyle = when (c.visualTheme) {
+		org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN -> c.banner
+		org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU -> when (c.getsuBanner) {
+			org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle.KINETIC -> HomeBannerStyle.CARD
+			org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle.MONOLITH -> HomeBannerStyle.EDGE
+			org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle.BENTO -> HomeBannerStyle.PANELS
+			org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle.CINEMA -> HomeBannerStyle.SPOTLIGHT
+		}
+	}
+
+	private fun applyHomeVisualTheme(binding: FragmentHomeBinding, c: HomeConfig) {
+		val getsu = c.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+		val bg = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.BLACK
+		binding.root.setBackgroundColor(bg)
+		binding.scrollView.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
+		binding.swipeRefreshLayout.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
+		binding.ambientCover.isVisible = !getsu
+		binding.ambientFade.isVisible = !getsu
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !getsu) {
+			binding.ambientCover.setRenderEffect(RenderEffect.createBlurEffect(42f, 42f, Shader.TileMode.CLAMP))
+		} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			binding.ambientCover.setRenderEffect(null)
+		}
+		binding.header.root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+		val accent = if (getsu) android.graphics.Color.rgb(255, 59, 48) else android.graphics.Color.WHITE
+		binding.header.headerMode.setTextColor(if (getsu) accent else android.graphics.Color.WHITE)
+		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach { button ->
+			button.iconTint = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
+			if (getsu) {
+				button.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(18, 18, 21))
+			} else {
+				button.backgroundTintList = null
+			}
+		}
+		binding.header.headerMode.strokeColor = android.content.res.ColorStateList.valueOf(
+			if (getsu) android.graphics.Color.rgb(75, 30, 29) else android.graphics.Color.argb(55, 255, 255, 255),
+		)
+		binding.heroAlt.cardRoot.apply {
+			radius = if (getsu) resources.displayMetrics.density * 4f else resources.displayMetrics.density * 28f
+			strokeWidth = if (getsu) (resources.displayMetrics.density).toInt() else 0
+			strokeColor = android.content.res.ColorStateList.valueOf(
+				if (getsu) android.graphics.Color.rgb(255, 59, 48) else android.graphics.Color.TRANSPARENT,
+			)
+		}
+		binding.heroAlt.textCardBadge.setTextColor(if (getsu) accent else android.graphics.Color.WHITE)
+		binding.heroAlt.textCardTitle.typeface = if (getsu) android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT_BOLD
+		binding.heroAlt.textEdgeBadge.setTextColor(if (getsu) accent else android.graphics.Color.WHITE)
+		binding.heroAlt.textEdgeTitle.typeface = if (getsu) android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT_BOLD
+	}
+
 	private fun renderConfig(binding: FragmentHomeBinding, c: HomeConfig) {
-		val panels = c.banner == HomeBannerStyle.PANELS
+		val panels = effectiveBanner(c) == HomeBannerStyle.PANELS
 		binding.hero.heroRoot.isVisible = panels && heroVisible
 		binding.heroAlt.altRoot.isVisible = !panels && heroVisible
-		binding.heroAlt.cardRoot.isVisible = c.banner == HomeBannerStyle.CARD
-		binding.heroAlt.spotRecycler.isVisible = c.banner == HomeBannerStyle.SPOTLIGHT
+		binding.heroAlt.cardRoot.isVisible = effectiveBanner(c) == HomeBannerStyle.CARD
+		binding.heroAlt.buttonCardArtMode.isVisible = effectiveBanner(c) == HomeBannerStyle.CARD
+		binding.heroAlt.buttonCardArtMode.text = if (c.cardBannerArt) "ART" else "BLUR"
+		binding.heroAlt.edgeRoot.isVisible = effectiveBanner(c) == HomeBannerStyle.EDGE
+		binding.heroAlt.spotRecycler.isVisible = effectiveBanner(c) == HomeBannerStyle.SPOTLIGHT
 	}
 
 	private var heroVisible = true
 
 	private fun renderHero(binding: FragmentHomeBinding, state: HomeSectionState<HeroItem>) {
 		heroVisible = state !is HomeSectionState.Hidden
-		val panels = config.banner == HomeBannerStyle.PANELS
+		val panels = effectiveBanner(config) == HomeBannerStyle.PANELS
 		binding.hero.heroRoot.isVisible = panels && heroVisible
 		binding.heroAlt.altRoot.isVisible = !panels && heroVisible
 		binding.hero.heroProgress.isVisible = panels && state is HomeSectionState.Loading
@@ -373,13 +438,19 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		val n = heroItems.size
 		if (n == 0) return
 		val main = heroItems[heroIndex % n]
+		(activity as? MainActivity)?.updateYugenCover(main.coverUrl)
 		val badge = main.badge ?: getString(R.string.home_trending_badge, (heroIndex % n) + 1)
 		val genre = main.genres.firstOrNull()?.uppercase().orEmpty()
+		if (config.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN) {
+			binding.ambientCover.loadHero(main, banner = false)
+			binding.ambientCover.scaleX = 1.35f
+			binding.ambientCover.scaleY = 1.35f
+		}
 		// The book icon / "Read" is for manga and novels; anime gets a play icon / "Watch".
 		val anime = config.mode == HomeMode.ANIME
 		binding.hero.buttonRead.setImageResource(if (anime) R.drawable.ic_play else R.drawable.ic_read)
 		binding.hero.buttonRead.contentDescription = getString(if (anime) R.string.watch else R.string.read)
-		when (config.banner) {
+		when (effectiveBanner(config)) {
 			HomeBannerStyle.PANELS -> {
 				val hero = binding.hero
 				hero.imageMain.loadHero(main, banner = false)
@@ -396,7 +467,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			}
 
 			HomeBannerStyle.CARD -> with(binding.heroAlt) {
-				imageCardBg.loadBackdrop(main)
+				imageCardBg.loadBackdrop(main, config.cardBannerArt)
 				imageCard.loadHero(main, banner = false)
 				textCardBadge.text = badge + (main.rating?.takeIf { it > 0f }?.let { "   \u2605 " + String.format(java.util.Locale.US, "%.1f", it) }.orEmpty())
 				textCardTitle.text = main.title
@@ -404,6 +475,13 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 				renderDots(dotsCard, n, heroIndex % n)
 			}
 
+			HomeBannerStyle.EDGE -> with(binding.heroAlt) {
+				imageEdge.loadHero(main, banner = true)
+				textEdgeBadge.text = badge
+				textEdgeTitle.text = main.title
+				textEdgeGenre.text = main.genres.take(3).joinToString(" · ")
+				renderDots(dotsEdge, n, heroIndex % n)
+			}
 			HomeBannerStyle.SPOTLIGHT -> Unit // the adapter shows every title
 		}
 	}
@@ -412,8 +490,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 	 * Wide artwork for the banners. AniList banner art is used as it is; titles without any get their
 	 * cover zoomed and blurred, so a portrait cover never looks stretched into a wide shape.
 	 */
-	private fun CoverImageView.loadBackdrop(item: HeroItem) {
-		val banner = item.bannerUrl
+	private fun CoverImageView.loadBackdrop(item: HeroItem, useBanner: Boolean) {
+		val banner = item.bannerUrl?.takeIf { useBanner }
 		if (banner != null) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRenderEffect(null)
 			scaleX = 1f

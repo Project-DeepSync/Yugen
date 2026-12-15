@@ -150,6 +150,18 @@ private val DropSauceShapes = Shapes(
 	extraLarge = RoundedCornerShape(28.dp),
 )
 
+private fun packShapes(): Shapes = when (org.koitharu.kotatsu.core.prefs.UiPackRuntime.look) {
+	org.koitharu.kotatsu.core.prefs.UiLook.YOMI -> Shapes(
+		extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(8.dp),
+		large = RoundedCornerShape(12.dp), extraLarge = RoundedCornerShape(12.dp),
+	)
+	org.koitharu.kotatsu.core.prefs.UiLook.GETSU -> Shapes(
+		extraSmall = RoundedCornerShape(4.dp), small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(14.dp),
+		large = RoundedCornerShape(22.dp), extraLarge = RoundedCornerShape(28.dp),
+	)
+	else -> DropSauceShapes
+}
+
 /**
  * MaterialExpressiveTheme wrapper that pulls colors from the host Android theme and uses
  * the project's rounded variable-font typography. Use this at the top of any
@@ -167,12 +179,20 @@ fun DropSauceTheme(content: @Composable () -> Unit) {
 	val isDark = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 		Configuration.UI_MODE_NIGHT_YES
 	val scheme = remember(ctx, isDark) { composeColorSchemeFromTheme(ctx, isDark) }
-	val family = GoogleSansRounded
+	val packFont = org.koitharu.kotatsu.core.prefs.UiPackRuntime.font
+	val family = if (packFont == null) GoogleSansRounded else remember(packFont) {
+		FontFamily(
+			Font(packFont.fontRes("body"), FontWeight.Normal),
+			Font(packFont.fontRes("medium"), FontWeight.Medium),
+			Font(packFont.fontRes("heading"), FontWeight.SemiBold),
+			Font(packFont.fontRes("bold"), FontWeight.Bold),
+		)
+	}
 	val typography = bumpedTypography(family)
 	MaterialExpressiveTheme(
 		colorScheme = scheme,
 		motionScheme = MotionScheme.expressive(),
-		shapes = DropSauceShapes,
+		shapes = packShapes(),
 		typography = typography,
 	) {
 		// No ripple anywhere in Compose: presses pulse the icon/label instead (see PulseIndication)

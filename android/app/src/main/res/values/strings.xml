@@ -554,6 +554,7 @@
     <string name="theme_name_rikka">Rikka</string>
     <string name="theme_name_sakura">Sakura</string>
     <string name="theme_name_shana">Shana</string>
+    <string name="theme_name_getsu">Getsu</string>
     <string name="theme_name_mamimi">Mamimi</string>
     <string name="theme_name_kanade">Kanade</string>
     <string name="nothing_here">There is nothing here</string>
@@ -1535,8 +1536,7 @@
     <string name="ds_banner_style_summary">How the top of Home looks</string>
     <string name="ds_banner_panels">Panels</string>
     <string name="ds_banner_panels_desc">Tilted manga spread</string>
-    <string name="ds_banner_edge">Edge</string>
-    <string name="ds_banner_edge_desc">Full-width artwork</string>
+    <string name="ds_banner_edge_desc">Full-bleed artwork with a progressive blur fade into black.</string>
     <string name="ds_banner_card">Card</string>
     <string name="ds_banner_card_desc">Cover with title beside it</string>
     <string name="ds_banner_spotlight">Spotlight</string>
@@ -1877,4 +1877,12 @@
     <string name="diagnostics_share_summary">No tokens, cookies or links with queries are included</string>
     <string name="diagnostics_clear">Clear health data</string>
     <string name="diagnostics_cleared">Health data cleared</string>
+    <string name="ds_theme_yugen">Yugen</string>
+    <string name="ds_theme_getsu">Getsu</string>
+    <string name="ds_theme_description">Choose the app visual system</string>
+    <string name="ds_getsu_layout">Getsu layout</string>
+    <string name="ds_getsu_kinetic">Kinetic Split</string>
+    <string name="ds_getsu_monolith">Monolith Deck</string>
+    <string name="ds_getsu_bento">Bento Index</string>
+    <string name="ds_getsu_cinema">Cinema Strip</string>
 </resources>

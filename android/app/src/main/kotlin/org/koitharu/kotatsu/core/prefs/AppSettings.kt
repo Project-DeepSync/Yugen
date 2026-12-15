@@ -35,6 +35,8 @@ import org.koitharu.kotatsu.core.prefs.DetailsUiMode.COMPACT
 import org.koitharu.kotatsu.core.util.ext.connectivityManager
 import org.koitharu.kotatsu.core.util.ext.getEnumValue
 import org.koitharu.kotatsu.home.ui.model.HomeBannerStyle
+import org.koitharu.kotatsu.home.ui.model.HomeVisualTheme
+import org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle
 import org.koitharu.kotatsu.home.ui.model.HomeMetadata
 import org.koitharu.kotatsu.home.ui.model.HomeMode
 import org.koitharu.kotatsu.home.ui.model.ModeOverrideArea
@@ -163,7 +165,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_NAV_PINNED, true)
 
 	val isBarBlurEnabled: Boolean
-		get() = prefs.getBoolean(KEY_BAR_BLUR, true)
+		get() = prefs.getBoolean(KEY_BAR_BLUR, true) && !isPerformanceMode
 
 	val isLegacyNavigationBar: Boolean
 		get() = prefs.getBoolean(KEY_NAV_LEGACY, false)
@@ -1044,6 +1046,18 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	private fun homeReadKey(base: String): String = areaReadKey(ModeOverrideArea.HOME, base)
 
+	var homeVisualTheme: HomeVisualTheme
+		get() = prefs.getEnumValue(KEY_HOME_VISUAL_THEME, HomeVisualTheme.YUGEN)
+		set(value) = prefs.edit { putEnumValue(KEY_HOME_VISUAL_THEME, value) }
+
+	var getsuBannerStyle: GetsuBannerStyle
+		get() = prefs.getEnumValue(KEY_GETSU_BANNER_STYLE, GetsuBannerStyle.KINETIC)
+		set(value) = prefs.edit { putEnumValue(KEY_GETSU_BANNER_STYLE, value) }
+
+	var isHomeCardBannerArt: Boolean
+		get() = prefs.getBoolean(homeReadKey(KEY_HOME_CARD_BANNER_ART), true)
+		set(value) = prefs.edit { putBoolean(homeWriteKey(KEY_HOME_CARD_BANNER_ART), value) }
+
 	var homeBannerStyle: HomeBannerStyle
 		get() = prefs.getEnumValue(homeReadKey(KEY_HOME_BANNER_STYLE), HomeBannerStyle.PANELS)
 		set(value) = prefs.edit { putEnumValue(homeWriteKey(KEY_HOME_BANNER_STYLE), value) }
@@ -1883,6 +1897,65 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		migrateUiScale()
 	}
 
+
+	// ---- UI packs (Settings > Plugins) ----
+
+	var uiPack: UiPack
+		get() = prefs.getEnumValue(KEY_UI_PACK, UiPack.YUGEN)
+		set(value) = prefs.edit { putEnumValue(KEY_UI_PACK, value) }
+
+	var isShinkaiStyle: Boolean
+		get() = prefs.getBoolean(KEY_SHINKAI_STYLE, false)
+		set(value) = prefs.edit { putBoolean(KEY_SHINKAI_STYLE, value) }
+
+	var uiFont: UiFont?
+		get() = prefs.getString(KEY_UI_FONT, null)?.let { n -> UiFont.entries.find { it.name == n } }
+		set(value) = prefs.edit { if (value == null) remove(KEY_UI_FONT) else putString(KEY_UI_FONT, value.name) }
+
+	var navIconSet: NavIconSet?
+		get() = prefs.getString(KEY_NAV_ICON_SET, null)?.let { n -> NavIconSet.entries.find { it.name == n } }
+		set(value) = prefs.edit { if (value == null) remove(KEY_NAV_ICON_SET) else putString(KEY_NAV_ICON_SET, value.name) }
+
+	var isStartupAnimation: Boolean
+		get() = prefs.getBoolean(KEY_STARTUP_ANIMATION, true)
+		set(value) = prefs.edit { putBoolean(KEY_STARTUP_ANIMATION, value) }
+
+	var isListAnimations: Boolean
+		get() = prefs.getBoolean(KEY_LIST_ANIMATIONS, true)
+		set(value) = prefs.edit { putBoolean(KEY_LIST_ANIMATIONS, value) }
+
+	var listAnimStyle: ListAnimStyle
+		get() = prefs.getEnumValue(KEY_LIST_ANIM_STYLE, ListAnimStyle.RISE)
+		set(value) = prefs.edit { putEnumValue(KEY_LIST_ANIM_STYLE, value) }
+
+	/** One switch for slow phones: no bar blur, list animations or startup animation. */
+	var isPerformanceMode: Boolean
+		get() = prefs.getBoolean(KEY_PERFORMANCE_MODE, false)
+		set(value) = prefs.edit { putBoolean(KEY_PERFORMANCE_MODE, value) }
+
+	val uiLook: UiLook
+		get() = when (uiPack) {
+			UiPack.YOMI -> UiLook.YOMI
+			UiPack.GETSU -> UiLook.GETSU
+			UiPack.YUGEN -> if (isShinkaiStyle) UiLook.SHINKAI else UiLook.YUGEN
+		}
+
+	/** Picking a pack also sets the few prefs that define it (colour scheme, title position). The user can change them back. */
+	fun applyUiPack(pack: UiPack) {
+		uiPack = pack
+		pack.colorScheme?.let { setColorScheme(it) }
+		isTitleOverCover = uiLook.titleOverCover
+		UiPackRuntime.refresh(this)
+	}
+
+	fun resetUiPacks() {
+		prefs.edit {
+			remove(KEY_UI_PACK); remove(KEY_SHINKAI_STYLE); remove(KEY_UI_FONT); remove(KEY_NAV_ICON_SET)
+		}
+		isTitleOverCover = true
+		UiPackRuntime.refresh(this)
+	}
+
 	companion object {
 
 		/**
@@ -1902,6 +1975,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_ADBLOCK = "adblock"
 		const val KEY_LIST_MODE = "list_mode_2"
 		const val KEY_TITLE_OVER_COVER = "title_over_cover"
+		const val KEY_UI_PACK = "ui_pack"
+		const val KEY_SHINKAI_STYLE = "ui_shinkai_style"
+		const val KEY_UI_FONT = "ui_font"
+		const val KEY_NAV_ICON_SET = "ui_nav_icon_set"
+		const val KEY_STARTUP_ANIMATION = "ui_startup_animation"
+		const val KEY_LIST_ANIMATIONS = "ui_list_animations"
+		const val KEY_LIST_ANIM_STYLE = "ui_list_anim_style"
+		const val KEY_PERFORMANCE_MODE = "ui_performance_mode"
 		const val KEY_TITLE_TAP_TO_READ = "title_tap_to_read"
 		const val KEY_OPEN_EXTERNAL_BROWSER = "open_external_browser"
 		const val KEY_LIST_CHECKPOINT = "list_checkpoint"
@@ -2146,6 +2227,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_STREAMING_KIND = "streaming_kind"
 		const val KEY_STREAMING_DEFAULT = "streaming_default"
 		const val KEY_HOME_BANNER_STYLE = "home_banner_style"
+		const val KEY_HOME_CARD_BANNER_ART = "home_card_banner_art"
+			const val KEY_HOME_VISUAL_THEME = "home_visual_theme"
+			const val KEY_GETSU_BANNER_STYLE = "getsu_banner_style"
 		const val KEY_HOME_BANNER_ROTATE = "home_banner_rotate"
 		const val KEY_HOME_HERO_SNAPSHOT = "home_hero_snapshot"
 		const val KEY_HOME_METADATA = "home_metadata"

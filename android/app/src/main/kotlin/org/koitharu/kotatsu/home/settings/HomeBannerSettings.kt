@@ -51,6 +51,8 @@ import org.koitharu.kotatsu.home.ui.model.HeroSnap
 import org.koitharu.kotatsu.home.ui.model.HeroSnapshot
 import org.koitharu.kotatsu.home.ui.model.HomeMode
 import org.koitharu.kotatsu.home.ui.model.HomeBannerStyle
+import org.koitharu.kotatsu.home.ui.model.HomeVisualTheme
+import org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle
 import org.koitharu.kotatsu.home.ui.model.HomeCarousel
 import org.koitharu.kotatsu.home.ui.model.StreamingKind
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
@@ -99,6 +101,8 @@ internal fun HomeLayoutSettingsContent() {
 	// they are re-read whenever the switch flips.
 	val perMode = remember { settings.isHomePerMode }
 	var style by remember(perMode) { mutableStateOf(settings.homeBannerStyle) }
+	var visualTheme by remember { mutableStateOf(settings.homeVisualTheme) }
+	var getsuStyle by remember { mutableStateOf(settings.getsuBannerStyle) }
 	var rotate by remember(perMode) { mutableStateOf(settings.isHomeBannerAutoRotate) }
 	var hidden by remember(perMode) { mutableStateOf(settings.homeHiddenCarousels) }
 	var streamingDefault by remember { mutableStateOf(settings.streamingDefault) }
@@ -138,6 +142,48 @@ internal fun HomeLayoutSettingsContent() {
 			}
 			item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		}
+
+		// The two design systems are independent of the media mode and persist app-wide.
+		item {
+			SettingsGroup(title = stringResource(R.string.ds_theme_description)) {
+				item { pos ->
+					SegmentedSettingsItem(
+						title = stringResource(R.string.ds_theme_description),
+						labels = listOf(stringResource(R.string.ds_theme_yugen), stringResource(R.string.ds_theme_getsu)),
+						selectedIndex = visualTheme.ordinal,
+						onSelected = { index ->
+							visualTheme = HomeVisualTheme.entries[index]
+							settings.homeVisualTheme = visualTheme
+						},
+						icon = R.drawable.ic_appearance,
+						shape = pos.shape,
+					)
+				}
+				if (visualTheme == HomeVisualTheme.GETSU) {
+					item { pos ->
+						SegmentedSettingsItem(
+							title = stringResource(R.string.ds_getsu_layout),
+							labels = GetsuBannerStyle.entries.map { style ->
+								stringResource(when (style) {
+									GetsuBannerStyle.KINETIC -> R.string.ds_getsu_kinetic
+									GetsuBannerStyle.MONOLITH -> R.string.ds_getsu_monolith
+									GetsuBannerStyle.BENTO -> R.string.ds_getsu_bento
+									GetsuBannerStyle.CINEMA -> R.string.ds_getsu_cinema
+								})
+							},
+							selectedIndex = getsuStyle.ordinal,
+							onSelected = { index ->
+								getsuStyle = GetsuBannerStyle.entries[index]
+								settings.getsuBannerStyle = getsuStyle
+							},
+							icon = R.drawable.ic_appearance,
+							shape = pos.shape,
+						)
+					}
+				}
+			}
+		}
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 
 		// Banner: the preview is always visible, the chips under it change it
 		item {

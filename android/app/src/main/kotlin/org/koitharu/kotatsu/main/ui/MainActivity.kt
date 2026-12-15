@@ -119,6 +119,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val shrinkFabRunnable = Runnable { viewBinding.fab?.shrink() }
 	private var navSystemBarBottom: Int = 0
 	private var barBlur: BarBlur? = null
+	private var defaultBottomNavBackground: android.graphics.drawable.Drawable? = null
+	private var defaultBottomNavIndicator: ColorStateList? = null
 
 
 	override val appBar: AppBarLayout
@@ -137,9 +139,14 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			finish()
 			return
 		}
+		// Shinkai and Yomi are built around a side navigation rail, even on a phone in portrait.
+		val look = settings.uiLook
+		// Yugen and Getsu are phone-first bottom-dock systems; do not insert a side rail.
 		setContentView(ActivityMainBinding.inflate(layoutInflater))
+		defaultBottomNavBackground = viewBinding.bottomNav?.background?.constantState?.newDrawable()?.mutate()
+		defaultBottomNavIndicator = viewBinding.bottomNav?.itemActiveIndicatorColor
 		if (savedInstanceState == null) {
-			YugenSplashOverlay.show(this)
+			UiPackSplash.show(this, settings)
 		}
 		setSupportActionBar(viewBinding.searchBar)
 		// Place the search icon inline, right before the hint, and centre the whole group.
@@ -252,11 +259,56 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			barBlur = BarBlur(viewBinding.container, viewBinding.bottomNav)
 		}
 		settings.observe(AppSettings.KEY_BAR_BLUR).observe(this) { onBarBlurChanged() }
+		settings.observe(AppSettings.KEY_HOME_VISUAL_THEME).observe(this) { applyHomeVisualTheme() }
+		applyHomeVisualTheme()
 		setupContainerInsetsListener()
 		viewBinding.searchView.addTransitionListener(this)
 		viewBinding.searchView.addTransitionListener(exitCallback)
 		observeFoldHinge()
 		initSearch()
+	}
+
+	fun updateYugenCover(url: String?, visible: Boolean = true) {
+		val show = visible && settings.homeVisualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN && !url.isNullOrBlank()
+		viewBinding.bottomAmbientCover.isVisible = show
+		viewBinding.bottomAmbientFade.isVisible = show
+		if (show) {
+			viewBinding.bottomAmbientCover.setImageAsync(url)
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+				viewBinding.bottomAmbientCover.setRenderEffect(
+					android.graphics.RenderEffect.createBlurEffect(30f, 30f, android.graphics.Shader.TileMode.CLAMP),
+				)
+			}
+		}
+	}
+
+	private fun applyHomeVisualTheme() {
+		val getsu = settings.homeVisualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+		val background = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.BLACK
+		viewBinding.container.setBackgroundColor(background)
+		if (getsu) {
+			viewBinding.bottomAmbientCover.isVisible = false
+			viewBinding.bottomAmbientFade.isVisible = false
+			viewBinding.fab?.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(255, 59, 48))
+			viewBinding.fab?.setTextColor(android.graphics.Color.WHITE)
+		} else {
+			viewBinding.fab?.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(190, 35, 38, 48))
+			viewBinding.fab?.setTextColor(android.graphics.Color.WHITE)
+		}
+		if (getsu) {
+			window.statusBarColor = background
+			window.navigationBarColor = background
+		}
+		viewBinding.bottomNav?.apply {
+			if (getsu) {
+				setBackgroundColor(android.graphics.Color.rgb(12, 12, 15))
+				elevation = 0f
+				itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(54, 18, 18))
+			} else {
+				background = defaultBottomNavBackground
+				defaultBottomNavIndicator?.let { itemActiveIndicatorColor = it }
+			}
+		}
 	}
 
 	override fun onRestoreInstanceState(savedInstanceState: Bundle) {

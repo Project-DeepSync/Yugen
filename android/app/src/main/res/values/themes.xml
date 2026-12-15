@@ -63,8 +63,17 @@
 		<item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Kotatsu.CornerLarge</item>
 
 		<!-- Typography -->
-		<item name="android:fontFamily">@font/gflex_body</item>
-		<item name="fontFamily">@font/gflex_body</item>
+		<item name="android:fontFamily">?attr/packFontBody</item>
+		<item name="fontFamily">?attr/packFontBody</item>
+		<item name="packFontBody">@font/gflex_body</item>
+		<item name="packFontMedium">@font/gflex_medium</item>
+		<item name="packFontHeading">@font/gflex_heading</item>
+		<item name="packFontBold">@font/gflex_bold</item>
+		<item name="packCoverCorner">@dimen/cover_corner</item>
+		<item name="packCoverCornerLarge">@dimen/cover_corner_large</item>
+		<item name="packCornerSmall">8dp</item>
+		<item name="packCornerMedium">16dp</item>
+		<item name="packCornerLarge">@dimen/corner_large</item>
 		<item name="textAppearanceDisplayLarge">@style/TextAppearance.Kotatsu.DisplayLarge</item>
 		<item name="textAppearanceDisplayMedium">@style/TextAppearance.Kotatsu.DisplayMedium</item>
 		<item name="textAppearanceDisplaySmall">@style/TextAppearance.Kotatsu.DisplaySmall</item>
@@ -245,5 +254,14 @@
 		<item name="android:panelColorBackground">@color/kotatsu_primaryContainer</item>
 		<item name="android:fontFamily">@font/gflex_body</item>
 		<item name="fontFamily">@font/gflex_body</item>
+			<item name="packFontBody">@font/gflex_body</item>
+		<item name="packFontMedium">@font/gflex_medium</item>
+		<item name="packFontHeading">@font/gflex_heading</item>
+		<item name="packFontBold">@font/gflex_bold</item>
+		<item name="packCoverCorner">@dimen/cover_corner</item>
+		<item name="packCoverCornerLarge">@dimen/cover_corner_large</item>
+		<item name="packCornerSmall">8dp</item>
+		<item name="packCornerMedium">16dp</item>
+		<item name="packCornerLarge">@dimen/corner_large</item>
 	</style>
 </resources>

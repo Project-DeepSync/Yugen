@@ -69,6 +69,12 @@ class BannerStylePreviewView(context: Context, private val style: HomeBannerStyl
 				fill(w / 2f - dp(14f), h - pad + dp(2f) - dp(5f), w / 2f + dp(14f), h - pad + dp(2f), dp(3f), line)
 			}
 
+			HomeBannerStyle.EDGE -> {
+				// full-bleed image, progressive fade and a compact bottom title lockup
+				fill(0f, 0f, w, h, dp(4f), strong)
+				fill(0f, h * 0.58f, w, h, dp(4f), ColorUtils.setAlphaComponent(onSurface, 90))
+				fill(pad, h - dp(34f), w * 0.62f, h - dp(27f), dp(3f), line)
+			}
 			HomeBannerStyle.SPOTLIGHT -> {
 				// a centred portrait with its neighbours peeking in, title and synopsis pill below
 				val cw = w * 0.30f

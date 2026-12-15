@@ -175,7 +175,8 @@ private const val WALL_FOLLOW_RATE = 14f
 private const val MAX_WALL_SQUISH_Y = 0.045f
 private const val MAG_CONTENT_SCALE = 0.13f
 
-private val BarShape = RoundedCornerShape(50)
+private val BarShape: androidx.compose.ui.graphics.Shape
+	get() = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(28.dp) else RoundedCornerShape(50)
 private val MaxWallPullDp = 85.dp
 private val MaxWallStretchDp = 22.dp
 private val MaxWallTranslateDp = 6.dp

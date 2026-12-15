@@ -44,6 +44,21 @@
 				android:layout_height="match_parent"
 				android:background="@drawable/bg_home_banner_scrim" />
 
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/button_card_art_mode"
+				style="@style/Widget.Material3.Button.OutlinedButton"
+				android:layout_width="wrap_content"
+				android:layout_height="34dp"
+				android:layout_gravity="top|end"
+				android:layout_margin="12dp"
+				android:minWidth="0dp"
+				android:paddingHorizontal="10dp"
+				android:text="ART"
+				android:textSize="10sp"
+				android:textStyle="bold"
+				android:insetTop="0dp"
+				android:insetBottom="0dp" />
+
 			<LinearLayout
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
@@ -122,6 +137,77 @@
 		</FrameLayout>
 
 	</com.google.android.material.card.MaterialCardView>
+
+	<!-- EDGE: full-bleed artwork with a progressive bottom fade into the black feed. -->
+	<FrameLayout
+		android:id="@+id/edge_root"
+		android:layout_width="match_parent"
+		android:layout_height="420dp"
+		android:layout_marginTop="0dp"
+		android:visibility="gone"
+		android:clickable="true"
+		android:focusable="true">
+
+		<org.koitharu.kotatsu.image.ui.CoverImageView
+			android:id="@+id/image_edge"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:scaleType="centerCrop"
+			app:aspectRationHeight="0"
+			app:aspectRationWidth="0"
+			tools:ignore="ContentDescription" />
+
+		<View
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:background="@drawable/bg_home_edge_fade" />
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_gravity="bottom"
+			android:orientation="vertical"
+			android:paddingHorizontal="24dp"
+			android:paddingBottom="24dp">
+
+			<TextView
+				android:id="@+id/text_edge_badge"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:textColor="#FFFFFFFF"
+				android:textSize="11sp"
+				android:textStyle="bold"
+				android:letterSpacing="0.12" />
+
+			<TextView
+				android:id="@+id/text_edge_title"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="8dp"
+				android:maxLines="2"
+				android:ellipsize="end"
+				android:textColor="#FFFFFFFF"
+				android:textSize="30sp"
+				android:textStyle="bold" />
+
+			<TextView
+				android:id="@+id/text_edge_genre"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="6dp"
+				android:maxLines="1"
+				android:ellipsize="end"
+				android:textColor="#CCFFFFFF"
+				android:textSize="13sp" />
+
+			<LinearLayout
+				android:id="@+id/dots_edge"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="16dp"
+				android:orientation="horizontal" />
+		</LinearLayout>
+	</FrameLayout>
 
 	<!-- SPOTLIGHT -->
 	<androidx.recyclerview.widget.RecyclerView

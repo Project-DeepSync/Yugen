@@ -2,6 +2,16 @@
 <resources>
 
 	<attr name="expandCollapseIndicator" format="reference" />
+	<!-- UI packs: font slots and the corner scale a pack can change -->
+	<attr name="packFontBody" format="reference|string" />
+	<attr name="packFontMedium" format="reference|string" />
+	<attr name="packFontHeading" format="reference|string" />
+	<attr name="packFontBold" format="reference|string" />
+	<attr name="packCoverCorner" format="dimension" />
+	<attr name="packCoverCornerLarge" format="dimension" />
+	<attr name="packCornerSmall" format="dimension" />
+	<attr name="packCornerMedium" format="dimension" />
+	<attr name="packCornerLarge" format="dimension" />
 
 	<!--
 		Icon/label colour for the tonal top-bar controls and the popup menus they open. It defaults to

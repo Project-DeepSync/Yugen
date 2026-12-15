@@ -81,6 +81,9 @@ data class HomeConfig(
 	val exclude: Set<String> = emptySet(),
 	val hideNsfw: Boolean = false,
 	val banner: HomeBannerStyle = HomeBannerStyle.PANELS,
+	val cardBannerArt: Boolean = true,
+	val visualTheme: HomeVisualTheme = HomeVisualTheme.YUGEN,
+	val getsuBanner: GetsuBannerStyle = GetsuBannerStyle.KINETIC,
 	val autoRotate: Boolean = true,
 	/** [HomeCarousel.key]s the user switched off. */
 	val hiddenCarousels: Set<String> = emptySet(),

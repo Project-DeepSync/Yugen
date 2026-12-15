@@ -367,6 +367,9 @@ class HomeViewModel @Inject constructor(
 			// NSFW mode is global now: off hides 18+ sources and adult titles everywhere, Home included
 			hideNsfw = settings.isNsfwContentDisabled,
 			banner = settings.homeBannerStyle,
+			cardBannerArt = settings.isHomeCardBannerArt,
+	\t\tvisualTheme = settings.homeVisualTheme,
+	\t\tgetsuBanner = settings.getsuBannerStyle,
 			autoRotate = settings.isHomeBannerAutoRotate,
 			hiddenCarousels = settings.homeHiddenCarousels,
 			streamingKind = kind,
@@ -391,10 +394,17 @@ class HomeViewModel @Inject constructor(
 				pref(AppSettings.KEY_HOME_HIDE_NSFW) { isHomeHideNsfw },
 				pref(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
 				pref(AppSettings.KEY_HOME_BANNER_STYLE) { homeBannerStyle },
+				pref(AppSettings.KEY_HOME_CARD_BANNER_ART) { isHomeCardBannerArt },
+	\t\t\tpref(AppSettings.KEY_HOME_VISUAL_THEME) { homeVisualTheme },
+	\t\t\tpref(AppSettings.KEY_GETSU_BANNER_STYLE) { getsuBannerStyle },
 				pref(AppSettings.KEY_HOME_BANNER_ROTATE) { isHomeBannerAutoRotate },
 				pref(AppSettings.KEY_HOME_HIDDEN_CAROUSELS) { homeHiddenCarousels },
 			),
 		) { readConfig() }.distinctUntilChanged()
+	}
+
+ fun setCardBannerArt(enabled: Boolean) {
+		settings.isHomeCardBannerArt = enabled
 	}
 
 	/** Pull-to-refresh: re-run the local tracker and suggestions, then reload every remote block. */
