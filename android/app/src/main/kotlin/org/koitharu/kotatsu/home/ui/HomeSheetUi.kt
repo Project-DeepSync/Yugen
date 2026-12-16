@@ -43,8 +43,8 @@ internal class HomeSheetUi(val context: Context) {
 		LinearLayout(context).apply {
 			orientation = LinearLayout.VERTICAL
 			layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-			addView(text(title, 16f, onSurface))
-			if (subtitle != null) addView(text(subtitle, 12f, subtitleColor).apply { setPadding(0, dp(2), 0, 0) })
+			addView(text(title, 16f, onSurface, bold = true))
+			if (subtitle != null) addView(text(subtitle, 13f, subtitleColor).apply { setPadding(0, dp(2), 0, 0) })
 		}
 
 	/** A row with a switch on the right. The whole row toggles it; [onChange] gets the new state. */

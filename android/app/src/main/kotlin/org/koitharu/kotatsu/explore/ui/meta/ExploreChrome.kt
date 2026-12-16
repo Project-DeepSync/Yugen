@@ -384,7 +384,7 @@ private fun QuickPrefsSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
 		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+		containerColor = MaterialTheme.colorScheme.surface,
 	) {
 		Column(
 			modifier = Modifier
@@ -394,7 +394,7 @@ private fun QuickPrefsSheet(
 		) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				Icon(painterResource(R.drawable.ic_tune), null, tint = MaterialTheme.colorScheme.primary)
-				Text("Quick preferences", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+				Text("Quick preferences", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
 				HeaderIcon(R.drawable.ic_settings, "App settings") {
 					onDismiss()
 					actions.onOpenSettings()
@@ -402,13 +402,8 @@ private fun QuickPrefsSheet(
 			}
 
 			if (prefs.providers.isNotEmpty()) {
-				Text(
-					"Metadata provider",
-					style = MaterialTheme.typography.labelLarge,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier.padding(top = 4.dp),
-				)
-				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				PrefLabel("Metadata provider")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					prefs.providers.forEach { provider ->
 						FilterChip(
 							selected = provider == prefs.provider,
@@ -560,33 +555,19 @@ private fun QuickPrefsSheet(
 
 @Composable
 private fun PrefLabel(text: String) {
-	Text(
-		text,
-		style = MaterialTheme.typography.labelLarge,
-		color = MaterialTheme.colorScheme.onSurfaceVariant,
-		modifier = Modifier.padding(top = 4.dp),
-	)
+	org.koitharu.kotatsu.settings.compose.SettingsSectionName(text, Modifier.padding(top = 4.dp))
 }
 
 @Composable
 private fun PrefSwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-	Surface(
-		shape = RoundedCornerShape(16.dp),
-		color = MaterialTheme.colorScheme.surfaceContainerHigh,
-		modifier = Modifier.fillMaxWidth(),
-	) {
-		Row(
-			Modifier.clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Column(Modifier.weight(1f)) {
-				Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-				Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-			}
-			Switch(checked = checked, onCheckedChange = onChange)
-		}
-	}
+	org.koitharu.kotatsu.settings.compose.SettingsGroup {
+        item { position ->
+            org.koitharu.kotatsu.settings.compose.SwitchSettingsItem(
+                title = title, subtitle = subtitle, checked = checked,
+                onCheckedChange = onChange, shape = position.shape,
+            )
+        }
+    }
 }
 
 internal fun providerName(provider: HomeMetadata) = when (provider) {

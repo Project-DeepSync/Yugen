@@ -60,8 +60,8 @@ import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 
-private val PanelColor = Color(0xF2171719)
-private val PanelDivider = Color(0x22FFFFFF)
+private val PanelColor = Color(0xFC101013)
+private val PanelDivider = Color(0x16FFFFFF)
 private val PanelMuted = Color(0xFFAAAAAA)
 
 /**
@@ -143,8 +143,8 @@ internal fun PanelMenuRow(icon: Int, label: String, value: String?, onClick: () 
 		Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(24.dp))
-		Text(label, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 20.dp, end = 8.dp))
+		Box(Modifier.size(40.dp).background(Color.White.copy(alpha = .08f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+		Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 8.dp))
 		if (value != null) Text(value, color = PanelMuted, fontSize = 14.sp, maxLines = 1)
 		Icon(painterResource(R.drawable.ic_ap_expand), null, tint = PanelMuted, modifier = Modifier.size(20.dp).rotate(-90f))
 	}

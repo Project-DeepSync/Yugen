@@ -1,6 +1,20 @@
 package org.koitharu.kotatsu.settings.compose
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.sp
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,7 +29,8 @@ import androidx.compose.ui.unit.dp
 
 /** Per-position corner radius — 24dp outer edges, 4dp internal seams. */
 fun groupItemShape(index: Int, total: Int): Shape = when {
-	total <= 1 -> RoundedCornerShape(24.dp)
+	org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu -> RoundedCornerShape(2.dp)
+    total <= 1 -> RoundedCornerShape(24.dp)
 	index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
 	index == total - 1 -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
 	else -> RoundedCornerShape(4.dp)
@@ -32,10 +47,18 @@ class SettingsGroupScope {
 	}
 }
 
+/** Zangetsu's card fill: the page colour with 6% (4% in light) of the text colour on top; Getsu keeps its own near-black. */
+@Composable
+fun settingsCardColor(): Color {
+	val cs = MaterialTheme.colorScheme
+	val dark = (cs.surface.red * 0.299f + cs.surface.green * 0.587f + cs.surface.blue * 0.114f) < 0.5f
+	if (dark && UiPackRuntime.isGetsu) return Color(0xFF131319)
+	return cs.onSurface.copy(alpha = if (dark) 0.06f else 0.04f).compositeOver(cs.surface)
+}
+
 /**
- * Visual container for a stack of settings rows. Children render via [SettingsGroupScope.item]
- * and receive their position so they can pick the right shape. 2dp gaps between items keep the
- * grouped feel without breaking the visual block.
+ * Zangetsu-style settings block, shared by every UI pack: an optional section label (3.5dp accent bar, semibold title)
+ * above ONE rounded card (22dp, hairline border) of flat rows split by inset dividers.
  */
 @Composable
 fun SettingsGroup(
@@ -45,21 +68,43 @@ fun SettingsGroup(
 ) {
 	val scope = SettingsGroupScope()
 	scope.content()
+	val cs = MaterialTheme.colorScheme
 	Column(modifier = modifier) {
 		if (title != null) {
-			Text(
-				text = title.uppercase(),
-				style = MaterialTheme.typography.labelMedium,
-				fontWeight = FontWeight.SemiBold,
-				color = MaterialTheme.colorScheme.primary,
-				// Aligned with the title text of icon-less setting rows (12dp card padding)
-				modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 8.dp),
-			)
+			SettingsSectionName(title, Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp))
 		}
 		val total = scope.items.size
-		scope.items.forEachIndexed { i, render ->
-			render(GroupItemPosition(index = i, total = total))
-			if (i < total - 1) Spacer(Modifier.height(2.dp))
+		Surface(
+			shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(2.dp) else RoundedCornerShape(22.dp),
+			color = settingsCardColor(),
+            contentColor = cs.onSurface,
+			border = BorderStroke(1.dp, cs.onSurface.copy(alpha = 0.07f)),
+		) {
+			Column {
+				scope.items.forEachIndexed { i, render ->
+					CompositionLocalProvider(LocalSettingsFlat provides true, LocalSettingsRowIndex provides i) {
+						render(GroupItemPosition(index = i, total = total))
+					}
+				}
+			}
 		}
 	}
+}
+
+@Composable
+internal fun SettingsSectionName(title: String, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+				modifier = modifier,
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Box(Modifier.size(width = 3.5.dp, height = 16.dp).clip(RoundedCornerShape(50)).background(cs.primary))
+				Spacer(Modifier.width(10.dp))
+				Text(
+					text = title,
+					style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp, letterSpacing = (-0.1).sp),
+					fontWeight = FontWeight.SemiBold,
+					color = cs.onSurface,
+				)
+			}
 }

@@ -24,8 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.R
 
-internal val SCREEN_PADDING = 20.dp
-internal val CARD_CORNER = 26.dp
+internal val SCREEN_PADDING = 16.dp
+internal val CARD_CORNER = 22.dp
 internal const val TAGS_COLLAPSED_ROWS = 3
 internal val DETAIL_DOCK_RESERVE = 128.dp
 
@@ -34,19 +34,19 @@ internal fun Color.luminanceIsLight(): Boolean =
 
 @Composable
 internal fun SectionCard(
+    sectionTitle: String? = null,
 	onClick: (() -> Unit)? = null,
 	content: @Composable ColumnScope.() -> Unit,
 ) {
-	val base = Modifier
-		.fillMaxWidth()
-		.padding(horizontal = SCREEN_PADDING, vertical = 8.dp)
-	Surface(
-		shape = RoundedCornerShape(CARD_CORNER),
-		color = MaterialTheme.colorScheme.surfaceContainerHigh,
-		modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
-	) {
-		Column(modifier = Modifier.padding(20.dp), content = content)
-	}
+	org.koitharu.kotatsu.settings.compose.SettingsGroup(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING, vertical = 6.dp),
+        title = sectionTitle,
+    ) {
+        item {
+            val body = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            Column(modifier = body.fillMaxWidth().padding(16.dp), content = content)
+        }
+    }
 }
 
 @Composable

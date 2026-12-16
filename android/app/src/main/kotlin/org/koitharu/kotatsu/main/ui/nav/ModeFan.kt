@@ -278,6 +278,7 @@ private fun Density.streamingPillAt(x: Float, y: Float, g: FanGeometry): Streami
 
 @Composable
 internal fun ModeFanButton(
+    dockUrl: String? = null,
 	mode: HomeMode,
 	streamingKind: StreamingKind,
 	/** The kind Streaming shows directly, or null when the fan splits it into Anime and TV & Movies. */
@@ -362,13 +363,18 @@ internal fun ModeFanButton(
 		label = "fabPress",
 	)
 	val cs = MaterialTheme.colorScheme
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 	val container by animateColorAsState(
-		targetValue = if (fanOpen) cs.surfaceContainerHighest else cs.primaryContainer,
+		targetValue = when {
+			fanOpen -> cs.surfaceContainerHighest
+			getsu -> Color(0xFF0D0E13)
+			else -> Color(0xB8242A38)
+		},
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "fabContainer",
 	)
 	val content by animateColorAsState(
-		targetValue = if (fanOpen) cs.onSurface else cs.onPrimaryContainer,
+		targetValue = if (getsu) Color.White else Color.White,
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "fabContent",
 	)
@@ -384,10 +390,13 @@ internal fun ModeFanButton(
 
 	Box(modifier = Modifier.padding(horizontal = 2.dp)) {
 		Surface(
-			shape = RoundedCornerShape(16.dp),
+			shape = if (getsu) RoundedCornerShape(4.dp) else RoundedCornerShape(18.dp),
 			color = container,
 			contentColor = content,
-			border = if (fanOpen) androidx.compose.foundation.BorderStroke(1.5.dp, cs.outline.copy(alpha = 0.5f)) else null,
+			border = androidx.compose.foundation.BorderStroke(
+				1.dp,
+				if (getsu) cs.outline.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.24f),
+			),
 			modifier = Modifier
 				.size(FAB_SIZE)
 				.onGloballyPositioned { liveCenter = it.boundsInWindow().center }
@@ -554,7 +563,8 @@ internal fun ModeFanButton(
 				},
 		) {
 			Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-				// The icon swaps with a little spring and turn when the mode changes
+				DockGlass(dockUrl, RoundedCornerShape(18.dp), Modifier.matchParentSize())
+                // The icon swaps with a little spring and turn when the mode changes
 				AnimatedContent(
 					targetState = mode,
 					transitionSpec = {

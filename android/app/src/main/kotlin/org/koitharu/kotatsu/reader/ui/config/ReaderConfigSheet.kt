@@ -807,7 +807,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         val containerColor = if (checked) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            org.koitharu.kotatsu.settings.compose.settingsCardColor()
         }
 
         val contentColor = if (checked) {
@@ -883,7 +883,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         val containerColor = if (checked) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            org.koitharu.kotatsu.settings.compose.settingsCardColor()
         }
 
         val contentColor = if (checked) {
@@ -942,8 +942,8 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
     ) {
         Surface(
             onClick = onClick,
-            shape = RoundedCornerShape(48.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(22.dp),
+            color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = modifier.heightIn(min = 96.dp),
         ) {

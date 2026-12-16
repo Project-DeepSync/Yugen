@@ -126,13 +126,13 @@ internal fun PreviewTile(
 	val cs = MaterialTheme.colorScheme
 	val motion = MaterialTheme.motionScheme
 	// The picked tile gets a thick accent outline.
-	val borderWidth by animateDpAsState(if (selected) 3.dp else 1.dp, motion.fastSpatialSpec(), label = "tileBorder")
+	val borderWidth by animateDpAsState(if (selected) 2.dp else 1.dp, motion.fastSpatialSpec(), label = "tileBorder")
 	val borderColor by animateColorAsState(
-		if (selected) cs.primary else cs.outlineVariant,
+		if (selected) cs.primary else cs.onSurface.copy(alpha = .12f),
 		motion.fastEffectsSpec(),
 		label = "tileBorderColor",
 	)
-	val tileShape = RoundedCornerShape(24.dp)
+	val tileShape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp)
 	Column(
 		modifier = modifier
 			.alpha(if (enabled) 1f else 0.38f)
@@ -150,7 +150,7 @@ internal fun PreviewTile(
 				.fillMaxWidth()
 				.aspectRatio(aspectRatio)
 				.clip(tileShape)
-				.background(cs.surfaceContainerHighest)
+				.background(if (selected) cs.primary.copy(alpha = .15f) else cs.onSurface.copy(alpha = .065f))
 				.border(borderWidth.coerceAtLeast(1.dp), borderColor, tileShape),
 			content = content,
 		)

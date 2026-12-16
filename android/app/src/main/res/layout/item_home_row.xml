@@ -14,12 +14,15 @@
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:layout_marginBottom="5dp"
 		android:orientation="horizontal"
 		android:paddingStart="16dp"
 		android:paddingEnd="8dp">
 
 		<TextView
 			android:id="@+id/text_title"
+            android:accessibilityHeading="true"
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"
 			android:layout_weight="1"
@@ -38,23 +41,15 @@
 
 	</LinearLayout>
 
-	<androidx.recyclerview.widget.RecyclerView
-		android:id="@+id/recyclerView"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:clipToPadding="false"
-		android:orientation="horizontal"
-		android:paddingHorizontal="16dp"
-		app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-		tools:listitem="@layout/item_home_poster" />
+	<androidx.compose.ui.platform.ComposeView
+        android:id="@+id/shelf"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
 
-	<com.google.android.material.progressindicator.LinearProgressIndicator
-		android:id="@+id/progress"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:layout_marginHorizontal="16dp"
-		android:layout_marginVertical="40dp"
-		android:indeterminate="true"
-		android:visibility="gone" />
-
+    <org.koitharu.kotatsu.home.ui.PosterLoadingRow
+        android:id="@+id/progress"
+        android:layout_width="match_parent"
+        android:layout_height="210dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
 </LinearLayout>

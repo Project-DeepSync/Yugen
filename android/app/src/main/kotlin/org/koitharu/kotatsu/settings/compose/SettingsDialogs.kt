@@ -57,7 +57,7 @@ fun ChoiceDialog(
 						modifier = Modifier
 							.fillMaxWidth()
 							.heightIn(min = 48.dp)
-							.clip(RoundedCornerShape(12.dp))
+							.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp))
 							.clickable { select(index) }
 							.padding(horizontal = 8.dp),
 						verticalAlignment = Alignment.CenterVertically,
@@ -110,7 +110,7 @@ fun MultiChoiceDialog(
 						modifier = Modifier
 							.fillMaxWidth()
 							.heightIn(min = 48.dp)
-							.clip(RoundedCornerShape(12.dp))
+							.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp))
 							.clickable { toggle(index, checked) }
 							.padding(horizontal = 8.dp),
 						verticalAlignment = Alignment.CenterVertically,

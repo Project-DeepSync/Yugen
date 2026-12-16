@@ -28,7 +28,21 @@ fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme 
 		return Color(argb)
 	}
 
-	val base = if (isDark) darkColorScheme() else lightColorScheme()
+	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+        val ink = Color(0xFF070709)
+        val silver = Color(0xFFE8ECF4)
+        val muted = Color(0xFFA0A7B9)
+        return darkColorScheme(
+            primary = Color(0xFFFF493C), onPrimary = ink, primaryContainer = Color(0xFF461A1B),
+            onPrimaryContainer = Color(0xFFFFB5AF), secondary = silver, onSecondary = ink,
+            secondaryContainer = Color(0xFF22242F), onSecondaryContainer = silver,
+            tertiary = Color(0xFFF5C451), onTertiary = ink, background = ink, onBackground = silver,
+            surface = ink, onSurface = silver, onSurfaceVariant = muted, surfaceVariant = Color(0xFF191B24),
+            surfaceContainerLowest = ink, surfaceContainerLow = Color(0xFF0A0B0F),
+            surfaceContainer = Color(0xFF0D0E13), surfaceContainerHigh = Color(0xFF14161D),
+            surfaceContainerHighest = Color(0xFF22242C), outline = Color(0xFF565966), outlineVariant = Color(0xFF30323C))
+    }
+    val base = if (isDark) darkColorScheme() else lightColorScheme()
 	return base.copy(
 		primary = c(appcompatR.attr.colorPrimary, base.primary),
 		onPrimary = c(materialR.attr.colorOnPrimary, base.onPrimary),

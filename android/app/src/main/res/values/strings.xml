@@ -554,6 +554,7 @@
     <string name="theme_name_rikka">Rikka</string>
     <string name="theme_name_sakura">Sakura</string>
     <string name="theme_name_shana">Shana</string>
+    <string name="theme_name_getsu">Getsu</string>
     <string name="theme_name_mamimi">Mamimi</string>
     <string name="theme_name_kanade">Kanade</string>
     <string name="nothing_here">There is nothing here</string>
@@ -1533,14 +1534,14 @@
     <string name="ds_ask_track_summary">When you open a chapter of a title that is not tracked yet, ask whether to track it. Turns off the two Auto-track options.</string>
     <string name="ds_banner_style">Home banner</string>
     <string name="ds_banner_style_summary">How the top of Home looks</string>
-    <string name="ds_banner_panels">Panels</string>
-    <string name="ds_banner_panels_desc">Tilted manga spread</string>
     <string name="ds_banner_edge">Edge</string>
-    <string name="ds_banner_edge_desc">Full-width artwork</string>
+    <string name="ds_banner_panels">Panels</string>
+    <string name="ds_banner_panels_desc">Featured cover with two portrait panels</string>
+    <string name="ds_banner_edge_desc">Full-screen artwork that fades into the feed</string>
     <string name="ds_banner_card">Card</string>
-    <string name="ds_banner_card_desc">Cover with title beside it</string>
+    <string name="ds_banner_card_desc">Poster and title over artwork or blur</string>
     <string name="ds_banner_spotlight">Spotlight</string>
-    <string name="ds_banner_spotlight_desc">Swipeable wide cards</string>
+    <string name="ds_banner_spotlight_desc">Centered covers with a swipeable carousel</string>
     <string name="ds_banner_rotate">Auto-rotate banner</string>
     <string name="ds_banner_rotate_summary">Turn to the next title every five seconds</string>
     <string name="ds_about_tagline">Read manga and light novels, and keep your trackers in sync.</string>
@@ -1586,7 +1587,7 @@
     <string name="ds_carousel_simkl">Continue on Simkl</string>
     <string name="ds_carousel_tracker_desc">What you are reading on this tracker</string>
     <string name="ds_carousel_local">Continue reading</string>
-    <string name="ds_carousel_local_desc">From your history, when no tracker is signed in</string>
+    <string name="ds_carousel_local_desc">From history and synced progress</string>
     <string name="ds_carousel_recent">Recently released</string>
     <string name="ds_carousel_recent_desc">Fresh releases from your sources or tracker</string>
     <string name="ds_carousel_trending">Trending</string>
@@ -1877,4 +1878,13 @@
     <string name="diagnostics_share_summary">No tokens, cookies or links with queries are included</string>
     <string name="diagnostics_clear">Clear health data</string>
     <string name="diagnostics_cleared">Health data cleared</string>
+    <string name="ds_theme_yugen">Yugen</string>
+    <string name="ds_theme_getsu">Getsu</string>
+    <string name="ds_theme_description">Choose the app visual system</string>
+    <string name="ds_getsu_layout">Getsu layout</string>
+    <string name="ds_getsu_kinetic">Kinetic Split</string>
+    <string name="ds_getsu_monolith">Monolith Deck</string>
+    <string name="ds_getsu_bento">Bento Index</string>
+    <string name="ds_getsu_cinema">Cinema Strip</string>
+<string name="home_edge_details">View Details</string>
 </resources>

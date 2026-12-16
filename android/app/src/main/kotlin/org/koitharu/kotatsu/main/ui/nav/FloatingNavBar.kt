@@ -175,7 +175,8 @@ private const val WALL_FOLLOW_RATE = 14f
 private const val MAX_WALL_SQUISH_Y = 0.045f
 private const val MAG_CONTENT_SCALE = 0.13f
 
-private val BarShape = RoundedCornerShape(50)
+private val BarShape: androidx.compose.ui.graphics.Shape
+	get() = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(4.dp) else RoundedCornerShape(50)
 private val MaxWallPullDp = 85.dp
 private val MaxWallStretchDp = 22.dp
 private val MaxWallTranslateDp = 6.dp
@@ -380,6 +381,7 @@ private fun smoothstep(x: Float): Float {
 
 @Composable
 fun FloatingNavBar(
+    dockUrl: String? = null,
 	items: List<FloatingNavBarItem>,
 	selectedId: Int,
 	showLabels: Boolean,
@@ -984,14 +986,29 @@ fun FloatingNavBar(
 							}
 						},
 				) {
-					// Draw the pill bar background and outline on a sibling backdrop rather than
+					DockGlass(dockUrl, BarShape, Modifier.matchParentSize())
+                    // Draw the pill bar background and outline on a sibling backdrop rather than
 					// Material Surface so the magnified selector pill can swell cleanly up to/past
 					// the rim without Surface's RoundedCornerShape clip slicing its corners.
 					Spacer(
 						modifier = Modifier
 							.matchParentSize()
 							.background(color = barColor, shape = BarShape)
-							.border(width = 1.dp, color = cs.outlineVariant, shape = BarShape),
+							.border(
+								width = 1.dp,
+								color = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) cs.outlineVariant else Color.White.copy(alpha = 0.22f),
+								shape = BarShape,
+							)
+							.drawBehind {
+								if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+									drawLine(
+										color = Color.White.copy(alpha = 0.18f),
+										start = Offset(22.dp.toPx(), 1.dp.toPx()),
+										end = Offset(size.width - 22.dp.toPx(), 1.dp.toPx()),
+										strokeWidth = 1.dp.toPx(),
+									)
+								}
+							},
 					)
 					Row(
 						modifier = Modifier
@@ -1189,6 +1206,7 @@ fun FloatingNavBar(
 				shrinkHorizontally(animationSpec = MotionSizeSpec, shrinkTowards = Alignment.Start),
 		) {
 			ModeFanButton(
+                dockUrl = dockUrl,
 				mode = mode,
 				streamingKind = streamingKind,
 				streamingDefault = streamingDefault,
@@ -1308,7 +1326,7 @@ private val SELECTOR_STATE_UNCHECKED = intArrayOf(-android.R.attr.state_checked)
  * what triggers the `<transition>` AVD between the normal and checked items.
  */
 @Composable
-private fun NavIcon(
+internal fun NavIcon(
 	@DrawableRes resId: Int,
 	selected: Boolean,
 	tint: () -> Color,

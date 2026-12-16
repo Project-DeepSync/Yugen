@@ -74,8 +74,9 @@ class SyncLibraryDialog : DialogFragment() {
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
 		val b = DialogLibraryBinding.inflate(inflater, container, false)
-		binding = b
-		return b.root
+		b.applyLibraryPack()
+        binding = b
+        return b.root
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

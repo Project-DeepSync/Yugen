@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.settings.compose
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,25 +67,34 @@ internal fun InlineSliderSettingsRow(
 
 	Surface(
 		modifier = modifier,
-		shape = shape,
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 22.dp),
+        border = if (LocalSettingsFlat.current) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
+        color = settingsCardColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
 	) {
 		Column(
 			modifier = Modifier
 				.heightIn(min = 72.dp)
-				.padding(horizontal = 12.dp, vertical = 12.dp),
+				.padding(horizontal = 16.dp, vertical = 13.dp),
 			verticalArrangement = Arrangement.spacedBy(4.dp),
 		) {
-			Row(
+			if (LocalSettingsFlat.current && LocalSettingsRowIndex.current > 0) {
+                androidx.compose.material3.HorizontalDivider(
+                    modifier = Modifier.padding(start = if (icon != null) 54.dp else 0.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                Spacer(Modifier.height(8.dp))
+            }
+            Row(
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				if (icon != null) {
-					SettingsIconForInline(icon, iconColors, enabled)
-					Spacer(Modifier.width(14.dp))
+                    SettingsIconBadge(icon, enabled, null, true)
+                    Spacer(Modifier.width(14.dp))
 				}
 				Text(
 					text = title,
 					style = MaterialTheme.typography.titleMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
 					color = textColor(enabled),
 					modifier = Modifier.weight(1f),
 				)
@@ -113,7 +123,7 @@ internal fun InlineSliderSettingsRow(
 				enabled = enabled,
 				modifier = Modifier
 					.fillMaxWidth()
-					.padding(start = if (icon != null) 58.dp else 0.dp),
+					.padding(start = if (icon != null) 54.dp else 0.dp),
 			)
 		}
 	}

@@ -162,3 +162,10 @@ class LoadingIndicatorSwipeRefreshLayout @JvmOverloads constructor(
 		}
 	}
 }
+
+@androidx.compose.runtime.Composable
+internal fun YugenLoadingIndicator() {
+    androidx.compose.ui.viewinterop.AndroidView(factory = { context ->
+        LoadingIndicator(context, null, com.google.android.material.R.attr.loadingIndicatorStyle)
+    })
+}

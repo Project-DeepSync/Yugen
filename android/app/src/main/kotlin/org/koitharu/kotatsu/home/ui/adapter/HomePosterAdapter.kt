@@ -29,7 +29,12 @@ class HomePosterAdapter(
 		private var current: HomePoster? = null
 
 		init {
-			binding.root.setOnClickListener { current?.let(onClick) }
+			if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+                binding.textRating.setTextColor(0xFFFFC459.toInt())
+                binding.textRating.setBackgroundColor(0xDC070709.toInt())
+                binding.textTitle.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            binding.root.setOnClickListener { current?.let(onClick) }
 		}
 
 		fun bind(item: HomePoster) {

@@ -59,6 +59,7 @@ import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
 import org.koitharu.kotatsu.main.ui.nav.rememberAnyDrawablePainter
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -68,6 +69,13 @@ import kotlinx.coroutines.flow.first
  * subtree: sheets raise it a tone, because their own surface is already tinted.
  */
 val LocalSettingsItemColor = compositionLocalOf<Color?> { null }
+
+/**
+ * Zangetsu-style settings layout, used by every UI pack: rows inside a [SettingsGroup] are flat, split by inset hairline
+ * dividers inside one rounded card, with a 40dp rounded-square icon badge and a chevron.
+ */
+val LocalSettingsFlat = compositionLocalOf { false }
+val LocalSettingsRowIndex = compositionLocalOf { 0 }
 
 /**
  * Generic row in a [SettingsGroup]. Lays out a circular tinted icon, a 1- or 2-line text
@@ -100,6 +108,9 @@ fun SettingsItem(
 	below: @Composable (() -> Unit)? = null,
 ) {
 	val haptic = rememberHapticEffect()
+	val flat = LocalSettingsFlat.current
+	val rowIndex = LocalSettingsRowIndex.current
+	val cs0 = MaterialTheme.colorScheme
 	// Pressed rows round their inner corners, like a pressed button in a connected group.
 	val interactionSource = remember { MutableInteractionSource() }
 	val pressed by interactionSource.collectIsPressedAsState()
@@ -127,7 +138,7 @@ fun SettingsItem(
 		}
 	}
 	val surfaceColor = lerp(
-		containerColor,
+		if (flat) Color.Transparent else containerColor,
 		MaterialTheme.colorScheme.primaryContainer,
 		highlight.value,
 	)
@@ -141,7 +152,9 @@ fun SettingsItem(
 	)
 	Surface(
 		modifier = modifier.onGloballyPositioned { rowWindowY.floatValue = it.positionInWindow().y },
-		shape = if (shape is CornerBasedShape && onClick != null) {
+		shape = if (flat) {
+			androidx.compose.ui.graphics.RectangleShape
+		} else if (shape is CornerBasedShape && onClick != null) {
 			PressMorphShape(shape, press.coerceIn(0f, 1f))
 		} else {
 			shape
@@ -159,14 +172,28 @@ fun SettingsItem(
 				Modifier
 			},
 		) {
+		if (flat && rowIndex > 0) {
+			androidx.compose.material3.HorizontalDivider(
+				modifier = Modifier.padding(start = if (icon != null) 70.dp else 16.dp, end = 16.dp),
+				thickness = 1.dp,
+				color = cs0.onSurface.copy(alpha = 0.07f),
+			)
+		}
 		Row(
 			modifier = Modifier
-				.heightIn(min = if (below == null) 72.dp else 0.dp)
-				.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (below == null) 10.dp else 8.dp),
+				.then(if (flat) Modifier else Modifier.heightIn(min = if (below == null) 72.dp else 0.dp))
+				.padding(
+					start = if (flat) 16.dp else 12.dp,
+					end = if (flat) 16.dp else 12.dp,
+					top = if (flat) 13.dp else 10.dp,
+					bottom = if (flat) 13.dp else if (below == null) 10.dp else 8.dp,
+				),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			if (icon != null) {
-				if (iconColors != null) {
+				if (flat) {
+					SettingsIconBadge(iconRes = icon, enabled = enabled, accent = accentColor, tintIcon = tintIcon)
+				} else if (iconColors != null) {
 					SettingsIconBubble(
 						iconRes = icon,
 						colors = iconColors,
@@ -186,7 +213,7 @@ fun SettingsItem(
 			Column(modifier = Modifier.weight(1f)) {
 				Text(
 					text = title,
-					style = titleStyle,
+					style = if (flat) titleStyle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold) else titleStyle,
 					color = accentColor?.copy(alpha = if (enabled) 1f else 0.38f) ?: textColor(enabled),
 					maxLines = 2,
 					overflow = TextOverflow.Ellipsis,
@@ -194,8 +221,9 @@ fun SettingsItem(
 				if (!subtitle.isNullOrBlank()) {
 					Text(
 						text = subtitle,
-						style = MaterialTheme.typography.bodySmall,
-						color = accentColor?.copy(alpha = if (enabled) 0.8f else 0.38f) ?: secondaryTextColor(enabled),
+						style = if (flat) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp) else MaterialTheme.typography.bodySmall,
+						color = accentColor?.copy(alpha = if (enabled) 0.8f else 0.38f)
+							?: if (flat) cs0.onSurface.copy(alpha = if (enabled) 0.58f else 0.3f) else secondaryTextColor(enabled),
 					)
 				}
 				if (supporting != null) {
@@ -206,6 +234,14 @@ fun SettingsItem(
 			if (trailing != null) {
 				Spacer(Modifier.width(8.dp))
 				trailing()
+			} else if (flat && onClick != null) {
+				Spacer(Modifier.width(12.dp))
+				Icon(
+					painter = painterResource(R.drawable.ic_chevron_right),
+					contentDescription = null,
+					tint = cs0.onSurface.copy(alpha = 0.45f),
+					modifier = Modifier.size(20.dp),
+				)
 			}
 		}
 		if (below != null) {
@@ -278,7 +314,7 @@ fun SwitchSettingsItem(
 		subtitle = subtitle,
 		icon = icon,
 		iconColors = iconColors,
-		shape = if (main) RoundedCornerShape(36.dp) else shape,
+		shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(2.dp) else if (main) RoundedCornerShape(36.dp) else shape,
 		enabled = enabled,
 		accentColor = if (main) mainContent else null,		containerColor = container,
 		titleStyle = if (main) MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium) else MaterialTheme.typography.titleMedium,
@@ -338,6 +374,25 @@ private fun SettingsIconBubble(
 			contentDescription = null,
 			modifier = Modifier.size(if (tintIcon) 22.dp else 24.dp),
 			colorFilter = if (tintIcon) ColorFilter.tint(colors.onContainer.copy(alpha = contentAlpha)) else null,
+		)
+	}
+}
+
+/** Zangetsu's icon badge: a 40dp rounded square, 8% onSurface fill, 86% onSurface glyph (the accent when given). */
+@Composable
+internal fun SettingsIconBadge(@DrawableRes iconRes: Int, enabled: Boolean, accent: Color?, tintIcon: Boolean) {
+	val cs = MaterialTheme.colorScheme
+	val fill = (accent?.copy(alpha = 0.15f) ?: cs.onSurface.copy(alpha = 0.08f)).let { if (enabled) it else it.copy(alpha = it.alpha * 0.5f) }
+	val glyph = (accent ?: cs.onSurface).copy(alpha = if (enabled) (if (accent != null) 1f else 0.86f) else 0.35f)
+	Box(
+		modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 2.dp else 12.dp)).background(fill),
+		contentAlignment = Alignment.Center,
+	) {
+		androidx.compose.foundation.Image(
+			painter = rememberAnyDrawablePainter(iconRes),
+			contentDescription = null,
+			modifier = Modifier.size(if (tintIcon) 20.dp else 22.dp),
+			colorFilter = if (tintIcon) ColorFilter.tint(glyph) else null,
 		)
 	}
 }

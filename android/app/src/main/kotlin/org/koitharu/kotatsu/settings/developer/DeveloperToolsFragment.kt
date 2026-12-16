@@ -263,7 +263,8 @@ private fun ExtensionResultItem(
 	val hasDetails = result.stages.isNotEmpty()
 	Surface(
 		shape = shape,
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
 		modifier = modifier
 			.fillMaxWidth()
 			.animateContentSize()

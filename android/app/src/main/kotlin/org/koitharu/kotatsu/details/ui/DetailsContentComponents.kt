@@ -117,7 +117,7 @@ internal fun DescriptionCard(
 		description?.toAnnotatedString(linkColor, linksClickable = expanded) ?: AnnotatedString("")
 	}
 	val text = rich.text
-	val cardColor = MaterialTheme.colorScheme.surfaceContainerHigh
+	val cardColor = org.koitharu.kotatsu.settings.compose.settingsCardColor()
 	val context = LocalContext.current
 	val haptic = LocalHapticFeedback.current
 	SectionCard {

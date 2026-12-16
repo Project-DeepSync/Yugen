@@ -291,7 +291,7 @@ private fun InfoCard(manga: Manga, episodeCount: Int) {
 	}
 	val tags = remember(manga.tags) { manga.tags.map { it.title }.take(10) }
 	val amber = Color(0xFFFFB300)
-	Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+	Surface(shape = RoundedCornerShape(22.dp), color = org.koitharu.kotatsu.settings.compose.settingsCardColor(), contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)), modifier = Modifier.fillMaxWidth()) {
 		Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			// One wrapping row: rating, episode count and genres share the space instead of each owning a row.
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -362,16 +362,16 @@ private fun QuickControls(actions: WatchPageActions) {
 			Triple(R.drawable.ic_ap_download, "Download", actions.onDownload),
 		).forEach { (icon, label, onClick) ->
 			Row(
-				Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))
-					.clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+				Modifier.clip(RoundedCornerShape(50)).background(org.koitharu.kotatsu.settings.compose.settingsCardColor()).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .09f), RoundedCornerShape(50))
+					.clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+				Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
 				Text(
 					label,
 					fontSize = 13.sp,
 					fontWeight = FontWeight.Medium,
-					color = MaterialTheme.colorScheme.onSecondaryContainer,
+					color = MaterialTheme.colorScheme.onSurface,
 					maxLines = 1,
 					modifier = Modifier.padding(start = 6.dp),
 				)
@@ -401,7 +401,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 		Surface(
 			onClick = { open = !open },
 			shape = RoundedCornerShape(16.dp),
-			color = MaterialTheme.colorScheme.surfaceContainer,
+			color = org.koitharu.kotatsu.settings.compose.settingsCardColor(), contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 			modifier = Modifier.fillMaxWidth(),
 		) {
 			Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -671,7 +671,8 @@ private fun EpisodeCard(
 	Surface(
 		onClick = onClick,
 		shape = RoundedCornerShape(16.dp),
-		color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainer,
+		color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
 		border = if (selected) BorderStroke(1.dp, primary.copy(alpha = 0.7f)) else null,
 		modifier = Modifier.fillMaxWidth(),
 	) {

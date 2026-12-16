@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The cover remains visible at the upper/left side and dissolves into black below. -->
+    <item>
+        <shape>
+            <gradient
+                android:angle="270"
+                android:startColor="#00000000"
+                android:centerColor="#44000000"
+                android:endColor="#F2070709"
+                android:centerY="0.42"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- The same single cover fades to black toward the right; this is not a multi-cover colour wash. -->
+    <item>
+        <shape>
+            <gradient
+                android:angle="0"
+                android:startColor="#00000000"
+                android:centerColor="#55000000"
+                android:endColor="#EE000000"
+                android:centerY="0.52"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>

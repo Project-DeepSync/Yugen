@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.EntryPointAccessors
+import org.koitharu.kotatsu.core.util.ext.findActivity
 import dagger.hilt.components.SingletonComponent
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -51,6 +53,9 @@ import org.koitharu.kotatsu.home.ui.model.HeroSnap
 import org.koitharu.kotatsu.home.ui.model.HeroSnapshot
 import org.koitharu.kotatsu.home.ui.model.HomeMode
 import org.koitharu.kotatsu.home.ui.model.HomeBannerStyle
+import org.koitharu.kotatsu.home.ui.model.HomeVisualTheme
+import org.koitharu.kotatsu.home.ui.model.ShelfStyle
+import org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle
 import org.koitharu.kotatsu.home.ui.model.HomeCarousel
 import org.koitharu.kotatsu.home.ui.model.StreamingKind
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
@@ -98,7 +103,11 @@ internal fun HomeLayoutSettingsContent() {
 	// "Custom homepage for each mode": every value below belongs to the current mode while it is on, so
 	// they are re-read whenever the switch flips.
 	val perMode = remember { settings.isHomePerMode }
-	var style by remember(perMode) { mutableStateOf(settings.homeBannerStyle) }
+	var shelf by remember(perMode) { mutableStateOf(settings.shelfStyle) }
+    var resume by remember(perMode) { mutableStateOf(settings.continueStyle) }
+    var style by remember(perMode) { mutableStateOf(settings.homeBannerStyle) }
+	var visualTheme by remember { mutableStateOf(settings.homeVisualTheme) }
+	var getsuStyle by remember { mutableStateOf(settings.getsuBannerStyle) }
 	var rotate by remember(perMode) { mutableStateOf(settings.isHomeBannerAutoRotate) }
 	var hidden by remember(perMode) { mutableStateOf(settings.homeHiddenCarousels) }
 	var streamingDefault by remember { mutableStateOf(settings.streamingDefault) }
@@ -139,19 +148,96 @@ internal fun HomeLayoutSettingsContent() {
 			item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		}
 
-		// Banner: the preview is always visible, the chips under it change it
+		// The two design systems are independent of the media mode and persist app-wide.
 		item {
-			BannerStyleCard(
+			SettingsGroup {
+				item { pos ->
+					SegmentedSettingsItem(
+						title = stringResource(R.string.ds_theme_description),
+                        labels = listOf(stringResource(R.string.ds_theme_yugen), stringResource(R.string.ds_theme_getsu)),
+						selectedIndex = visualTheme.ordinal,
+						onSelected = { index ->
+							visualTheme = HomeVisualTheme.entries[index]
+							settings.homeVisualTheme = visualTheme
+							// The design-system selector is app-wide: switch the global UI pack as well as Home.
+							settings.applyUiPack(
+								if (visualTheme == HomeVisualTheme.GETSU) {
+									org.koitharu.kotatsu.core.prefs.UiPack.GETSU
+								} else {
+									org.koitharu.kotatsu.core.prefs.UiPack.YUGEN
+								},
+							)
+							context.findActivity()?.recreate()
+						},
+						icon = R.drawable.ic_appearance,
+						shape = pos.shape,
+					)
+				}
+				if (visualTheme == HomeVisualTheme.GETSU) {
+					item { pos ->
+						SegmentedSettingsItem(
+							title = stringResource(R.string.ds_getsu_layout),
+							labels = GetsuBannerStyle.entries.map { style ->
+								stringResource(when (style) {
+									GetsuBannerStyle.KINETIC -> R.string.ds_getsu_kinetic
+									GetsuBannerStyle.MONOLITH -> R.string.ds_getsu_monolith
+									GetsuBannerStyle.BENTO -> R.string.ds_getsu_bento
+									GetsuBannerStyle.CINEMA -> R.string.ds_getsu_cinema
+								})
+							},
+							selectedIndex = getsuStyle.ordinal,
+							onSelected = { index ->
+								getsuStyle = GetsuBannerStyle.entries[index]
+								settings.getsuBannerStyle = getsuStyle
+							},
+							icon = R.drawable.ic_appearance,
+							shape = pos.shape,
+						)
+					}
+				}
+			}
+		}
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+
+		if (visualTheme == HomeVisualTheme.YUGEN) {
+        item {
+            SettingsGroup(title = "Shelf carousels") {
+                for (continuing in listOf(false, true)) {
+                    item { pos ->
+                        org.koitharu.kotatsu.settings.compose.ListSettingsItem(
+                            title = if (continuing) "Continue reading / watching" else "Poster rows",
+                            entries = ShelfStyle.entries.map { it.label },
+                            entryValues = ShelfStyle.entries.map { it.name },
+                            selectedValue = (if (continuing) resume else shelf).name,
+                            onValueChange = {
+                                val picked = ShelfStyle.valueOf(it)
+                                if (continuing) { resume = picked; settings.continueStyle = picked }
+                                else { shelf = picked; settings.shelfStyle = picked }
+                            }, shape = pos.shape
+                        )
+                    }
+                }
+            }
+        }
+        if (anime) item {
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            Text("Episode data from TVmaze", modifier = Modifier.clickable { uri.openUri("https://www.tvmaze.com/") }
+                .padding(horizontal = 20.dp, vertical = 10.dp), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        }
+        item {
+            BannerStyleCard(
 				style = style,
 				items = heroSnaps,
+                
 				autoRotate = rotate,
 				anime = anime,
 				bannerOn = HomeCarousel.BANNER.key !in hidden,
 				onStyle = {
 					style = it
 					settings.homeBannerStyle = it
-				},
-			)
+                },
+            )
+        }
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
@@ -199,7 +285,7 @@ internal fun HomeLayoutSettingsContent() {
 				HomeCarousel.values().filter { it != HomeCarousel.CUSTOM }.forEach { carousel ->
 					item { pos ->
 						SwitchSettingsItem(
-							title = stringResource(carousel.titleRes),
+							title = stringResource(if (anime && carousel == HomeCarousel.LOCAL) R.string.home_continue_watching else carousel.titleRes),
 							subtitle = stringResource(carousel.descRes),
 							checked = carousel.key !in hidden,
 							onCheckedChange = { setCarousel(carousel, it) },
@@ -264,6 +350,7 @@ internal fun HomeLayoutSettingsContent() {
 /** Title, the live preview of the chosen style, then the style chips. */
 @Composable
 private fun BannerStyleCard(
+
 	style: HomeBannerStyle,
 	items: List<HeroSnap>,
 	autoRotate: Boolean,
@@ -273,25 +360,28 @@ private fun BannerStyleCard(
 ) {
 	val colors = MaterialTheme.colorScheme
 	Surface(
-		shape = RoundedCornerShape(24.dp),
-		color = colors.surfaceContainer,
+		shape = RoundedCornerShape(22.dp),
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+        contentColor = colors.onSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.onSurface.copy(alpha = .07f)),
 		modifier = Modifier.fillMaxWidth(),
 	) {
 		Column(Modifier.padding(16.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				Box(
 					modifier = Modifier
-						.size(48.dp)
+						.size(40.dp)
 						.clip(RoundedCornerShape(12.dp))
-						.background(colors.surfaceContainerHighest),
+						.background(colors.onSurface.copy(alpha = .08f)),
 					contentAlignment = Alignment.Center,
 				) {
-					Icon(painterResource(R.drawable.ic_appearance), contentDescription = null, tint = colors.primary)
+					Icon(painterResource(R.drawable.ic_appearance), contentDescription = null, tint = colors.onSurfaceVariant)
 				}
 				Spacer(Modifier.width(12.dp))
 				Column(Modifier.weight(1f)) {
 					Text(
 						text = stringResource(R.string.ds_banner_style),
+                        color = colors.onSurface,
 						style = MaterialTheme.typography.titleMedium,
 						fontWeight = FontWeight.SemiBold,
 					)
@@ -325,6 +415,7 @@ private fun BannerStyleCard(
 					.background(colors.background),
 			) {
 				BannerLivePreview(
+                    
 					style = style,
 					items = items,
 					autoRotate = autoRotate,

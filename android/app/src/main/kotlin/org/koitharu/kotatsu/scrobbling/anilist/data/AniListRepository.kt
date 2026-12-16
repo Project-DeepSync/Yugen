@@ -17,6 +17,7 @@ import org.koitharu.kotatsu.parsers.util.await
 import org.koitharu.kotatsu.parsers.util.json.getStringOrNull
 import org.koitharu.kotatsu.parsers.util.json.mapJSON
 import org.koitharu.kotatsu.parsers.util.parseJson
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.parsers.util.toIntUp
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerRepository
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerStorage
@@ -832,7 +833,100 @@ class AniListRepository @Inject constructor(
 		service = ScrobblerService.ANILIST,
 	)
 
-	private suspend fun doRequest(type: String, payload: String): JSONObject {
+	data class EpisodePreview(val image: String, val title: String?, val duration: Long)
+
+    // A public metadata client, separate from the signed-in tracker client.
+    private val episodesHttp by lazy {
+        OkHttpClient.Builder().callTimeout(7, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
+    private suspend fun mappedEpisode(id: Long, mal: Boolean, number: Int): EpisodePreview? {
+        val field = if (mal) "mal_id" else "anilist_id"
+        val request = Request.Builder().url("https://api.ani.zip/v1/episodes?$field=$id").build()
+        val data = episodesHttp.newCall(request).await().parseJson()
+        val ep = data.optJSONObject("episodes")?.optJSONObject(number.toString()) ?: return null
+        val image = ep.optString("image").takeIf { it.startsWith("https://") } ?: return null
+        val titles = ep.optJSONObject("title")
+        val name = listOf("en", "x-jat", "ja").firstNotNullOfOrNull { key ->
+            titles?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
+        }
+        val minutes = ep.optLong("runtime").takeIf { it > 0 } ?: ep.optLong("length")
+        return EpisodePreview(image, name, minutes * 60000L)
+    }
+
+    private val previewDirectory = java.io.File(context.cacheDir, "episode_metadata")
+    private val previewMemory = android.util.LruCache<String, EpisodePreview>(100)
+
+    suspend fun episodePreview(id: Long, mal: Boolean, number: Int): EpisodePreview? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val key = "${mal}_${id}_$number"
+            previewMemory.get(key)?.let { return@withContext it }
+            val file = java.io.File(previewDirectory, key)
+            val saved = runCatching {
+                if (System.currentTimeMillis() - file.lastModified() > 7 * 86400000L) return@runCatching null
+                val json = JSONObject(file.readText())
+                EpisodePreview(json.getString("image"), json.optString("title").ifBlank { null }, json.getLong("ms"))
+            }.getOrNull()
+            val preview = saved ?: fetchPreview(id, mal, number) ?: return@withContext null
+            previewMemory.put(key, preview)
+            if (saved == null) runCatching {
+                previewDirectory.mkdirs()
+                file.writeText(JSONObject().put("image",preview.image).put("title",preview.title).put("ms",preview.duration).toString())
+            }
+            preview
+        }
+
+    private suspend fun seasonPreview(data: JSONObject, number: Int): EpisodePreview? {
+        val air = data.optJSONObject("startDate") ?: return null
+        val premiere = java.time.LocalDate.of(air.getInt("year"), air.getInt("month"), air.getInt("day"))
+        val title = data.getJSONObject("title").optString("english").substringBefore(":")
+            .substringBefore(" Season ").substringBefore(" Part ").trim()
+        if (title.isBlank() || title == "null") return null
+        val query = java.net.URLEncoder.encode(title, "UTF-8")
+        val request = Request.Builder().url("https://api.tvmaze.com/singlesearch/shows?q=$query&embed=episodes").build()
+        val show = episodesHttp.newCall(request).await().parseJson()
+        if (show.optString("type") != "Animation") return null
+        val list = show.getJSONObject("_embedded").getJSONArray("episodes")
+        val episodes = (0 until list.length()).map { list.getJSONObject(it) }
+        // Match the premiere, never assume that a sequel is season one.
+        val first = episodes.singleOrNull {
+            it.optInt("number") == 1 && runCatching {
+                kotlin.math.abs(java.time.LocalDate.parse(it.getString("airdate")).toEpochDay() - premiere.toEpochDay()) <= 2
+            }.getOrDefault(false)
+        } ?: return null
+        val ep = episodes.firstOrNull {
+            it.optInt("season") == first.getInt("season") && it.optInt("number") == number
+        } ?: return null
+        val image = ep.optJSONObject("image") ?: return null
+        val url = image.optString("original").takeIf { it.startsWith("https://") }
+            ?: image.optString("medium").takeIf { it.startsWith("https://") } ?: return null
+        return EpisodePreview(url, ep.optString("name"), (data.optLong("duration").takeIf { it > 0 }
+            ?: ep.optLong("runtime")) * 60000L)
+    }
+
+    private suspend fun fetchPreview(id: Long, mal: Boolean, number: Int): EpisodePreview? {
+        runCatchingCancellable {
+            mappedEpisode(id, mal, number)
+        }.getOrNull()?.let { return it }
+        val field = if (mal) "idMal" else "id"
+        val data = doRequest(REQUEST_QUERY,
+            "Media(type: ANIME, $field: $id) { duration title { english } startDate { year month day } streamingEpisodes { title thumbnail } }")
+            .getJSONObject("data").optJSONObject("Media") ?: return null
+        val episodes = data.optJSONArray("streamingEpisodes") ?: JSONArray()
+        val prefix = Regex("""(?i)^\s*(?:episode|ep\.?)\s*0*$number(?:\s*[-–—:]\s*|\s*$)""")
+        for (i in 0 until episodes.length()) {
+            val episode = episodes.optJSONObject(i) ?: continue
+            val title = episode.optString("title")
+            if (!prefix.containsMatchIn(title)) continue
+            val image = episode.optString("thumbnail")
+            if (!image.startsWith("https://")) continue
+            return EpisodePreview(image, title.replaceFirst(prefix, "").trim().ifBlank { null },
+                data.optLong("duration") * 60000L)
+        }
+        return runCatchingCancellable { seasonPreview(data, number) }.getOrNull()
+    }
+
+    private suspend fun doRequest(type: String, payload: String): JSONObject {
 		val body = JSONObject()
 		body.put("query", "$type { ${payload.shrink()} }")
 		val mediaType = "application/json; charset=utf-8".toMediaType()

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<style name="ThemeOverlay.Pack.Yugen" parent="">
+		<item name="packCoverCorner">12dp</item>
+		<item name="packCoverCornerLarge">16dp</item>
+		<item name="packCornerSmall">8dp</item>
+		<item name="packCornerMedium">16dp</item>
+		<item name="packCornerLarge">24dp</item>
+	</style>
+	<style name="ThemeOverlay.Pack.Shinkai" parent="">
+		<item name="packCoverCorner">16dp</item>
+		<item name="packCoverCornerLarge">16dp</item>
+		<item name="packCornerSmall">8dp</item>
+		<item name="packCornerMedium">16dp</item>
+		<item name="packCornerLarge">24dp</item>
+	</style>
+	<style name="ThemeOverlay.Pack.Yomi" parent="">
+		<item name="packCoverCorner">8dp</item>
+		<item name="packCoverCornerLarge">8dp</item>
+		<item name="packCornerSmall">4dp</item>
+		<item name="packCornerMedium">8dp</item>
+		<item name="packCornerLarge">12dp</item>
+	</style>
+	<style name="ShapeAppearance.Getsu.Flat" parent="">
+        <item name="cornerSize">0dp</item>
+    </style>
+    <style name="GetsuAlert" parent="AlertDialog.Kotatsu">
+        <item name="shapeAppearance">@style/ShapeAppearance.Getsu.Flat</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Getsu.Flat</item>
+        <item name="android:background">@android:color/transparent</item>
+    </style>
+    <style name="GetsuAlertTheme" parent="ThemeOverlay.Kotatsu.AlertDialog">
+        <item name="alertDialogStyle">@style/GetsuAlert</item>
+        <item name="colorSurface">#101116</item>
+        <item name="dialogCornerRadius">0dp</item>
+        <item name="android:dialogCornerRadius">0dp</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+    <style name="GetsuSheet" parent="Widget.Kotatsu.BottomSheet.Modal">
+        <item name="shapeAppearance">@style/ShapeAppearance.Getsu.Flat</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Getsu.Flat</item>
+        <item name="backgroundTint">#101116</item>
+    </style>
+    <style name="GetsuSheetTheme" parent="ThemeOverlay.Kotatsu.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/GetsuSheet</item>
+    </style>
+    <style name="ThemeOverlay.Pack.Getsu" parent="">
+        <item name="materialAlertDialogTheme">@style/GetsuAlertTheme</item>
+        <item name="bottomSheetDialogTheme">@style/GetsuSheetTheme</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Getsu.Flat</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Getsu.Flat</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Getsu.Flat</item>
+		<item name="packCoverCorner">0dp</item>
+		<item name="packCoverCornerLarge">0dp</item>
+		<item name="packCornerSmall">2dp</item>
+		<item name="packCornerMedium">4dp</item>
+		<item name="packCornerLarge">6dp</item>
+	</style>
+	<style name="ThemeOverlay.Font.Nunito" parent="">
+		<item name="packFontBody">@font/pack_nunito_body</item>
+		<item name="packFontMedium">@font/pack_nunito_medium</item>
+		<item name="packFontHeading">@font/pack_nunito_heading</item>
+		<item name="packFontBold">@font/pack_nunito_bold</item>
+	</style>
+	<style name="ThemeOverlay.Font.Inter" parent="">
+		<item name="packFontBody">@font/pack_inter_body</item>
+		<item name="packFontMedium">@font/pack_inter_medium</item>
+		<item name="packFontHeading">@font/pack_inter_heading</item>
+		<item name="packFontBold">@font/pack_inter_bold</item>
+	</style>
+	<style name="ThemeOverlay.Font.Lexend" parent="">
+		<item name="packFontBody">@font/pack_lexend_body</item>
+		<item name="packFontMedium">@font/pack_lexend_medium</item>
+		<item name="packFontHeading">@font/pack_lexend_heading</item>
+		<item name="packFontBold">@font/pack_lexend_bold</item>
+	</style>
+	<style name="ThemeOverlay.Font.Opensans" parent="">
+		<item name="packFontBody">@font/pack_opensans_body</item>
+		<item name="packFontMedium">@font/pack_opensans_medium</item>
+		<item name="packFontHeading">@font/pack_opensans_heading</item>
+		<item name="packFontBold">@font/pack_opensans_bold</item>
+	</style>
+	<style name="ThemeOverlay.Font.Atkinson" parent="">
+		<item name="packFontBody">@font/pack_atkinson_body</item>
+		<item name="packFontMedium">@font/pack_atkinson_medium</item>
+		<item name="packFontHeading">@font/pack_atkinson_heading</item>
+		<item name="packFontBold">@font/pack_atkinson_bold</item>
+	</style>
+	<style name="ThemeOverlay.Font.Opendyslexic" parent="">
+		<item name="packFontBody">@font/pack_opendyslexic_body</item>
+		<item name="packFontMedium">@font/pack_opendyslexic_medium</item>
+		<item name="packFontHeading">@font/pack_opendyslexic_heading</item>
+		<item name="packFontBold">@font/pack_opendyslexic_bold</item>
+	</style>
+	<style name="ThemeOverlay.Font.Merriweather" parent="">
+		<item name="packFontBody">@font/pack_merriweather_body</item>
+		<item name="packFontMedium">@font/pack_merriweather_medium</item>
+		<item name="packFontHeading">@font/pack_merriweather_heading</item>
+		<item name="packFontBold">@font/pack_merriweather_bold</item>
+	</style>
+	<style name="ThemeOverlay.Font.Mono" parent="">
+		<item name="packFontBody">@font/pack_mono_body</item>
+		<item name="packFontMedium">@font/pack_mono_medium</item>
+		<item name="packFontHeading">@font/pack_mono_heading</item>
+		<item name="packFontBold">@font/pack_mono_bold</item>
+	</style>
+</resources>

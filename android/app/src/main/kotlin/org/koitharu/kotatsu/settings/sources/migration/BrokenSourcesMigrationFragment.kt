@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
@@ -215,7 +214,7 @@ private fun BrokenSourcesMigrationScreen(
 					modifier = Modifier.fillMaxSize(),
 					contentAlignment = Alignment.Center,
 				) {
-					LoadingIndicator()
+					org.koitharu.kotatsu.core.ui.widgets.YugenLoadingIndicator()
 				}
 
 				state.sources.isEmpty() -> Box(
@@ -299,7 +298,8 @@ private fun BrokenSourcesMigrationScreen(
 		Surface(
 			tonalElevation = 3.dp,
 			shadowElevation = 6.dp,
-			color = MaterialTheme.colorScheme.surfaceContainer,
+			color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
 		) {
 			Column(modifier = Modifier.navigationBarsPadding()) {
 				HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

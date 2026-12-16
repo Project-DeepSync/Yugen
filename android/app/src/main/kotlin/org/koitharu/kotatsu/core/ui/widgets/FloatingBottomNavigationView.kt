@@ -44,6 +44,9 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private val composeItemsState = MutableStateFlow<List<FloatingNavBarItem>>(emptyList())
 	private val selectedIdState = MutableStateFlow(0)
 	private val labeledState = MutableStateFlow(true)
+	val dockBottomPixels = MutableStateFlow(0)
+    val resumeTitle = MutableStateFlow<String?>(null)
+    val dockCover = MutableStateFlow<String?>(null)
 	private val navColorsState = MutableStateFlow(readNavColors())
 	private val continueVisibleState = MutableStateFlow(false)
 	private val continueEnabledState = MutableStateFlow(false)
@@ -82,6 +85,14 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 				val homeMode by homeModeState.collectAsState()
 				val streamingKind by streamingKindState.collectAsState()
 				val streamingDefault by streamingDefaultState.collectAsState()
+                if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+                    org.koitharu.kotatsu.main.ui.nav.GetsuDock(items, selectedId,
+                        resumeTitle.collectAsState().value, dockBottomPixels.collectAsState().value,
+                        onSelect = { id -> this@FloatingBottomNavigationView.selectedItemId = id },
+                        onResume = { continueClickListener?.invoke() },
+                        onDetails = { continueLongClickListener?.invoke() })
+                    return@DropSauceTheme
+                }
 				Box(
 					modifier = Modifier
 						.fillMaxWidth()
@@ -93,6 +104,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 						selectedId = selectedId,
 						showLabels = labeled,
 						colors = navColors,
+                        dockUrl = dockCover.collectAsState().value,
 						onItemSelected = { id -> this@FloatingBottomNavigationView.selectedItemId = id },
 						onItemReselected = { id ->
 							val menuItem = menu.findItem(id) ?: return@FloatingNavBar
@@ -129,6 +141,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		// our composeView gets added — we can't reference BottomNavigationMenuView directly
 		// because it's @RestrictTo(LIBRARY_GROUP), so we identify it by exclusion instead.
 		hideNativeChildren()
+        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) minimumHeight = 0
 		addView(
 			composeView,
 			ViewGroup.LayoutParams(
@@ -161,6 +174,11 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	 * Set the list of nav items currently configured in settings. The bar renders up to
 	 * [maxRenderedItems] of them, skipping any temporarily hidden via [setComposeItemVisibility].
 	 */
+	/** Re-read theme-dependent glass/editorial colours after the user switches Yugen or Getsu. */
+	fun refreshVisualTheme() {
+		navColorsState.value = readNavColors()
+	}
+
 	fun setComposeItems(items: List<NavItem>) {
 		sourceItems.clear()
 		sourceItems.addAll(items)
@@ -276,13 +294,13 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		// The theme's own active indicator (colorSecondaryContainer) is nearly the same tone as the
 		// bar itself, so the selected item barely reads as selected. The primary container pair is
 		// the strongest on-theme option and carries its own guaranteed-contrast content colour.
+		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 		return FloatingNavBarColors(
-			container = backgroundTintList?.defaultColor ?: fallbackContainer,
-			selectedContainer = context.getThemeColor(materialR.attr.colorPrimaryContainer),
-			selectedContent = context.getThemeColor(materialR.attr.colorOnPrimaryContainer),
-			unselectedContent = itemIconTintList?.getColorForState(unselectedState, fallbackUnselectedContent)
-				?: itemTextColor?.getColorForState(unselectedState, fallbackUnselectedContent)
-				?: fallbackUnselectedContent,
+			// Yugen lets the active cover show through the glass dock; Getsu keeps its hard obsidian surface.
+			container = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.argb(174, 24, 28, 40),
+			selectedContainer = if (getsu) android.graphics.Color.rgb(54, 18, 18) else android.graphics.Color.argb(210, 255, 255, 255),
+			selectedContent = if (getsu) android.graphics.Color.WHITE else android.graphics.Color.rgb(12, 14, 20),
+			unselectedContent = if (getsu) android.graphics.Color.rgb(142, 149, 168) else android.graphics.Color.rgb(225, 228, 238),
 		)
 	}
 

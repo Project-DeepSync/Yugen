@@ -10,7 +10,7 @@ import org.koitharu.kotatsu.R
 enum class NavItem(
 	@IdRes val id: Int,
 	@StringRes val title: Int,
-	@DrawableRes val icon: Int,
+	@DrawableRes private val defaultIcon: Int,
 ) {
 
 	HOME(R.id.nav_home, R.string.home, R.drawable.ic_home_rounded),
@@ -23,6 +23,11 @@ enum class NavItem(
 	UPDATED(R.id.nav_updated, R.string.updated, R.drawable.ic_updated_selector),
 	BOOKMARKS(R.id.nav_bookmarks, R.string.bookmarks, R.drawable.ic_bookmark_selector),
 	;
+
+	/** The icon of the chosen icon set (Settings > Plugins > Icons), or the app's own. */
+	@get:DrawableRes
+	val icon: Int
+		get() = UiPackRuntime.navIconSet?.iconFor(this) ?: defaultIcon
 
 	fun isAvailable(settings: AppSettings): Boolean = when (this) {
 		SUGGESTIONS -> settings.isSuggestionsEnabled

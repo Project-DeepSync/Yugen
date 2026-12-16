@@ -166,30 +166,24 @@ private fun InfoStatsCard(info: MetadataInfo, isAnime: Boolean) {
 		nextEpisode?.let { stringResource(R.string.ds_info_next_episode) to it },
 	)
 	if (stats.isEmpty()) return
-	SectionCard {
-		FlowRow(
-			horizontalArrangement = Arrangement.spacedBy(24.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp),
-			modifier = Modifier.fillMaxWidth(),
-		) {
-			stats.forEach { (label, value) ->
-				Column {
-					Text(
-						text = label,
-						style = MaterialTheme.typography.labelMedium,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-					)
-					Spacer(Modifier.height(2.dp))
-					Text(
-						text = value,
-						style = MaterialTheme.typography.bodyLarge,
-						fontWeight = FontWeight.SemiBold,
-						color = MaterialTheme.colorScheme.onSurface,
-					)
-				}
-			}
-		}
-	}
+	SectionCard(sectionTitle = stringResource(R.string.details)) {
+        stats.chunked(2).forEachIndexed { index, pair ->
+            if (index > 0) androidx.compose.material3.HorizontalDivider(
+                modifier = Modifier.padding(vertical = 13.dp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                pair.forEach { (label, value) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(3.dp))
+                        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 @Composable

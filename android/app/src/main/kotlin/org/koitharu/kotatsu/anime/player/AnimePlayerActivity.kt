@@ -968,8 +968,10 @@ class AnimePlayerActivity : AppCompatActivity() {
 		getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(resumeKey, if (finished) 0L else pos).apply()
 		val percent = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
 		val chapter = chapters.getOrNull(index) ?: return
-		historyChapterId = chapter.id
-		historyPercent = percent
+		appSettings.saveEpisodeArt(manga.id, chapter.id, chapter.title,
+            org.koitharu.kotatsu.anime.AnimeEpisodeMeta.previews[chapter.id], dur, chapter.number)
+        historyChapterId = chapter.id
+        historyPercent = percent
 		val snapshot = manga.copy(chapters = chapters)
 		if (finished && countedEpisodes.add(chapter.id)) watchedEpisodes++
 		val watchedMs = watchAccumulatedMs +

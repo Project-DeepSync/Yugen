@@ -193,7 +193,9 @@ private fun DetailsStylePicker(
 	Surface(
 		modifier = Modifier.fillMaxWidth(),
 		shape = RoundedCornerShape(24.dp),
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 	) {
 		Column(Modifier.padding(vertical = 16.dp)) {
 			Text(

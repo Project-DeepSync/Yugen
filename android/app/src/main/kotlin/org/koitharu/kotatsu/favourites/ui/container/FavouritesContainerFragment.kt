@@ -65,7 +65,12 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			binding.pager,
 			FavouritesTabConfigurationStrategy(pagerAdapter, viewModel, router),
 		).attach()
-		binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+            binding.tabs.setBackgroundColor(0xFF070709.toInt())
+            binding.tabs.setSelectedTabIndicatorColor(0xFFFF3B30.toInt())
+            binding.tabs.setTabTextColors(0xFF9399A9.toInt(), 0xFFE8ECF4.toInt())
+        }
+        binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
 		binding.pager.addOnLayoutChangeListener(alignTabsToCovers)
 		binding.stubEmpty.setOnInflateListener(this)
 		if (!isHidden) {

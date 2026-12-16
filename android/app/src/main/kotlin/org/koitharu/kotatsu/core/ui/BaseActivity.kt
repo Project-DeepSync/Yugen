@@ -88,11 +88,14 @@ abstract class BaseActivity<B : ViewBinding> :
 		if (isAmoledTheme) {
 			setTheme(R.style.ThemeOverlay_Kotatsu_Amoled)
 		}
+		// UI pack: its shapes and the chosen font go on top of the colour scheme
+		org.koitharu.kotatsu.core.prefs.UiPackRuntime.applyTheme(this, settings)
 		putDataToExtras(intent)
 		exceptionResolver = entryPoint.exceptionResolverFactory.create(this)
 		enableEdgeToEdge()
 		super.onCreate(savedInstanceState)
 		maybePlayRecreateFadeIn()
+		supportFragmentManager.registerFragmentLifecycleCallbacks(org.koitharu.kotatsu.core.ui.util.ListEntrance, true)
 		settings.subscribe(statusBarPrefListener)
 		applyStatusBarVisibility(settings.isStatusBarHidden)
 	}

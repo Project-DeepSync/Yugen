@@ -80,11 +80,17 @@ class LibraryCardAdapter<T : Any>(
 			val context = b.root.context
 			b.root.setTooltipCompat(card.title)
 			b.textViewTitleOverlay.text = card.title
-			b.textViewTitleOverlay.isVisible = true
-			b.viewScrim.isVisible = true
+			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+            b.textViewTitleOverlay.isVisible = !getsu
+			b.viewScrim.isVisible = !getsu
 			// The line under the cover is only for what the cover can't say (each tracker's progress)
-			b.textViewTitle.isVisible = card.detail != null
-			b.textViewTitle.text = card.detail
+			b.textViewTitle.isVisible = getsu || card.detail != null
+			b.textViewTitle.text = if (getsu) listOfNotNull(card.title, card.detail).joinToString("\n") else card.detail
+            if (getsu) {
+                b.textViewTitle.maxLines = 2
+                b.textViewTitle.textSize = 13f
+                b.textViewTitle.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
 			b.textViewTitle.setTextColor(
 				context.getThemeColor(if (card.detailIsWarning) appcompatR.attr.colorError else materialR.attr.colorOnSurfaceVariant),
 			)
@@ -116,4 +122,23 @@ class LibraryCardAdapter<T : Any>(
 
 		override fun areContentsTheSame(a: LibraryCard<T>, b: LibraryCard<T>) = a == b
 	}
+}
+
+internal fun org.koitharu.kotatsu.databinding.DialogLibraryBinding.applyLibraryPack() {
+    val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+    val density = root.resources.displayMetrics.density
+    searchCard.radius = if (getsu) 2f * density else 26f * density
+    searchCard.cardElevation = 0f
+    if (getsu) {
+        root.setBackgroundColor(0xFF070709.toInt())
+        searchCard.setCardBackgroundColor(0xFF101116.toInt())
+        editSearch.typeface = android.graphics.Typeface.MONOSPACE
+        editSearch.setTextColor(0xFFE8ECF4.toInt())
+        editSearch.setHintTextColor(0xFF9399A9.toInt())
+        tabs.setSelectedTabIndicatorColor(0xFFFF3B30.toInt())
+        tabs.setTabTextColors(0xFF9399A9.toInt(), 0xFFE8ECF4.toInt())
+    } else if (root.resources.configuration.uiMode and 48 == 32) {
+        searchCard.setCardBackgroundColor(0x99252A38.toInt())
+        searchCard.strokeColor = 0x55FFFFFF
+    }
 }

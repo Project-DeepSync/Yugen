@@ -215,11 +215,12 @@ internal val LocalChromeColors = staticCompositionLocalOf<ChromeColors> { error(
 @Composable
 internal fun rememberChromeColors(): ChromeColors {
 	val c = MaterialTheme.colorScheme
-	return remember(c) {
+    val card = org.koitharu.kotatsu.settings.compose.settingsCardColor()
+	return remember(c, card) {
 		ChromeColors(
 			background = c.surface,
 			surface = c.surfaceContainer,
-			surfaceVariant = c.surfaceContainerHigh,
+			surfaceVariant = card,
 			surfaceElevated = c.surfaceContainerHighest,
 			accent = c.primary,
 			onAccent = c.onPrimary,
@@ -1346,9 +1347,10 @@ private fun SheetCard(content: @Composable () -> Unit) {
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(18.dp))
-			.background(Bar.surfaceVariant)
-			.padding(12.dp),
+			.clip(RoundedCornerShape(22.dp))
+            .background(Bar.surfaceVariant)
+            .border(1.dp, Bar.textPrimary.copy(alpha = .07f), RoundedCornerShape(22.dp))
+            .padding(16.dp),
 		verticalArrangement = Arrangement.spacedBy(14.dp),
 	) { content() }
 }

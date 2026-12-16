@@ -186,13 +186,13 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 					scrobblings = emptyList(),
 					related = emptyList(),
 					localSize = 0L,
-					sourceTitle = stringResource(R.string.ds_info_finding_source),
+					sourceTitle = stringResource(if (state is SourceState.Missing) R.string.ds_info_choose_source else R.string.ds_info_finding_source),
 					imageLoader = coil,
 					coverUrl = d?.coverUrl,
 					coverRefreshes = 0,
-					backdropUrl = d?.backdropUrl,
-					isBackdropEnabled = true,
-					backdropBlurAmount = 2,
+					backdropUrl = d?.backdropUrl?.takeIf { it.isNotBlank() } ?: d?.coverUrl,
+					isBackdropEnabled = org.koitharu.kotatsu.settings.compose.rememberBooleanPref(AppSettings.KEY_DETAILS_BACKDROP, true).value,
+					backdropBlurAmount = org.koitharu.kotatsu.settings.compose.rememberDetailsBackdropBlurPref(AppSettings.KEY_DETAILS_BACKDROP_BLUR_AMOUNT, 2).value,
 					style = settings.detailsUiMode,
 					topInset = with(density) { topInset.intValue.toDp() },
 					bottomContentPadding = with(density) { bottomInset.intValue.toDp() },
@@ -211,7 +211,8 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 		val missing = state as? SourceState.Missing
 		Surface(
 			shape = RoundedCornerShape(50),
-			color = MaterialTheme.colorScheme.primaryContainer,
+			color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
 			shadowElevation = 3.dp,
 			modifier = if (missing != null) {
 				Modifier.clickable {
@@ -227,7 +228,7 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 			) {
 				if (missing == null) {
-					CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+					CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
 				}
 				Text(
 					text = stringResource(
@@ -235,7 +236,7 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 					),
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = FontWeight.SemiBold,
-					color = MaterialTheme.colorScheme.onPrimaryContainer,
+					color = MaterialTheme.colorScheme.onPrimary,
 				)
 			}
 		}

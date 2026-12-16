@@ -103,7 +103,11 @@ class MainViewModel @Inject constructor(
 		}
 	}
 
-	fun openLastReader() {
+	suspend fun resumeTitle(): String? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        historyRepository.getLastOrNull(settings.homeMode)?.title
+    }
+
+    fun openLastReader() {
 		launchLoadingJob(Dispatchers.Default) {
 			val manga = historyRepository.getLastOrNull(settings.homeMode) ?: throw EmptyHistoryException()
 			onOpenReader.call(manga)

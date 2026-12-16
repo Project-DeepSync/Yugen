@@ -133,7 +133,7 @@ internal fun MangaQuickSettings(
                 // are consumed here instead of falling through to the reader pages behind it.
                 .pointerInput(Unit) { detectTapGestures { } },
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.surface,
             // No shadow: the overlay view is exactly as big as the panel, so a shadow gets cut
             // off at the view bounds and leaves sharp rectangular corners around the rounded shape.
             shadowElevation = 0.dp,

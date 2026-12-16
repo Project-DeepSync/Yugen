@@ -48,7 +48,10 @@ fun exploreButtonsAD(
 	{ layoutInflater, parent -> ItemExploreButtonsBinding.inflate(layoutInflater, parent, false) },
 ) {
 
-	binding.buttonBookmarks.setOnClickListener(clickListener)
+	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+        listOf(binding.buttonBookmarks, binding.buttonDownloads, binding.buttonLocal).forEach { it.cornerRadius = 0 }
+    }
+    binding.buttonBookmarks.setOnClickListener(clickListener)
 	binding.buttonDownloads.setOnClickListener(clickListener)
 	binding.buttonLocal.setOnClickListener(clickListener)
 }

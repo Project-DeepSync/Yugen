@@ -55,7 +55,7 @@ class BarBlur(
 		// Screen edges, in the content view's own coordinates (it is offset by the collapsing appbar).
 		val top = -(content.top + content.translationY)
 		val bottom = parent.height + top
-		val bottomZone = if (bar != null && bar.isFloating && bar.isShown) {
+		val bottomZone = if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu && bar != null && bar.dockCover.value == null && bar.isFloating && bar.isShown) {
 			(parent.height - bar.top - bar.translationY).coerceAtLeast(0f) * BOTTOM_HEIGHT_FACTOR
 		} else {
 			0f

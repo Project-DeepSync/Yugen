@@ -20,6 +20,7 @@ sealed interface HomeSectionState<out T> {
 /** One poster in a horizontal row. Either a [manga] from a source or a tracker entry. */
 data class HomePoster(
 	val key: String,
+    val resume: ResumeInfo? = null,
 	val title: String,
 	val coverUrl: String?,
 	/** Set for titles that come from a source: opens its details page. */
@@ -39,6 +40,9 @@ data class HomePoster(
 	/** Set when the poster is a tracker title (AniList, MyAnimeList, MangaBaka) rather than a source's. */
 	val meta: org.koitharu.kotatsu.metadata.MetaRef? = null,
 )
+
+data class ResumeInfo(val watching: Boolean, val label: String, val episode: String?,
+    val count: Int, val still: String?, val duration: Long, val progress: Float, val episodeId: Long? = null)
 
 enum class HomeRowKind { UPDATES, TRACKER, SYNC, LOCAL, FAVOURITES, RECENT, TRENDING, POPULAR }
 
@@ -81,6 +85,10 @@ data class HomeConfig(
 	val exclude: Set<String> = emptySet(),
 	val hideNsfw: Boolean = false,
 	val banner: HomeBannerStyle = HomeBannerStyle.PANELS,
+	val shelfStyle: ShelfStyle = ShelfStyle.UNCONTAINED,
+    val continueStyle: ShelfStyle = ShelfStyle.UNCONTAINED,
+	val visualTheme: HomeVisualTheme = HomeVisualTheme.YUGEN,
+	val getsuBanner: GetsuBannerStyle = GetsuBannerStyle.KINETIC,
 	val autoRotate: Boolean = true,
 	/** [HomeCarousel.key]s the user switched off. */
 	val hiddenCarousels: Set<String> = emptySet(),

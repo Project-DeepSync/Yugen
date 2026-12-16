@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,7 +84,7 @@ class FavoriteDialog : ComposeAlertDialogFragment() {
 								.padding(24.dp),
 							contentAlignment = Alignment.Center,
 						) {
-							LoadingIndicator()
+							org.koitharu.kotatsu.core.ui.widgets.YugenLoadingIndicator()
 						}
 
 						is EmptyState -> Text(

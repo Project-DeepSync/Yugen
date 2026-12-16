@@ -49,30 +49,7 @@ Yugen is a fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSauce) b
 
 The Android app installs as `com.kotatsu.deepsync` (debug builds add `.debug`, preview builds `.preview`), so it sits next to DropSauce rather than replacing it. See the [changelog](CHANGELOG.md) for everything that changed in each release.
 
-## Screenshots
-
-<p align="center">
-  <img src="assets/home_card_banner-preview.webp" alt="Home with the card banner" width="31%" />
-  <img src="assets/details_tracker_metadata-preview.webp" alt="Home with the panels banner" width="31%" />
-  <img src="assets/home_metadata_sheet-preview.webp" alt="Metadata source picker" width="31%" />
-  <img src="assets/global_search-preview.webp" alt="Mode button fan: Continue, Anime, Manga, Novel" width="31%" />
-  <img src="assets/novel_listen_tts-preview.webp" alt="Novel reader with text-to-speech" width="31%" />
-  <img src="assets/novel_settings-preview.webp" alt="Novel reader settings" width="31%" />
-</p>
-
-<p align="center">
-  <sub>Home (card banner) | Home (panels banner) | Metadata source | Mode button | Novel text-to-speech | Novel reader settings</sub>
-</p>
-
-<p align="center">
-  <img src="assets/anime_player-preview.webp" alt="Anime player" width="70%" />
-</p>
-
-<p align="center">
-  <sub>Anime player</sub>
-</p>
-
-## Highlights
+## Screenshots\n\nLarge documentation preview images are omitted from this source archive to keep the Android project lightweight. The application assets and Android resources required to build the app remain included.\n\n## Highlights
 - Manga, webtoon, light-novel and anime reading in one app, including offline EPUB importing.
 - Multi-source extension engine supporting LNReader JS plugins and Tsundoku APK extensions.
 - Tracking with AniList, MyAnimeList and MangaBaka: best-match linking, a merged Sync Library and automatic synchronization where the furthest progress wins.

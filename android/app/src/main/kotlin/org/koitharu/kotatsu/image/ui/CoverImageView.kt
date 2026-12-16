@@ -80,14 +80,25 @@ class CoverImageView @JvmOverloads constructor(
 	private val hasAspectRatio: Boolean
 		get() = ratioHeight > 0 && ratioWidth > 0
 
-	init {
+	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+            strokeColor = android.content.res.ColorStateList.valueOf(0x668F96A1)
+            strokeWidth = if (h > w && w > 0) resources.displayMetrics.density else 0f
+        }
+    }
+
+    init {
 		context.withStyledAttributes(attrs, R.styleable.CoverImageView, defStyleAttr) {
 			aspectRationHeight = getInt(R.styleable.CoverImageView_aspectRationHeight, aspectRationHeight)
 			aspectRationWidth = getInt(R.styleable.CoverImageView_aspectRationWidth, aspectRationWidth)
 			trimImage = getBoolean(R.styleable.CoverImageView_trimImage, trimImage)
 			isAdaptiveCover = getBoolean(R.styleable.CoverImageView_adaptiveCover, isAdaptiveCover)
 		}
-		if (placeholderDrawable == null) {
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+            shapeAppearanceModel = shapeAppearanceModel.withCornerSize(0f)
+        }
+        if (placeholderDrawable == null) {
 			placeholderDrawable = AnimatedPlaceholderDrawable(context)
 		}
 		if (errorDrawable == null) {
