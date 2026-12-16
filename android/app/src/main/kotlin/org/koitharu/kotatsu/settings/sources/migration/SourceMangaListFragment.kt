@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -218,7 +217,7 @@ private fun SourceMangaListScreen(
 ) {
 	if (state.isLoading) {
 		Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-			LoadingIndicator()
+			org.koitharu.kotatsu.core.ui.widgets.YugenLoadingIndicator()
 		}
 		return
 	}

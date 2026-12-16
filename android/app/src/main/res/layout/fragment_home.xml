@@ -9,6 +9,33 @@
 	android:layout_width="match_parent"
 	android:layout_height="match_parent">
 
+<!-- Yugen ambient layer: one actual hero cover, blurred and faded into black. -->
+<FrameLayout
+    android:id="@+id/ambient_window"
+    android:layout_width="match_parent"
+    android:layout_height="440dp"
+    android:clipChildren="true"
+    android:visibility="gone">
+<org.koitharu.kotatsu.image.ui.CoverImageView
+	android:id="@+id/ambient_cover"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:layout_gravity="top"
+	android:alpha="0.95"
+	android:scaleType="centerCrop"
+	android:importantForAccessibility="no"
+	app:aspectRationHeight="0"
+	app:aspectRationWidth="0" />
+
+<View
+	android:id="@+id/ambient_fade"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:layout_gravity="top"
+	android:background="@drawable/bg_home_ambient_fade"
+	android:importantForAccessibility="no" />
+
+</FrameLayout>
 <org.koitharu.kotatsu.core.ui.widgets.LoadingIndicatorSwipeRefreshLayout
 	android:id="@+id/swipeRefreshLayout"
 	android:layout_width="match_parent"
@@ -45,6 +72,12 @@
 			<include
 				android:id="@+id/hero_alt"
 				layout="@layout/layout_home_hero_alt"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content" />
+
+			<include
+				android:id="@+id/getsu_hero"
+				layout="@layout/layout_home_getsu_hero"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content" />
 

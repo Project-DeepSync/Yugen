@@ -226,7 +226,7 @@ private fun EpisodeCard(
 	val ctx = LocalContext.current
 	val episode = card.episode
 	// The episode's own image when the extension gives one, else a frame of its stream, else the widest art
-	val thumb = (episode?.let { AnimeEpisodeMeta.previews[it.id] }) ?: card.thumb
+	val thumb = card.thumb ?: episode?.let { AnimeEpisodeMeta.previews[it.id] }?.takeIf { it.isNotBlank() }
 		?: card.manga.largeCoverUrl ?: card.manga.coverUrl
 	val playing = preview.readyKey == card.key
 	Column(
@@ -240,12 +240,14 @@ private fun EpisodeCard(
 				.fillMaxWidth()
 				.padding(horizontal = 8.dp)
 				.aspectRatio(16f / 9f)
-				.clip(RoundedCornerShape(16.dp))
+				.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp))
 				.background(MaterialTheme.colorScheme.surfaceContainerHighest),
 		) {
 			AsyncImage(
 				model = remember(thumb, card.manga.source) {
-					ImageRequest.Builder(ctx).data(thumb).crossfade(true).mangaSourceExtra(card.manga.source).build()
+					ImageRequest.Builder(ctx).data(thumb).crossfade(true).apply {
+                        if (thumb != card.thumb) mangaSourceExtra(card.manga.source)
+                    }.build()
 				},
 				imageLoader = imageLoader,
 				contentDescription = null,
@@ -274,7 +276,7 @@ private fun EpisodeCard(
 					modifier = Modifier
 						.align(Alignment.BottomEnd)
 						.padding(8.dp)
-						.clip(RoundedCornerShape(6.dp))
+						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 6.dp))
 						.background(Color(0xB3000000))
 						.padding(horizontal = 6.dp, vertical = 2.dp),
 				)
@@ -295,7 +297,7 @@ private fun EpisodeCard(
 			)
 			Spacer(Modifier.width(12.dp))
 			Column(Modifier.weight(1f)) {
-				val episodeTitle = episode?.title?.takeIf { it.isNotBlank() }
+				val episodeTitle = card.episodeName ?: episode?.title?.takeIf { it.isNotBlank() }
 				Text(
 					episodeTitle ?: card.manga.title,
 					style = MaterialTheme.typography.titleSmall,
@@ -374,7 +376,7 @@ private fun MangaShort(card: CatalogueCard, imageLoader: ImageLoader, actions: C
 					color = Color.White,
 					fontSize = 12.sp,
 					modifier = Modifier.align(Alignment.TopStart).padding(16.dp)
-						.clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
+						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
 				)
 			}
 		}
@@ -435,7 +437,7 @@ private fun NovelShort(card: CatalogueCard, imageLoader: ImageLoader, actions: C
 					imageLoader = imageLoader,
 					contentDescription = null,
 					contentScale = ContentScale.Crop,
-					modifier = Modifier.width(72.dp).height(104.dp).clip(RoundedCornerShape(10.dp))
+					modifier = Modifier.width(72.dp).height(104.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 10.dp))
 						.background(MaterialTheme.colorScheme.surfaceContainerHighest),
 				)
 				Spacer(Modifier.width(14.dp))

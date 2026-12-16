@@ -31,12 +31,21 @@ enum class HomeMetadata(@StringRes val titleRes: Int) {
 	SIMKL(R.string.ds_metadata_simkl),
 }
 
+/** App-wide visual identity. Yugen is the original soft-glass system; Getsu is the neo-editorial system. */
+@Keep
+enum class HomeVisualTheme { YUGEN, GETSU }
+
+/** Four editorial layouts used by Getsu. */
+@Keep
+enum class GetsuBannerStyle { KINETIC, MONOLITH, BENTO, CINEMA }
+
 /** The look of the banner at the top of Home. Chosen in Settings, Appearance. */
 @Keep
 enum class HomeBannerStyle(@StringRes val titleRes: Int, @StringRes val descRes: Int) {
 	PANELS(R.string.ds_banner_panels, R.string.ds_banner_panels_desc),
 	CARD(R.string.ds_banner_card, R.string.ds_banner_card_desc),
 	SPOTLIGHT(R.string.ds_banner_spotlight, R.string.ds_banner_spotlight_desc),
+	EDGE(R.string.ds_banner_edge, R.string.ds_banner_edge_desc),
 }
 
 /**
@@ -107,3 +116,12 @@ enum class SuggestionsSource(@StringRes val titleRes: Int) {
 	/** AniList's recommendations for what was read or watched, found again in the installed sources. */
 	ANILIST(R.string.ds_suggestions_source_anilist),
 }
+
+@Keep
+enum class ShelfStyle(val label: String) {
+    MULTI("Multi-Browse"), UNCONTAINED("Uncontained"), HERO("Hero-Aligned"),
+    TONAL("Tonal Cards"), PILL("Pill-Mask")
+}
+
+fun hasDistinctArt(cover: String?, banner: String?): Boolean =
+    !banner.isNullOrBlank() && banner.trim() != cover?.trim()

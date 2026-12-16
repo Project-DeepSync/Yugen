@@ -491,6 +491,56 @@
 		<item name="colorSurfaceContainerHigh">@color/shana_surfaceContainerHigh</item>
 		<item name="colorSurfaceContainerHighest">@color/shana_surfaceContainerHighest</item>
 	</style>
+
+	<!-- Getsu -->
+	<style name="ThemeOverlay.Kotatsu.Getsu">
+		<item name="colorPrimary">@color/getsu_primary</item>
+		<item name="colorOnPrimary">@color/getsu_onPrimary</item>
+		<item name="colorPrimaryContainer">@color/getsu_primaryContainer</item>
+		<item name="colorOnPrimaryContainer">@color/getsu_onPrimaryContainer</item>
+		<item name="colorSecondary">@color/getsu_secondary</item>
+		<item name="colorOnSecondary">@color/getsu_onSecondary</item>
+		<item name="colorSecondaryContainer">@color/getsu_secondaryContainer</item>
+		<item name="colorOnSecondaryContainer">@color/getsu_onSecondaryContainer</item>
+		<item name="colorTertiary">@color/getsu_tertiary</item>
+		<item name="colorOnTertiary">@color/getsu_onTertiary</item>
+		<item name="colorTertiaryContainer">@color/getsu_tertiaryContainer</item>
+		<item name="colorOnTertiaryContainer">@color/getsu_onTertiaryContainer</item>
+		<item name="colorError">@color/getsu_error</item>
+		<item name="colorOnError">@color/getsu_onError</item>
+		<item name="colorErrorContainer">@color/getsu_errorContainer</item>
+		<item name="colorOnErrorContainer">@color/getsu_onErrorContainer</item>
+		<item name="android:colorBackground">@color/getsu_background</item>
+		<item name="colorOnBackground">@color/getsu_onBackground</item>
+		<item name="colorSurface">@color/getsu_surface</item>
+		<item name="colorOnSurface">@color/getsu_onSurface</item>
+		<item name="colorSurfaceVariant">@color/getsu_surfaceVariant</item>
+		<item name="colorOnSurfaceVariant">@color/getsu_onSurfaceVariant</item>
+		<item name="colorOutline">@color/getsu_outline</item>
+		<item name="colorOutlineVariant">@color/getsu_outlineVariant</item>
+		<item name="colorSurfaceInverse">@color/getsu_inverseSurface</item>
+		<item name="colorOnSurfaceInverse">@color/getsu_inverseOnSurface</item>
+		<item name="colorPrimaryInverse">@color/getsu_inversePrimary</item>
+		<item name="colorPrimaryFixed">@color/getsu_primaryFixed</item>
+		<item name="colorOnPrimaryFixed">@color/getsu_onPrimaryFixed</item>
+		<item name="colorPrimaryFixedDim">@color/getsu_primaryFixedDim</item>
+		<item name="colorOnPrimaryFixedVariant">@color/getsu_onPrimaryFixedVariant</item>
+		<item name="colorSecondaryFixed">@color/getsu_secondaryFixed</item>
+		<item name="colorOnSecondaryFixed">@color/getsu_onSecondaryFixed</item>
+		<item name="colorSecondaryFixedDim">@color/getsu_secondaryFixedDim</item>
+		<item name="colorOnSecondaryFixedVariant">@color/getsu_onSecondaryFixedVariant</item>
+		<item name="colorTertiaryFixed">@color/getsu_tertiaryFixed</item>
+		<item name="colorOnTertiaryFixed">@color/getsu_onTertiaryFixed</item>
+		<item name="colorTertiaryFixedDim">@color/getsu_tertiaryFixedDim</item>
+		<item name="colorOnTertiaryFixedVariant">@color/getsu_onTertiaryFixedVariant</item>
+		<item name="colorSurfaceDim">@color/getsu_surfaceDim</item>
+		<item name="colorSurfaceBright">@color/getsu_surfaceBright</item>
+		<item name="colorSurfaceContainerLowest">@color/getsu_surfaceContainerLowest</item>
+		<item name="colorSurfaceContainerLow">@color/getsu_surfaceContainerLow</item>
+		<item name="colorSurfaceContainer">@color/getsu_surfaceContainer</item>
+		<item name="colorSurfaceContainerHigh">@color/getsu_surfaceContainerHigh</item>
+		<item name="colorSurfaceContainerHighest">@color/getsu_surfaceContainerHighest</item>
+	</style>
 	<!-- Lime -->
 	<style name="ThemeOverlay.Kotatsu.Lime">
 		<item name="colorPrimary">@color/lime_primary</item>

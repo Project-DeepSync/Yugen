@@ -210,7 +210,12 @@ class MainNavigationDelegate(
 		listeners.remove(listener)
 	}
 
-	private fun onNavigationItemSelected(@IdRes itemId: Int): Boolean {
+	fun showHistory() {
+        if (navBar.menu.findItem(R.id.nav_history) != null) navBar.selectedItemId = R.id.nav_history
+        else onNavigationItemSelected(R.id.nav_history)
+    }
+
+    private fun onNavigationItemSelected(@IdRes itemId: Int): Boolean {
 		val newFragment = when (itemId) {
 			R.id.nav_home -> HomeFragment::class.java
 			R.id.nav_history -> HistoryListFragment::class.java

@@ -202,7 +202,7 @@ fun DetailsExpressiveScreen(
 			}
 
 			Spacer(Modifier.height(8.dp))
-			ProgressCard(
+			if (dockOverride == null) ProgressCard(
 				historyInfo = historyInfo,
 				isLoading = isLoading,
 				accent = accentColor,
@@ -269,8 +269,8 @@ fun DetailsExpressiveScreen(
 			if (dockOverride != null) {
 				Box(
 					modifier = Modifier
-						.align(Alignment.BottomEnd)
-						.padding(end = SCREEN_PADDING, bottom = bottomContentPadding + 16.dp)
+						.align(Alignment.BottomCenter)
+						.padding(bottom = bottomContentPadding + 16.dp)
 						.dockGlow(scheme.surface),
 				) { dockOverride() }
 			} else {
@@ -365,8 +365,8 @@ private fun ExpressiveBackdrop(
 	) {
 		val blurDp = when (blurAmount) {
 			0 -> 0.dp
-			1 -> 20.dp
-			else -> 40.dp
+			1 -> 12.dp
+			else -> 28.dp
 		}
 		val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurDp > 0.dp) {
 			Modifier.blur(blurDp)
@@ -388,8 +388,8 @@ private fun ExpressiveBackdrop(
 				.background(
 					Brush.verticalGradient(
 						0f to surface.copy(alpha = 0.30f),
-						0.4f to surface.copy(alpha = 0.55f),
-						0.78f to surface.copy(alpha = 0.94f),
+						0.39f to surface.copy(alpha = 0.48f),
+						0.73f to surface.copy(alpha = 0.96f),
 						1f to surface,
 					),
 				),

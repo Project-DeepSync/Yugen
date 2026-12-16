@@ -7,7 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -126,13 +124,13 @@ internal fun PreviewTile(
 	val cs = MaterialTheme.colorScheme
 	val motion = MaterialTheme.motionScheme
 	// The picked tile gets a thick accent outline.
-	val borderWidth by animateDpAsState(if (selected) 3.dp else 1.dp, motion.fastSpatialSpec(), label = "tileBorder")
+	val borderWidth by animateDpAsState(if (selected) 2.dp else 1.dp, motion.fastSpatialSpec(), label = "tileBorder")
 	val borderColor by animateColorAsState(
-		if (selected) cs.primary else cs.outlineVariant,
+		if (selected) cs.primary else cs.onSurface.copy(alpha = .12f),
 		motion.fastEffectsSpec(),
 		label = "tileBorderColor",
 	)
-	val tileShape = RoundedCornerShape(24.dp)
+	val tileShape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp)
 	Column(
 		modifier = modifier
 			.alpha(if (enabled) 1f else 0.38f)
@@ -150,7 +148,7 @@ internal fun PreviewTile(
 				.fillMaxWidth()
 				.aspectRatio(aspectRatio)
 				.clip(tileShape)
-				.background(cs.surfaceContainerHighest)
+				.background(if (selected) cs.primary.copy(alpha = .15f) else cs.onSurface.copy(alpha = .065f))
 				.border(borderWidth.coerceAtLeast(1.dp), borderColor, tileShape),
 			content = content,
 		)
@@ -373,6 +371,18 @@ fun playerStylePreviewOptions(labels: List<String>): List<PreviewOption> {
 			block(ink, 0.43f, 0.87f, 0.04f, 0.06f, radius = 0.01f)
 			block(ink, 0.49f, 0.88f, 0.2f, 0.04f, radius = 0.01f)
 		},
+		PreviewOption(labels[3]) {
+			drawRect(video)
+			block(accent, .06f, .09f, .015f, .14f, radius = 0f)
+			block(ink, .1f, .1f, .35f, .05f, radius = 0f)
+			block(accent, .1f, .18f, .19f, .03f, radius = 0f)
+			repeat(3) { disc(ink, .77f + it * .08f, .15f, .016f) }
+			block(faint, .05f, .66f, .9f, .015f, radius = 0f)
+			block(accent, .05f, .66f, .35f, .015f, radius = 0f)
+			block(accent, .05f, .73f, .1f, .18f, radius = 0f)
+			repeat(3) { block(ink, .2f + it * .08f, .79f, .03f, .06f, radius = 0f) }
+			repeat(4) { block(dim, .65f + it * .08f, .79f, .035f, .06f, radius = 0f) }
+		},
 	)
 }
 
@@ -385,11 +395,13 @@ fun PlayerStylePreviewRow(
 	modifier: Modifier = Modifier,
 ) {
 	val haptic = rememberHapticEffect()
-	Row(
-		modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+	androidx.compose.foundation.lazy.LazyRow(
+		state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex),
+		modifier = modifier.fillMaxWidth(),
 		horizontalArrangement = Arrangement.spacedBy(10.dp),
 	) {
-		options.forEachIndexed { index, option ->
+		items(options.size) { index ->
+			val option = options[index]
 			PreviewTile(
 				label = option.label,
 				selected = index == selectedIndex,

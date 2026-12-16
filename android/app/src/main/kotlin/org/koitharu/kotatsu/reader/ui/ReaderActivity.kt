@@ -802,6 +802,19 @@ class ReaderActivity :
     private fun applyTranslucentReaderBars() {
         viewBinding.appbarTop.setBackgroundColor(getThemeColor(materialR.attr.colorSurface, TOP_READER_BAR_ALPHA))
         viewBinding.toolbar.background = null
+        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+            viewBinding.toolbarDocked?.apply {
+                setBackgroundColor(0xFF0D0E13.toInt())
+                stateListAnimator = null
+                elevation = 0f
+                clipToOutline = false
+                updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    width = ViewGroup.LayoutParams.MATCH_PARENT
+                    setMargins(0, 0, 0, 0)
+                }
+            }
+            return
+        }
         viewBinding.toolbarDocked?.background = viewBinding.toolbarDocked?.background?.mutate()?.apply {
             alpha = 0xFF
         }
@@ -856,7 +869,18 @@ class ReaderActivity :
             rightMargin = systemBars.right
             leftMargin = systemBars.left
         }
+        val getsuDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu && viewBinding.toolbarDocked != null
+        if (getsuDock) {
+            viewBinding.toolbarDocked?.updatePadding(
+                left = systemBars.left, right = systemBars.right,
+                bottom = maxOf(systemBars.bottom, tappableInsets.bottom),
+            )
+        }
         viewBinding.toolbarDocked?.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            if (getsuDock) {
+                setMargins(0, 0, 0, 0)
+                return@updateLayoutParams
+            }
             val dockedMargin = resources.getDimensionPixelSize(R.dimen.screen_padding)
             bottomMargin = tappableInsets.bottom + dockedMargin
             rightMargin = systemBars.right + dockedMargin

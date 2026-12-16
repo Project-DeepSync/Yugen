@@ -180,7 +180,7 @@ private fun FieldRow(
 	val isAvailable = !value.isNullOrBlank()
 	Surface(
 		shape = shape,
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
 		contentColor = MaterialTheme.colorScheme.onSurface,
 	) {
 		Row(

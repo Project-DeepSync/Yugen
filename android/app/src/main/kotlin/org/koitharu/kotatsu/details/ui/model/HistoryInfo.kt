@@ -12,6 +12,7 @@ data class HistoryInfo(
 	val isChapterMissing: Boolean,
 	val canDownload: Boolean,
 	val estimatedTime: ReadingTime?,
+	val chapterNumber: String? = null,
 ) {
 	val isValid: Boolean
 		get() = totalChapters >= 0
@@ -52,5 +53,6 @@ fun HistoryInfo(
 		isChapterMissing = history != null && manga?.isLoaded == true && manga.allChapters.none { it.id == history.chapterId },
 		canDownload = manga?.isLocal == false,
 		estimatedTime = estimatedTime,
+		chapterNumber = chapters?.getOrNull(currentChapter)?.numberString(),
 	)
 }

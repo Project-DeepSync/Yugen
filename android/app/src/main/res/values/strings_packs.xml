@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="ds_plugins">Plugins</string>
+	<string name="ds_plugins_summary">UI packs, fonts, icons, animation</string>
+	<string name="ds_plugins_tab_ui">UI</string>
+	<string name="ds_plugins_tab_fonts">Fonts</string>
+	<string name="ds_plugins_tab_icons">Icons</string>
+	<string name="ds_plugins_tab_animation">Animation</string>
+	<string name="ds_plugins_tab_system">System</string>
+	<string name="ds_pack_ui_intro">A UI changes the whole look of the app: navigation, shapes, covers and the startup screen. Colour themes, fonts and icons work with every UI.</string>
+	<string name="ds_pack_in_use">In use</string>
+	<string name="ds_pack_yugen">Yugen</string>
+	<string name="ds_pack_yugen_desc">The default look: floating bottom bar, Material 3 Expressive shapes.</string>
+	<string name="ds_pack_getsu">Getsu</string>
+	<string name="ds_pack_getsu_desc">Near-black surfaces, adjustable accents, a glass dock, Inter, and a lunar startup animation.</string>
+	<string name="ds_fonts_intro">Pick the font for the whole app. Built-in fonts cover Latin text; other scripts keep using your system font.</string>
+	<string name="ds_font_default">UI default</string>
+	<string name="ds_font_default_sub">Whatever the current UI uses</string>
+	<string name="ds_icons_intro">Pick the icon style of the navigation bar. Icons take the theme colour.</string>
+	<string name="ds_icons_default">UI default</string>
+	<string name="ds_icons_default_sub">The standard icons</string>
+	<string name="ds_anim_intro">Choose the startup screen, or turn it off for every UI.</string>
+	<string name="ds_startup_animation">Startup animation</string>
+	<string name="ds_startup_animation_summary">Play the startup screen when the app opens</string>
+	<string name="ds_startup_style">Startup style</string>
+	<string name="ds_startup_default">UI default</string>
+	<string name="ds_startup_terminal">Terminal</string>
+	<string name="ds_startup_ring">Ring</string>
+	<string name="ds_list_animations">Animate lists</string>
+	<string name="ds_list_animations_summary">Cards enter as you scroll</string>
+	<string name="ds_list_anim_rise">Rise</string>
+	<string name="ds_list_anim_fade">Fade</string>
+	<string name="ds_list_anim_zoom">Zoom</string>
+	<string name="ds_performance_mode">Performance mode</string>
+	<string name="ds_performance_mode_summary">For slow phones: no bar blur, list animations or startup animation</string>
+	<string name="ds_system_intro">Reset the UI and see what is coming.</string>
+	<string name="ds_system_reset">Reset to Yugen</string>
+	<string name="ds_system_reset_summary">Yugen UI, default font, icons and startup screen</string>
+	<string name="ds_system_community">Community browser</string>
+	<string name="ds_system_community_summary">Browse UI packs shared by others. Soon.</string>
+	<string name="ds_group_account">Account &amp; connectivity</string>
+	<string name="ds_group_content">Content &amp; media</string>
+	<string name="ds_group_personalisation">Personalisation</string>
+	<string name="ds_group_reading">Reading &amp; playback</string>
+	<string name="ds_group_general">General</string>
+</resources>

@@ -119,6 +119,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val shrinkFabRunnable = Runnable { viewBinding.fab?.shrink() }
 	private var navSystemBarBottom: Int = 0
 	private var barBlur: BarBlur? = null
+	private var defaultBottomNavBackground: android.graphics.drawable.Drawable? = null
+	private var defaultBottomNavIndicator: ColorStateList? = null
 
 
 	override val appBar: AppBarLayout
@@ -137,11 +139,21 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			finish()
 			return
 		}
+		// Yugen and Getsu are phone-first bottom-dock systems; do not insert a side rail.
 		setContentView(ActivityMainBinding.inflate(layoutInflater))
+		defaultBottomNavBackground = viewBinding.bottomNav?.background?.constantState?.newDrawable()?.mutate()
+		defaultBottomNavIndicator = viewBinding.bottomNav?.itemActiveIndicatorColor
 		if (savedInstanceState == null) {
-			YugenSplashOverlay.show(this)
+			UiPackSplash.show(this, settings)
 		}
 		setSupportActionBar(viewBinding.searchBar)
+        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+            viewBinding.searchBar.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF101116.toInt())
+                setStroke(resources.displayMetrics.density.toInt(), 0x334F5664)
+            }
+            viewBinding.searchBar.elevation = 0f
+        }
 		// Place the search icon inline, right before the hint, and centre the whole group.
 		viewBinding.searchBar.textView.apply {
 			gravity = android.view.Gravity.CENTER
@@ -174,6 +186,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewBinding.bottomNav?.setStreamingKind(settings.streamingKind)
 		viewBinding.bottomNav?.setStreamingDefault(settings.streamingDefault)
 		settings.observe(AppSettings.KEY_HOME_MODE).observe(this) {
+            refreshResumeTitle()
 			viewBinding.bottomNav?.setHomeMode(settings.homeMode)
 		}
 		settings.observe(AppSettings.KEY_STREAMING_KIND).observe(this) {
@@ -252,11 +265,49 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			barBlur = BarBlur(viewBinding.container, viewBinding.bottomNav)
 		}
 		settings.observe(AppSettings.KEY_BAR_BLUR).observe(this) { onBarBlurChanged() }
+		settings.observe(AppSettings.KEY_HOME_VISUAL_THEME).observe(this) { applyHomeVisualTheme() }
+		applyHomeVisualTheme()
 		setupContainerInsetsListener()
 		viewBinding.searchView.addTransitionListener(this)
 		viewBinding.searchView.addTransitionListener(exitCallback)
 		observeFoldHinge()
 		initSearch()
+	}
+
+	fun updateYugenCover(url: String?, visible: Boolean = true) {
+		val show = visible && settings.homeVisualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN && !url.isNullOrBlank()
+		viewBinding.bottomNav?.dockCover?.value = if (show) url else null
+	}
+
+	private fun applyHomeVisualTheme() {
+		val getsu = settings.homeVisualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+		val background = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.BLACK
+		viewBinding.container.setBackgroundColor(background)
+		if (getsu) {
+			viewBinding.bottomNav?.dockCover?.value = null
+			viewBinding.fab?.backgroundTintList = android.content.res.ColorStateList.valueOf(getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+			val onAccent = getThemeColor(com.google.android.material.R.attr.colorOnPrimary)
+			viewBinding.fab?.setTextColor(onAccent)
+			viewBinding.fab?.iconTint = android.content.res.ColorStateList.valueOf(onAccent)
+		} else {
+			viewBinding.fab?.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(190, 35, 38, 48))
+			viewBinding.fab?.setTextColor(android.graphics.Color.WHITE)
+		}
+		if (getsu) {
+			window.statusBarColor = background
+			window.navigationBarColor = background
+		}
+		viewBinding.bottomNav?.refreshVisualTheme()
+		viewBinding.bottomNav?.apply {
+			if (getsu) {
+				setBackgroundColor(android.graphics.Color.rgb(7, 7, 9))
+				elevation = 0f
+				itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(getThemeColor(androidx.appcompat.R.attr.colorPrimary), 70))
+			} else {
+				setBackground(defaultBottomNavBackground)
+				defaultBottomNavIndicator?.let { itemActiveIndicatorColor = it }
+			}
+		}
 	}
 
 	override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -296,7 +347,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	/** Opens the global search; used by Explore's header search icon. */
-	fun openSearch() {
+	fun showHomeHistory() {
+        navigationDelegate.showHistory()
+    }
+
+    fun openSearch() {
 		if (!viewBinding.searchView.isShowing) {
 			viewBinding.searchView.show()
 		}
@@ -375,11 +430,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 				searchBarDefaultMargin + barsInsets.start(v)
 			}
 		}
-		viewBinding.bottomNav?.updatePadding(
-			left = barsInsets.left,
-			right = barsInsets.right,
-			bottom = barsInsets.bottom,
-		)
+		viewBinding.bottomNav?.let { bar ->
+            val edgeDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu && bar.isFloating
+            bar.dockBottomPixels.value = if (edgeDock) barsInsets.bottom else 0
+            bar.updatePadding(left = barsInsets.left, right = barsInsets.right,
+                bottom = if (edgeDock) 0 else barsInsets.bottom)
+        }
 		viewBinding.navRail?.updateLayoutParams<MarginLayoutParams> {
 			marginStart = barsInsets.start(v)
 			topMargin = barsInsets.top
@@ -462,6 +518,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun onIncognitoModeChanged(isIncognito: Boolean) {
+        refreshResumeTitle()
 		var options = viewBinding.searchView.getEditText().imeOptions
 		options = if (isIncognito) {
 			options or EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING
@@ -477,7 +534,25 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		adjustFabVisibility()
 	}
 
-	private fun onResumeEnabledChanged(isEnabled: Boolean) {
+	private fun refreshResumeTitle() {
+        val bar = viewBinding.bottomNav ?: return
+        if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu || settings.isIncognitoModeEnabled) {
+            bar.resumeTitle.value = null
+            return
+        }
+        lifecycleScope.launch {
+            val title = runCatching { viewModel.resumeTitle() }.getOrNull()
+            if (!settings.isIncognitoModeEnabled) bar.resumeTitle.value = title
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshResumeTitle()
+    }
+
+    private fun onResumeEnabledChanged(isEnabled: Boolean) {
+        refreshResumeTitle()
 		adjustFabVisibility(isResumeEnabled = isEnabled)
 	}
 

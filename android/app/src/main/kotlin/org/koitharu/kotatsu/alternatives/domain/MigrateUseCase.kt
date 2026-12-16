@@ -38,13 +38,17 @@ constructor(
 		// Only the progress migration needs the old chapter list; without it this network call is waste.
 		val oldDetails = if (migrateProgress && oldManga.chapters.isNullOrEmpty()) {
 			runCatchingCancellable {
-				mangaRepositoryFactory.create(oldManga.source).getDetails(oldManga)
+				kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+					mangaRepositoryFactory.create(oldManga.source).getDetails(oldManga)
+				} ?: oldManga
 			}.getOrDefault(oldManga)
 		} else {
 			oldManga
 		}
 		val newDetails = if (newManga.chapters.isNullOrEmpty()) {
-			mangaRepositoryFactory.create(newManga.source).getDetails(newManga)
+			kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+				mangaRepositoryFactory.create(newManga.source).getDetails(newManga)
+			} ?: throw java.io.IOException("The new source timed out. Please try again.")
 		} else {
 			newManga
 		}
@@ -155,7 +159,8 @@ constructor(
 				}
 			}
 		}
-		progressUpdateUseCase(newManga)
+		// Reuse the chapter list already fetched above. Never refetch a search result after commit.
+		progressUpdateUseCase(newDetails)
 	}
 
 	private fun makeNewHistory(
@@ -260,5 +265,6 @@ constructor(
 			null
 		} else {
 			firstOrNull { it.volume == volume && it.number == number }
+				?: singleOrNull { it.number == number && (volume <= 0 || it.volume <= 0) }
 		}
 }

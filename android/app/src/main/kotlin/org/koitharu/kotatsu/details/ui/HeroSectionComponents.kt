@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -129,118 +130,30 @@ internal fun HeroSection(
 			)
 		}
 	} else {
-		BoxWithConstraints(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(horizontal = SCREEN_PADDING)
-		) {
-			val density = LocalDensity.current
-			val compactCoverWidthPx = with(density) { COMPACT_COVER_WIDTH.roundToPx() }
-			val compactCoverHeightPx = with(density) { COMPACT_COVER_HEIGHT.roundToPx() }
-			val spacingPx = with(density) { 16.dp.roundToPx() }
-			val spacerHeightPx = with(density) { 14.dp.roundToPx() }
-
-			val measurer = rememberTextMeasurer()
-			val authors = manga.authors.filter { it.isNotBlank() }
-			val authorText = authors.joinToString(", ")
-
-			val titleStyle = MaterialTheme.typography.headlineSmall
-			val authorStyle = MaterialTheme.typography.labelLarge
-
-			val infoWidth = maxWidth - COMPACT_COVER_WIDTH - 16.dp
-			val infoWidthPx = with(density) { infoWidth.roundToPx() }
-
-			val titleLayoutResult = measurer.measure(
-				text = manga.title,
-				style = titleStyle,
-				constraints = Constraints(maxWidth = infoWidthPx),
-				maxLines = 4,
-			)
-			val authorLayoutResult = if (authorText.isNotEmpty()) {
-				measurer.measure(
-					text = authorText,
-					style = authorStyle,
-					constraints = Constraints(maxWidth = infoWidthPx),
-					maxLines = 2,
-				)
-			} else {
-				null
-			}
-
-			val titleFitsInOneLine = titleLayoutResult.lineCount <= 1
-			val authorFitsInOneLine = authorLayoutResult == null || authorLayoutResult.lineCount <= 1
-			val bothFitInOneLine = titleFitsInOneLine && authorFitsInOneLine
-
-			Layout(
-				content = {
-					CoverCard(
-						manga = manga,
-						sourceManga = details?.sourceManga,
-						coverUrl = coverUrl,
-						coverRefreshes = coverRefreshes,
-						imageLoader = imageLoader,
-						modifier = Modifier.width(COMPACT_COVER_WIDTH),
-						corner = 20.dp,
-						nsfwLabel = nsfwLabel,
-						forceRefresh = details?.isLoaded == true,
-						actions = actions,
-					)
-					Column {
-						HeroTexts(centered = false, manga = manga, accent = accent, actions = actions)
-						Spacer(Modifier.height(12.dp))
-						StatPills(
-							centered = false,
-							showContentRating = false,
-							manga = manga,
-							sourceTitle = sourceTitle,
-							accent = accent,
-							imageLoader = imageLoader,
-							onSourceClick = { actions.onSourceClick(manga) },
-						)
-					}
-					FavouriteMigrateRow(
-						label = favouriteLabel,
-						isFavourite = isFavourite,
-						accent = accent,
-						onFavouriteClick = onFavouriteClick,
-						onMigrateClick = onMigrateClick,
-						horizontalPadding = 0.dp,
-						compact = true,
-						trackerButton = trackerButton,
-					)
-				},
-			) { measurables, constraints ->
-				val remainingWidth = constraints.maxWidth - compactCoverWidthPx - spacingPx
-
-				val upperPlaceable = measurables[1].measure(
-					Constraints.fixedWidth(remainingWidth)
-				)
-
-				val buttonPlaceable = measurables[2].measure(
-					Constraints.fixedWidth(remainingWidth)
-				)
-
-				val naturalInfoHeight = upperPlaceable.height + spacerHeightPx + buttonPlaceable.height
-				val coverHeight = if (bothFitInOneLine) {
-					compactCoverHeightPx
-				} else {
-					maxOf(compactCoverHeightPx, naturalInfoHeight)
-				}
-
-				val coverPlaceable = measurables[0].measure(
-					Constraints.fixed(compactCoverWidthPx, coverHeight)
-				)
-
-				layout(constraints.maxWidth, coverHeight) {
-					coverPlaceable.placeRelative(0, 0)
-					upperPlaceable.placeRelative(compactCoverWidthPx + spacingPx, 0)
-					buttonPlaceable.placeRelative(
-						compactCoverWidthPx + spacingPx,
-						coverHeight - buttonPlaceable.height
-					)
-				}
-			}
-		}
+		Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverCard(
+                manga = manga, sourceManga = details?.sourceManga, coverUrl = coverUrl,
+                coverRefreshes = coverRefreshes, imageLoader = imageLoader,
+                modifier = Modifier.width(COMPACT_COVER_WIDTH).height(202.dp),
+                corner = 20.dp, nsfwLabel = nsfwLabel,
+                forceRefresh = details?.isLoaded == true, actions = actions,
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f).heightIn(min = 202.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                HeroTexts(centered = false, manga = manga, accent = accent, actions = actions)
+                Spacer(Modifier.height(10.dp))
+                StatPills(centered = false, showContentRating = false, manga = manga,
+                    sourceTitle = sourceTitle, accent = accent, imageLoader = imageLoader,
+                    onSourceClick = { actions.onSourceClick(manga) })
+                Spacer(Modifier.height(12.dp))
+                FavouriteMigrateRow(label = favouriteLabel, isFavourite = isFavourite, accent = accent,
+                    onFavouriteClick = onFavouriteClick, onMigrateClick = onMigrateClick,
+                    horizontalPadding = 0.dp, compact = true, trackerButton = trackerButton)
+            }
+        }
 	}
 }
 
@@ -261,10 +174,10 @@ internal fun CoverCard(
 ) {
 	val ctx = LocalContext.current
 	Surface(
-		shape = RoundedCornerShape(corner),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else corner),
 		color = MaterialTheme.colorScheme.surfaceVariant,
-		tonalElevation = 4.dp,
-		shadowElevation = 16.dp,
+		border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .24f)),
+		shadowElevation = 8.dp,
 		modifier = modifier,
 	) {
 		// `manga` already has the user's override applied, so the shared `cover:$id` disk slot must be
@@ -312,7 +225,7 @@ internal fun CoverCard(
 			)
 			if (nsfwLabel != null) {
 				Surface(
-					shape = RoundedCornerShape(8.dp),
+					shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp),
 					color = Color.Black.copy(alpha = 0.6f),
 					modifier = Modifier
 						.align(Alignment.BottomEnd)
@@ -341,11 +254,11 @@ internal fun HeroTexts(
 	val align = if (centered) TextAlign.Center else TextAlign.Start
 	Text(
 		text = manga.title,
-		style = if (centered) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
+		style = if (centered) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
 		fontWeight = FontWeight.Bold,
 		color = MaterialTheme.colorScheme.onSurface,
 		textAlign = align,
-		maxLines = 4,
+		maxLines = if (centered) 5 else 3,
 		overflow = TextOverflow.Ellipsis,
 		modifier = Modifier.clickable { actions.onTitleClick(manga.title) },
 	)
@@ -543,22 +456,22 @@ internal fun FavouriteButton(
 ) {
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(24.dp),
-		color = if (isFavourite) accent else accent.copy(alpha = 0.16f),
+		shape = RoundedCornerShape(50),
+		color = if (isFavourite) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .14f),
 		modifier = modifier
 			.fillMaxWidth()
 			.padding(horizontal = horizontalPadding)
 			.height(52.dp),
 	) {
 		val contentColor = if (isFavourite) {
-			if (accent.luminanceIsLight()) Color.Black else Color.White
+			MaterialTheme.colorScheme.surface
 		} else {
-			accent
+			MaterialTheme.colorScheme.onSurface
 		}
 		Row(
 			modifier = Modifier
 				.fillMaxSize()
-				.padding(horizontal = 16.dp),
+				.padding(horizontal = 10.dp),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.Center,
 		) {
@@ -571,6 +484,7 @@ internal fun FavouriteButton(
 			Spacer(Modifier.width(8.dp))
 			Text(
 				text = label,
+                modifier = Modifier.weight(1f, fill = false),
 				style = MaterialTheme.typography.titleSmall,
 				fontWeight = FontWeight.SemiBold,
 				color = contentColor,
@@ -624,8 +538,8 @@ internal fun MigrateButton(
 	val label = stringResource(R.string.migrate)
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(24.dp),
-		color = accent.copy(alpha = 0.16f),
+		shape = RoundedCornerShape(50),
+		color = MaterialTheme.colorScheme.onSurface.copy(alpha = .14f),
 		modifier = Modifier
 			.height(52.dp)
 			.then(if (showLabel) Modifier else Modifier.width(52.dp))
@@ -645,7 +559,7 @@ internal fun MigrateButton(
 			Icon(
 				painter = painterResource(R.drawable.ic_migrate),
 				contentDescription = null,
-				tint = accent,
+				tint = MaterialTheme.colorScheme.onSurface,
 				modifier = Modifier.size(20.dp),
 			)
 			if (showLabel) {
@@ -654,7 +568,7 @@ internal fun MigrateButton(
 					text = label,
 					style = MaterialTheme.typography.titleSmall,
 					fontWeight = FontWeight.SemiBold,
-					color = accent,
+					color = MaterialTheme.colorScheme.onSurface,
 					maxLines = 1,
 				)
 			}
@@ -677,7 +591,7 @@ internal fun TrackerStatusButton(
 	val scheme = MaterialTheme.colorScheme
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(24.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 24.dp),
 		// No outline: a soft tonal fill blends into the card instead of sitting on it.
 		color = scheme.onSurface.copy(alpha = 0.10f),
 		modifier = Modifier

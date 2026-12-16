@@ -192,7 +192,7 @@ private fun CoverSourceTile(
 	Surface(
 		modifier = modifier,
 		shape = shape,
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
 		contentColor = MaterialTheme.colorScheme.onSurface,
 	) {
 		Row(

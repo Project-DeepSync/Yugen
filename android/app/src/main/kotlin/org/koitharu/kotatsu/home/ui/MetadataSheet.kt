@@ -211,5 +211,7 @@ object MetadataSheet {
 		dialog.setContentView(ScrollView(context).apply { addView(column) })
 		dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
 		dialog.show()
+        dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)?.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(context.getThemeColor(materialR.attr.colorSurface))
 	}
 }

@@ -96,7 +96,7 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 					activity?.let { ThemeSwitchCoverActivity.switchNightMode(it, settings.theme) }
 				}, 300)
 			}
-			AppSettings.KEY_COLOR_THEME,
+			AppSettings.KEY_COLOR_THEME, AppSettings.KEY_GETSU_COLOR,
 			AppSettings.KEY_THEME_AMOLED,
 			AppSettings.KEY_UI_SCALE -> {
 				activityRecreationHandle.recreateAll()
@@ -265,7 +265,12 @@ private fun AppearanceScreen(
 	}
 
 	// Bound preferences
-	var colorScheme by rememberStringPref(AppSettings.KEY_COLOR_THEME, ColorScheme.default.name)
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val baseColor by rememberStringPref(AppSettings.KEY_COLOR_THEME, ColorScheme.default.name)
+	var colorScheme by rememberStringPref(
+		if (getsu) AppSettings.KEY_GETSU_COLOR else AppSettings.KEY_COLOR_THEME,
+		baseColor,
+	)
 	var theme by rememberStringPref(AppSettings.KEY_THEME, "-1")
 	var amoled by rememberBooleanPref(AppSettings.KEY_THEME_AMOLED, false)
 	var uiScale by rememberIntPref(AppSettings.KEY_UI_SCALE, 100)
@@ -316,7 +321,7 @@ private fun AppearanceScreen(
 		// directly here rather than via a SettingsGroup row.
 		item {
 			ColorSchemePickerRow(
-				title = stringResource(R.string.color_theme),
+				title = if (getsu) "Getsu · " + stringResource(R.string.color_theme) else stringResource(R.string.color_theme),
 				selectedValue = colorScheme,
 				onValueChange = { colorScheme = it },
 				shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),

@@ -67,6 +67,9 @@ open class BaseApp : Application(), Configuration.Provider {
 	lateinit var workerFactory: HiltWorkerFactory
 
 	@Inject
+	lateinit var imageLoaderProvider: Provider<coil3.ImageLoader>
+
+	@Inject
 	lateinit var appValidator: AppValidator
 
 	@Inject
@@ -101,6 +104,9 @@ open class BaseApp : Application(), Configuration.Provider {
 				PackageManager.DONT_KILL_APP,
 			)
 		}
+		// Compose images that name no loader must use the app's one (extension clients, source headers,
+		// shared cover cache). Coil's default has none of these, so protected covers failed.
+		coil3.SingletonImageLoader.setSafe { imageLoaderProvider.get() }
 		AppCompatDelegate.setDefaultNightMode(settings.theme)
 		settings.subscribe(widgetThemeWatcher)
 		appLogger.setEnabled(settings.isVerboseLoggingEnabled)

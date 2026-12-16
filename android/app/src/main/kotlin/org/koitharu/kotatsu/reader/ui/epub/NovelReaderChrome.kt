@@ -2,6 +2,7 @@
 
 package org.koitharu.kotatsu.reader.ui.epub
 
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
@@ -215,11 +216,12 @@ internal val LocalChromeColors = staticCompositionLocalOf<ChromeColors> { error(
 @Composable
 internal fun rememberChromeColors(): ChromeColors {
 	val c = MaterialTheme.colorScheme
-	return remember(c) {
+    val card = org.koitharu.kotatsu.settings.compose.settingsCardColor()
+	return remember(c, card) {
 		ChromeColors(
 			background = c.surface,
 			surface = c.surfaceContainer,
-			surfaceVariant = c.surfaceContainerHigh,
+			surfaceVariant = card,
 			surfaceElevated = c.surfaceContainerHighest,
 			accent = c.primary,
 			onAccent = c.onPrimary,
@@ -428,8 +430,8 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 			modifier = Modifier
 				.align(Alignment.BottomCenter)
 				.fillMaxWidth()
-				.padding(horizontal = 12.dp)
-				.padding(bottom = state.bottomInset + 8.dp),
+				.padding(horizontal = if (isGetsu) 0.dp else 12.dp)
+				.padding(bottom = if (isGetsu) 0.dp else state.bottomInset + 8.dp),
 		) {
 			AnimatedVisibility(
 				visible = showSettings,
@@ -482,15 +484,16 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
 	Surface(
 		modifier = Modifier
 			.fillMaxWidth()
-			.height(BottomBarHeight)
+			.height(BottomBarHeight + if (isGetsu) state.bottomInset else 0.dp)
 			.onGloballyPositioned { state.setRegion("bar", it.boundsInWindow()) },
-		shape = RoundedCornerShape(Bar.radius),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
 		color = Bar.surface,
 		shadowElevation = 0.dp,
 	) {
 		Row(
 			modifier = Modifier
 				.fillMaxSize()
+				.padding(bottom = if (isGetsu) state.bottomInset else 0.dp)
 				.padding(horizontal = 10.dp),
 			horizontalArrangement = Arrangement.spacedBy(4.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -642,7 +645,7 @@ private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifi
 	val seek by rememberUpdatedState(onSeek)
 	val fraction = (drag ?: (permille / 1000f)).coerceIn(0f, 1f)
 	val rail = Bar.surfaceVariant
-	val fill = Bar.textPrimary
+	val fill = if (isGetsu) Bar.accent else Bar.textPrimary
 	val dot = Bar.surface
 	// The capsule swells while a finger is on it, so touching it gives visible feedback
 	val swell = animateFloatAsState(if (drag != null) 1f else 0f, tween(160), label = "swell")
@@ -677,6 +680,16 @@ private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifi
 				}
 			},
 	) {
+		if (isGetsu) {
+			val h = (4f + 2f * swell.value).dp.toPx()
+			val start = Offset(0f, (size.height - h) / 2f)
+			val x = size.width * fraction
+			drawRect(rail, start, Size(size.width, h))
+			drawRect(fill, start, Size(x, h))
+			val w = 4.dp.toPx().coerceAtMost(size.width)
+			drawRect(fill, Offset((x - w / 2).coerceIn(0f, size.width - w), center.y - 9.dp.toPx()), Size(w, 18.dp.toPx()))
+			return@Canvas
+		}
 		val railH = (16f + 6f * swell.value).dp.toPx()
 		val top = (size.height - railH) / 2f
 		val radius = CornerRadius(railH / 2f, railH / 2f)
@@ -860,7 +873,7 @@ private fun NovelSettingsPanel(
 			.fillMaxWidth()
 			.heightIn(max = 540.dp)
 			.onGloballyPositioned { state.setRegion("panel", it.boundsInWindow()) },
-		shape = RoundedCornerShape(Bar.radius),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
 		color = Bar.surface,
 		shadowElevation = 0.dp,
 	) {
@@ -874,8 +887,8 @@ private fun NovelSettingsPanel(
 				Box(
 					Modifier
 						.size(36.dp, 4.dp)
-						.clip(CircleShape)
-						.background(Bar.textDisabled.copy(alpha = 0.5f)),
+						.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
+						.background(if (isGetsu) Bar.accent else Bar.textDisabled.copy(alpha = 0.5f)),
 				)
 			}
 			Column(
@@ -941,7 +954,7 @@ private fun ReadingPage(
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(22.dp))
+			.clip(RoundedCornerShape(if (isGetsu) 0.dp else 22.dp))
 			.background(Bar.surfaceVariant)
 			.padding(6.dp),
 		horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -968,15 +981,15 @@ private fun ReadingPage(
 					refresh()
 				},
 				modifier = Modifier.weight(1f),
-				shape = RoundedCornerShape(17.dp),
-				color = if (selected) Bar.textPrimary else Color.Transparent,
+				shape = RoundedCornerShape(if (isGetsu) 0.dp else 17.dp),
+				color = if (selected && isGetsu) Bar.accent else if (selected) Bar.textPrimary else Color.Transparent,
 			) {
 				Column(
 					modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
 					horizontalAlignment = Alignment.CenterHorizontally,
 					verticalArrangement = Arrangement.spacedBy(6.dp),
 				) {
-					val tint = if (selected) Bar.background else Bar.textSecondary
+					val tint = if (selected && isGetsu) Bar.onAccent else if (selected) Bar.background else Bar.textSecondary
 					Icon(painterResource(mode.icon), null, tint = tint, modifier = Modifier.size(20.dp))
 					Text(
 						text = mode.label,
@@ -1047,7 +1060,7 @@ private fun ReadingPage(
 	}
 	Surface(
 		onClick = onOpenAdvanced,
-		shape = RoundedCornerShape(20.dp),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else 20.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(
@@ -1079,7 +1092,7 @@ private fun ReadingPage(
 		?: "Custom"
 	Surface(
 		onClick = onOpenPresets,
-		shape = RoundedCornerShape(20.dp),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else 20.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(
@@ -1202,7 +1215,7 @@ private fun AdvancedView(
 		Row(
 			modifier = Modifier
 				.weight(1f)
-				.clip(RoundedCornerShape(12.dp))
+				.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))
 				.combinedClickable(onClick = onBack)
 				.padding(vertical = 6.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -1229,7 +1242,7 @@ private fun SubHeader(title: String, onBack: () -> Unit) {
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(12.dp))
+			.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))
 			.combinedClickable(onClick = onBack)
 			.padding(vertical = 6.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -1249,7 +1262,7 @@ private fun PillTabs(selected: NovelPage, onSelect: (NovelPage) -> Unit) {
 			.fillMaxWidth()
 			.padding(horizontal = 14.dp)
 			.padding(top = 8.dp, bottom = 12.dp)
-			.clip(CircleShape)
+			.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
 			.background(Bar.surfaceVariant)
 			.padding(4.dp),
 		horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1295,7 +1308,7 @@ private fun SettingsTile(
 	Surface(
 		onClick = onClick,
 		modifier = modifier.height(108.dp),
-		shape = RoundedCornerShape(20.dp),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else 20.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Column(
@@ -1346,9 +1359,10 @@ private fun SheetCard(content: @Composable () -> Unit) {
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(18.dp))
-			.background(Bar.surfaceVariant)
-			.padding(12.dp),
+			.clip(RoundedCornerShape(if (isGetsu) 0.dp else 22.dp))
+            .background(Bar.surfaceVariant)
+            .border(1.dp, Bar.textPrimary.copy(alpha = .07f), RoundedCornerShape(if (isGetsu) 0.dp else 22.dp))
+            .padding(16.dp),
 		verticalArrangement = Arrangement.spacedBy(14.dp),
 	) { content() }
 }
@@ -1359,7 +1373,7 @@ private fun SheetCard(content: @Composable () -> Unit) {
 private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Unit, rev: Int) {
 	observeSettingsRevision()
 	Surface(
-		shape = RoundedCornerShape(12.dp),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else 12.dp),
 		color = Bar.accentSubtle,
 		border = BorderStroke(1.dp, Bar.accent.copy(alpha = 0.2f)),
 	) {
@@ -1386,7 +1400,7 @@ private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Uni
 		val active = NovelPresetStore.isActive(settings, preset)
 		Surface(
 			onClick = { NovelPresetStore.apply(settings, preset); refresh() },
-			shape = RoundedCornerShape(Bar.radiusSmall),
+			shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radiusSmall),
 			color = if (active) Bar.accentSubtle else Bar.surfaceVariant.copy(alpha = 0.5f),
 			border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Bar.accent else Bar.border),
 		) {
@@ -1403,7 +1417,7 @@ private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Uni
 		val active = isPresetActive(settings, preset)
 		Surface(
 			onClick = { applyPreset(settings, preset); refresh() },
-			shape = RoundedCornerShape(Bar.radiusSmall),
+			shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radiusSmall),
 			color = if (active) Bar.accentSubtle else Bar.surfaceVariant.copy(alpha = 0.5f),
 			border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Bar.accent else Bar.border),
 		) {
@@ -1423,7 +1437,7 @@ private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Uni
 							color = if (active) Bar.accent else Bar.textPrimary,
 						)
 						if (active) {
-							Surface(shape = RoundedCornerShape(4.dp), color = Bar.accent) {
+							Surface(shape = RoundedCornerShape(if (isGetsu) 0.dp else 4.dp), color = Bar.accent) {
 								Text(
 									text = "Active",
 									style = MaterialTheme.typography.labelSmall,
@@ -1546,7 +1560,7 @@ private inline fun ThemeTab(settings: AppSettings, noinline refresh: () -> Unit,
 				Surface(
 					onClick = { settings.epubTheme = id; refresh() },
 					modifier = Modifier.weight(1f),
-					shape = RoundedCornerShape(Bar.radiusSmall),
+					shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radiusSmall),
 					color = bg,
 					border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Bar.accent else Bar.border),
 				) {
@@ -1670,7 +1684,7 @@ internal fun ChipFlow(
 					Surface(
 						onClick = { onSelect(value) },
 						modifier = Modifier.weight(1f),
-						shape = RoundedCornerShape(12.dp),
+						shape = RoundedCornerShape(if (isGetsu) 0.dp else 12.dp),
 						color = if (isSelected) Bar.textPrimary else Bar.surfaceElevated,
 					) {
 						Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp)) {
@@ -1702,7 +1716,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 			shown = !shown
 			onChange(shown)
 		},
-		shape = RoundedCornerShape(18.dp),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else 18.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(
@@ -1723,7 +1737,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 			Box(
 				modifier = Modifier
 					.size(46.dp, 26.dp)
-					.clip(CircleShape)
+					.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
 					.background(if (shown) Bar.textPrimary else Bar.surfaceElevated)
 					.padding(3.dp),
 			) {
@@ -1731,7 +1745,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 					modifier = Modifier
 						.offset(x = knobX)
 						.size(20.dp)
-						.clip(CircleShape)
+						.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
 						.background(if (shown) Bar.background else Bar.textMuted),
 				)
 			}
@@ -1743,7 +1757,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 internal fun ActionRow(label: String, icon: Int, onClick: () -> Unit) {
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(18.dp),
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else 18.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(

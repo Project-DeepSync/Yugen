@@ -28,7 +28,11 @@ private fun MaterialButton.applyConnectedActionShape(
 	outerCornerSize: Float,
 	innerCornerSize: Float,
 ) {
-	val leftCornerSize = if (isFirst) outerCornerSize else innerCornerSize
+	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+        shapeAppearanceModel = shapeAppearanceModel.withCornerSize(0f)
+        return
+    }
+    val leftCornerSize = if (isFirst) outerCornerSize else innerCornerSize
 	val rightCornerSize = if (isLast) outerCornerSize else innerCornerSize
 	shapeAppearanceModel = shapeAppearanceModel.toBuilder()
 		.setTopLeftCorner(CornerFamily.ROUNDED, leftCornerSize)

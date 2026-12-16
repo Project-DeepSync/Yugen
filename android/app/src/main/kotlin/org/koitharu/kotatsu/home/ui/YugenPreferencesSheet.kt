@@ -43,22 +43,35 @@ object YugenPreferencesSheet {
 		onMetadata: () -> Unit,
 		onLayout: () -> Unit,
 	) {
-		val ui = HomeSheetUi(context)
+		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+        val ui = HomeSheetUi(context)
 		val dialog = BottomSheetDialog(context)
+        val surface = ColorUtils.blendARGB(context.getThemeColor(materialR.attr.colorSurface), ui.onSurface, .045f)
+        fun groupBackground() = GradientDrawable().apply {
+            cornerRadius = if (getsu) 0f else ui.dp(22).toFloat()
+            setColor(surface)
+            setStroke(1, ColorUtils.setAlphaComponent(ui.onSurface, 25))
+        }
 		val column = LinearLayout(context).apply {
 			orientation = LinearLayout.VERTICAL
 			setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(28))
 		}
 		column.addView(
-			ui.text(context.getString(R.string.ds_yugen_prefs).uppercase(), 12f, ui.onSurfaceVariant, bold = true).apply {
-				letterSpacing = 0.08f
+			ui.text(if (getsu) "GETSU PREFERENCES" else context.getString(R.string.ds_yugen_prefs), 23f, ui.onSurface, bold = true).apply {
+				letterSpacing = 0f
 				setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12))
 			},
 		)
 
-		fun card(
+		val group = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = groupBackground()
+            clipToOutline = true
+        }
+        column.addView(group, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
+        fun card(
 			@DrawableRes icon: Int,
-			accent: Int,
+			accent: Int = ui.onSurfaceVariant,
 			title: String,
 			subtitle: String,
 			subtitleColor: Int = ui.onSurfaceVariant,
@@ -70,27 +83,29 @@ object YugenPreferencesSheet {
 				setColorFilter(accent)
 				setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
 				background = GradientDrawable().apply {
-					cornerRadius = ui.dp(12).toFloat()
-					setColor(ColorUtils.setAlphaComponent(accent, 38))
+					cornerRadius = if (getsu) 0f else ui.dp(12).toFloat()
+					setColor(ColorUtils.setAlphaComponent(ui.onSurface, 20))
 				}
-				layoutParams = LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginEnd = ui.dp(14) }
+				layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginEnd = ui.dp(14) }
 			}
 			val row = LinearLayout(context).apply {
 				orientation = LinearLayout.HORIZONTAL
 				gravity = Gravity.CENTER_VERTICAL
-				setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
-				background = GradientDrawable().apply {
-					cornerRadius = ui.dp(18).toFloat()
-					setColor(context.getThemeColor(materialR.attr.colorSurfaceContainerHigh))
-				}
-				addView(tile)
+				setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(12))
+				val highlight = android.util.TypedValue()
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, highlight, true)
+                setBackgroundResource(highlight.resourceId)
+                addView(tile)
 				addView(ui.titleBlock(title, subtitle, subtitleColor))
 				if (trailing != null) addView(trailing)
 				isClickable = true
 				isFocusable = true
 				setOnClickListener { onClick() }
 			}
-			column.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) })
+			if (group.childCount > 0) group.addView(android.view.View(context).apply {
+                setBackgroundColor(ColorUtils.setAlphaComponent(ui.onSurface, 18))
+            }, LinearLayout.LayoutParams(-1, 1).apply { marginStart = ui.dp(70); marginEnd = ui.dp(16) })
+            group.addView(row, LinearLayout.LayoutParams(-1, -2))
 		}
 
 		// Incognito mode: flips right here, the sheet stays open
@@ -100,7 +115,6 @@ object YugenPreferencesSheet {
 		}
 		card(
 			icon = R.drawable.ic_incognito,
-			accent = 0xFFC084FC.toInt(),
 			title = context.getString(R.string.incognito_mode),
 			subtitle = context.getString(R.string.ds_prefs_incognito_desc),
 			trailing = incognitoSwitch,
@@ -109,14 +123,13 @@ object YugenPreferencesSheet {
 
 		card(
 			icon = R.drawable.ic_home_filter,
-			accent = 0xFF60A5FA.toInt(),
 			title = context.getString(R.string.ds_prefs_filters),
 			subtitle = context.getString(R.string.ds_prefs_filters_desc),
 			trailing = if (state.filterCount > 0) {
 				ui.text(context.getString(R.string.ds_prefs_filters_active, state.filterCount), 12f, ui.onSurface, bold = true).apply {
 					setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
 					background = GradientDrawable().apply {
-						cornerRadius = ui.dp(8).toFloat()
+						cornerRadius = if (getsu) 0f else ui.dp(8).toFloat()
 						setColor(ColorUtils.setAlphaComponent(ui.onSurface, 30))
 					}
 				}
@@ -128,16 +141,14 @@ object YugenPreferencesSheet {
 
 		card(
 			icon = R.drawable.ic_manga_source,
-			accent = 0xFF34D399.toInt(),
 			title = context.getString(R.string.ds_prefs_metadata),
 			subtitle = context.getString(R.string.ds_prefs_metadata_active, state.metadataName),
-			subtitleColor = 0xFF34D399.toInt(),
 			trailing = ui.text(context.getString(R.string.ds_prefs_configure) + "  \u203A", 13f, ui.onSurfaceVariant),
 			onClick = { dialog.dismiss(); onMetadata() },
 		)
 
 		// Streaming default: picked right here (Off / Anime / TV & Movies), the sheet stays open
-		val streamingAccent = 0xFFF472B6.toInt()
+		val streamingAccent = ui.primary
 		var streamingPicked = state.streamingDefault
 		fun streamingSummary(kind: StreamingKind?): String = if (kind == null) {
 			context.getString(R.string.ds_prefs_streaming_split)
@@ -147,7 +158,7 @@ object YugenPreferencesSheet {
 		val streamingTitle = ui.titleBlock(
 			context.getString(R.string.ds_streaming_default),
 			streamingSummary(streamingPicked),
-			streamingAccent,
+            ui.onSurfaceVariant,
 		)
 		val streamingSubtitle = streamingTitle.getChildAt(1) as TextView
 		val streamingOptions: List<StreamingKind?> = listOf(null) + StreamingKind.entries
@@ -155,11 +166,12 @@ object YugenPreferencesSheet {
 		fun paintStreamingSegments() {
 			streamingSegments.forEachIndexed { index, view ->
 				val selected = streamingOptions[index] == streamingPicked
-				view.background = GradientDrawable().apply {
-					cornerRadius = ui.dp(14).toFloat()
+				view.isSelected = selected
+                view.background = GradientDrawable().apply {
+					cornerRadius = if (getsu) 0f else ui.dp(14).toFloat()
 					setColor(if (selected) streamingAccent else ColorUtils.setAlphaComponent(ui.onSurface, 24))
 				}
-				view.setTextColor(if (selected) 0xFF000000.toInt() else ui.onSurface)
+				view.setTextColor(if (selected) context.getThemeColor(materialR.attr.colorOnPrimary) else ui.onSurface)
 			}
 		}
 		val streamingRow = LinearLayout(context).apply {
@@ -191,23 +203,20 @@ object YugenPreferencesSheet {
 		paintStreamingSegments()
 		val streamingTile = ImageView(context).apply {
 			setImageResource(R.drawable.ic_streaming)
-			setColorFilter(streamingAccent)
+			setColorFilter(ui.onSurfaceVariant)
 			setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
 			background = GradientDrawable().apply {
-				cornerRadius = ui.dp(12).toFloat()
-				setColor(ColorUtils.setAlphaComponent(streamingAccent, 38))
+				cornerRadius = if (getsu) 0f else ui.dp(12).toFloat()
+				setColor(ColorUtils.setAlphaComponent(ui.onSurface, 20))
 			}
-			layoutParams = LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginEnd = ui.dp(14) }
+			layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginEnd = ui.dp(14) }
 		}
 		column.addView(
 			LinearLayout(context).apply {
 				orientation = LinearLayout.VERTICAL
-				setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14))
-				background = GradientDrawable().apply {
-					cornerRadius = ui.dp(18).toFloat()
-					setColor(context.getThemeColor(materialR.attr.colorSurfaceContainerHigh))
-				}
-				addView(
+				setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(14))
+				background = groupBackground()
+                addView(
 					LinearLayout(context).apply {
 						orientation = LinearLayout.HORIZONTAL
 						gravity = Gravity.CENTER_VERTICAL
@@ -223,16 +232,20 @@ object YugenPreferencesSheet {
 
 		card(
 			icon = R.drawable.ic_appearance,
-			accent = 0xFFFBBF24.toInt(),
 			title = context.getString(R.string.ds_prefs_layout),
 			subtitle = state.layoutSummary,
-			subtitleColor = 0xFFFBBF24.toInt(),
 			trailing = ui.text("\u203A", 20f, ui.onSurfaceVariant),
 			onClick = { dialog.dismiss(); onLayout() },
 		)
 
-		dialog.setContentView(column, ViewGroup.LayoutParams(-1, -2))
+		dialog.setContentView(androidx.core.widget.NestedScrollView(context).apply {
+            addView(column)
+        }, ViewGroup.LayoutParams(-1, -2))
 		dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
 		dialog.show()
+        if (getsu) dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)
+            ?.setBackgroundColor(0xFF070709.toInt())
+        dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)?.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(context.getThemeColor(materialR.attr.colorSurface))
 	}
 }

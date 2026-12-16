@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.config
 
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -132,12 +133,12 @@ internal fun MangaQuickSettings(
                 // Registers the panel as a touch target so taps and drags on its empty areas
                 // are consumed here instead of falling through to the reader pages behind it.
                 .pointerInput(Unit) { detectTapGestures { } },
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(if (isGetsu) 0.dp else 28.dp),
+            color = MaterialTheme.colorScheme.surface,
             // No shadow: the overlay view is exactly as big as the panel, so a shadow gets cut
             // off at the view bounds and leaves sharp rectangular corners around the rounded shape.
             shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            border = BorderStroke(1.dp, if (isGetsu) MaterialTheme.colorScheme.primary.copy(alpha = .4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
         ) {
             MangaQuickSettingsContent(mode, settings, viewModel, orientationHelper, callback, router, onDismiss)
         }
@@ -486,9 +487,9 @@ private fun MangaPillTabBar(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = CircleShape,
+            shape = if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.95f),
-            shadowElevation = 6.dp,
+            shadowElevation = if (isGetsu) 0.dp else 6.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
             modifier = Modifier
                 .widthIn(max = if (tabs.size > 2) 336.dp else 280.dp)
@@ -509,7 +510,7 @@ private fun MangaPillTabBar(
                         .fillMaxWidth(1f / tabs.size)
                         .padding(4.dp)
                         .align(BiasAlignment(horizontalBias = animatedBias, verticalBias = 0f))
-                        .clip(CircleShape)
+                        .clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
                         .background(MaterialTheme.colorScheme.primary),
                 )
 

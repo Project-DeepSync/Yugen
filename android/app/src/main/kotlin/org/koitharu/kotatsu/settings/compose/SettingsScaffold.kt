@@ -98,7 +98,7 @@ fun SettingsScaffold(
 					.padding(horizontal = 16.dp)
 					// Rounded top so content scrolling under the app bar is cut with the same
 					// radius as the setting cards instead of a flat line.
-					.clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+					.clip(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
 					.verticalScroll(scrollState)
 					.padding(top = 8.dp, bottom = 24.dp),
 			) {

@@ -47,7 +47,8 @@ internal fun ProgressCard(
 		}
 		isLoading && historyInfo.totalChapters < 0 -> stringResource(R.string.loading_)
 		historyInfo.currentChapter >= 0 -> withTime(
-			stringResource(R.string.chapter_d_of_d, historyInfo.currentChapter + 1, historyInfo.totalChapters),
+			historyInfo.chapterNumber?.let { stringResource(R.string.chapter_number, it) }
+				?: stringResource(R.string.chapter_d_of_d, historyInfo.currentChapter + 1, historyInfo.totalChapters),
 			historyInfo, res,
 		)
 		historyInfo.totalChapters == 0 -> stringResource(R.string.no_chapters)

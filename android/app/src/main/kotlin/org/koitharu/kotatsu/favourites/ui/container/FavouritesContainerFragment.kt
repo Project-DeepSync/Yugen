@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.ui.container
 
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -65,7 +66,12 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			binding.pager,
 			FavouritesTabConfigurationStrategy(pagerAdapter, viewModel, router),
 		).attach()
-		binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+            binding.tabs.setBackgroundColor(0xFF070709.toInt())
+            binding.tabs.setSelectedTabIndicatorColor(requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+            binding.tabs.setTabTextColors(0xFF9399A9.toInt(), requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+        }
+        binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
 		binding.pager.addOnLayoutChangeListener(alignTabsToCovers)
 		binding.stubEmpty.setOnInflateListener(this)
 		if (!isHidden) {

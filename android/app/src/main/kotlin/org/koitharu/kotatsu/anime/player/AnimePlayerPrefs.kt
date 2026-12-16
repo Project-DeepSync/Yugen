@@ -35,7 +35,8 @@ object AnimePlayerPrefs {
 	const val KEY_SKIP_PROMPT = "anime_player_skip_prompt"
 
 	/** Which control layout the built-in player draws; one of [STYLE_VALUES]. */
-	const val KEY_PLAYER_STYLE = "anime_player_style"
+	val playerStyleKey: String
+		get() = if (defaultStyle == STYLE_GETSU) "anime_player_style_getsu" else "anime_player_style"
 
 	/** Yugen's own layout: big centre transport, skip pill, lock / rotate / speed row. The default. */
 	const val STYLE_YUGEN = "yugen"
@@ -46,7 +47,10 @@ object AnimePlayerPrefs {
 	/** Simple modern layout: back 10 s / play / forward 10 s in the centre, a red seek bar, captioned actions below. */
 	const val STYLE_MODERN = "modern"
 
-	val STYLE_VALUES = listOf(STYLE_YUGEN, STYLE_KOTOTORO, STYLE_MODERN)
+	const val STYLE_GETSU = "getsu"
+	val STYLE_VALUES = listOf(STYLE_YUGEN, STYLE_KOTOTORO, STYLE_MODERN, STYLE_GETSU)
+	val defaultStyle: String
+		get() = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) STYLE_GETSU else STYLE_YUGEN
 
 	// Subtitle look, applied to the player's subtitle view; each holds one of the keys in [SUBTITLE_FONTS] etc.
 	const val KEY_SUB_FONT = "anime_player_sub_font"
@@ -151,7 +155,7 @@ object AnimePlayerPrefs {
 
 	/** The saved style; anything unknown falls back to Yugen's own. */
 	fun playerStyle(context: Context): String =
-		prefs(context).getString(KEY_PLAYER_STYLE, STYLE_YUGEN)?.takeIf { it in STYLE_VALUES } ?: STYLE_YUGEN
+		prefs(context).getString(playerStyleKey, defaultStyle)?.takeIf { it in STYLE_VALUES } ?: defaultStyle
 
 	fun isDirectLandscape(context: Context): Boolean = prefs(context).getBoolean(KEY_DIRECT_LANDSCAPE, false)
 

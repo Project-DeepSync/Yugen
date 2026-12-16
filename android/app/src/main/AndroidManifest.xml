@@ -43,7 +43,10 @@
 
 	<queries>
 		<package android:name="moe.shizuku.privileged.api" />
-		<package android:name="org.videolan.vlc" />
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="http" android:mimeType="video/*" />
+		</intent>
 		<intent>
 			<action android:name="android.intent.action.PROCESS_TEXT" />
 			<data android:mimeType="text/plain" />

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.TABLE_HISTORY
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.ui.BaseViewModel
@@ -75,7 +76,8 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-	private val settings: AppSettings,
+	private val frames: org.koitharu.kotatsu.explore.ui.catalogue.EpisodeFrames,
+    private val settings: AppSettings,
 	private val db: MangaDatabase,
 	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
 	private val trackingRepository: TrackingRepository,
@@ -114,11 +116,18 @@ class HomeViewModel @Inject constructor(
 	/** Bumped by pull-to-refresh so every remote block re-queries. */
 	private val refreshTick = MutableStateFlow(0)
 
-	val uiState: StateFlow<HomeUiState> = combine(
-		updatesRow(),
-		trackerRows(),
-		localContinueRow(),
-		trendingFlow(),
+	val uiState: StateFlow<HomeUiState> = config
+		.map { it.mode to it.streamingKind }
+		.distinctUntilChanged()
+		.flatMapLatest { homeRows() }
+		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, HomeUiState())
+
+	/** Every block starts with a placeholder: one slow block must not keep the whole page blank. */
+	private fun homeRows(): Flow<HomeUiState> = combine(
+		updatesRow().onStart { emit(emptyRow("updates", HomeRowKind.UPDATES, R.string.home_new_chapters_row)) },
+		trackerRows().onStart { emit(emptyList()) },
+		localContinueRow().onStart { emit(emptyRow("local", HomeRowKind.LOCAL, R.string.home_continue_reading)) },
+		trendingFlow().onStart { emit(HomeSectionState.Loading) },
 		listRow("recent", HomeRowKind.RECENT, R.string.home_recently_released, org.koitharu.kotatsu.metadata.MetaList.RECENT) {
 			exploreRepository.getRecentlyReleased(ROW_SIZE, query = config.value.query)
 		},
@@ -126,7 +135,7 @@ class HomeViewModel @Inject constructor(
 			exploreRepository.getPopular(ROW_SIZE, query = config.value.query)
 		},
 		config,
-		favouriteRows(),
+		favouriteRows().onStart { emit(emptyList()) },
 	) { values ->
 		@Suppress("UNCHECKED_CAST")
 		val updates = values[0] as HomeRow
@@ -163,15 +172,15 @@ class HomeViewModel @Inject constructor(
 				else -> HomeSectionState.Hidden
 			},
 		)
-		val hasTrackerContent = tracker.any { it.state is HomeSectionState.Content }
 		HomeUiState(
 			config = cfg,
 			hero = hero,
 			rows = buildList {
-				add(updates)
+				add(continueShelf(local, tracker, cfg))
+                add(updates)
 				addAll(tracker)
 				addAll(favourites)
-				if (!hasTrackerContent) add(local)
+				
 				add(recent)
 				add(trendingRow)
 				add(popular)
@@ -179,11 +188,12 @@ class HomeViewModel @Inject constructor(
 				// Carousels switched off in Yugen preferences > Home layout
 				.filter { row -> HomeCarousel.forRowId(row.id)?.let(cfg::shows) ?: true },
 		)
-	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, HomeUiState())
+	}
 
 	// ---- Settings the user can change on Home -------------------------------------------------
 
-	fun setMode(mode: HomeMode) {
+	fun setMode(mode: HomeMode, kind: StreamingKind? = null) {
+        if (mode == HomeMode.ANIME && kind != null) settings.streamingKind = kind
 		if (settings.homeMode != mode) settings.homeMode = mode
 	}
 
@@ -367,6 +377,9 @@ class HomeViewModel @Inject constructor(
 			// NSFW mode is global now: off hides 18+ sources and adult titles everywhere, Home included
 			hideNsfw = settings.isNsfwContentDisabled,
 			banner = settings.homeBannerStyle,
+			shelfStyle = settings.shelfStyle, continueStyle = settings.continueStyle,
+			visualTheme = settings.homeVisualTheme,
+			getsuBanner = settings.getsuBannerStyle,
 			autoRotate = settings.isHomeBannerAutoRotate,
 			hiddenCarousels = settings.homeHiddenCarousels,
 			streamingKind = kind,
@@ -391,6 +404,10 @@ class HomeViewModel @Inject constructor(
 				pref(AppSettings.KEY_HOME_HIDE_NSFW) { isHomeHideNsfw },
 				pref(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
 				pref(AppSettings.KEY_HOME_BANNER_STYLE) { homeBannerStyle },
+				pref(AppSettings.KEY_SHELF) { shelfStyle },
+                pref(AppSettings.KEY_CONTINUE_STYLE) { continueStyle },
+				pref(AppSettings.KEY_HOME_VISUAL_THEME) { homeVisualTheme },
+				pref(AppSettings.KEY_GETSU_BANNER_STYLE) { getsuBannerStyle },
 				pref(AppSettings.KEY_HOME_BANNER_ROTATE) { isHomeBannerAutoRotate },
 				pref(AppSettings.KEY_HOME_HIDDEN_CAROUSELS) { homeHiddenCarousels },
 			),
@@ -428,7 +445,7 @@ class HomeViewModel @Inject constructor(
 					combine(
 						trackingRepository.observeTrackingLog(FEED_LIMIT, options),
 						// Re-map when reading progress changes so the counts stay truthful.
-						historyRepository.observeAll(),
+						db.invalidationTracker.createFlow(tables = arrayOf(TABLE_HISTORY), emitInitialState = true),
 						modeFlow(),
 						config,
 					) { log, _, mode, cfg ->
@@ -547,9 +564,31 @@ class HomeViewModel @Inject constructor(
 		state = state,
 	)
 
-	// ---- Local history, used when no tracker is signed in ----------------------------------
+	// Local sessions have exact playback positions. Fill remaining places with synced progress.
+    private fun continueShelf(local: HomeRow, trackers: List<HomeRow>, cfg: HomeConfig): HomeRow {
+        val watching = cfg.mode == HomeMode.ANIME
+        val sessions = (local.state as? HomeSectionState.Content)?.items.orEmpty()
+            .filter { it.resume?.watching == watching && it.manga?.isShownIn(cfg) == true }
+        val ids = sessions.mapNotNull { it.manga?.id }.toSet()
+        val tracked = trackers.flatMap { (it.state as? HomeSectionState.Content)?.items.orEmpty() }
+            .sortedByDescending { it.trackerEntry?.updatedAt }
+            .mapNotNull { poster ->
+                val entry = poster.trackerEntry ?: return@mapNotNull null
+                if (entry.isAnime != watching || poster.localMangaId in ids ||
+                    (watching && entry.isTvShow != cfg.isTvMovies) ||
+                    (!watching && entry.isNovel != cfg.isNovel) ||
+                    entry.chapter <= 0 || entry.status in setOf("COMPLETED","DROPPED","PLANNING") ||
+                    (entry.totalChapters > 0 && entry.chapter >= entry.totalChapters)) return@mapNotNull null
+                val label = if (watching) "Episode ${entry.chapter + 1}" else "Chapter ${entry.chapter}"
+                poster.copy(resume = org.koitharu.kotatsu.home.ui.model.ResumeInfo(
+                    watching, label, null, entry.totalChapters, null, 0L, 0f))
+            }
+        val items = (sessions + tracked).distinctBy { it.title.trim().lowercase() }.take(LOCAL_CONTINUE_SIZE)
+        return local.copy(titleRes = if (watching) R.string.home_continue_watching else R.string.home_continue_reading,
+            state = if (items.isEmpty()) HomeSectionState.Hidden else HomeSectionState.Content(items))
+    }
 
-	/** The Home genre filters and NSFW mode, applied to rows that come from the user's own titles. */
+    /** The Home genre filters and NSFW mode, applied to rows that come from the user's own titles. */
 	private fun Manga.passesFilters(cfg: HomeConfig): Boolean {
 		val names = tags.map { it.title }
 		if (cfg.include.isNotEmpty() && !cfg.include.all { g -> names.any { it.equals(g, ignoreCase = true) } }) return false
@@ -557,8 +596,83 @@ class HomeViewModel @Inject constructor(
 		return !(cfg.hideNsfw && isNsfw())
 	}
 
-	private fun localContinueRow(): Flow<HomeRow> = combine(
-		historyRepository.observeAll(LOCAL_CONTINUE_SIZE * 4),
+	private val syncedPreviews = android.util.LruCache<String, org.koitharu.kotatsu.home.ui.model.ResumeInfo>(48)
+    private val previewSlots = kotlinx.coroutines.sync.Semaphore(4)
+    private val previewCache = android.util.LruCache<Long, org.koitharu.kotatsu.home.ui.model.ResumeInfo>(32)
+
+    suspend fun resolveEpisode(item: HomePoster): HomePoster = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val info = item.resume ?: return@withContext item
+        val tracker = item.trackerEntry
+        if (tracker != null && tracker.isAnime && !tracker.isTvShow && info.still == null) {
+            val nextEpisode = tracker.chapter + 1
+            val key = "${item.key}:$nextEpisode"
+            syncedPreviews.get(key)?.let { return@withContext item.copy(resume = it) }
+            previewSlots.acquire()
+            try {
+                if (tracker.service == ScrobblerService.ANILIST || tracker.service == ScrobblerService.MAL) {
+                    val preview = runCatchingCancellable {
+                        aniListRepository.episodePreview(tracker.targetId, tracker.service == ScrobblerService.MAL, nextEpisode)
+                    }.getOrNull()
+                    if (preview != null) {
+                        val resolved = info.copy(still = preview.image, episode = preview.title, duration = preview.duration)
+                        syncedPreviews.put(key, resolved)
+                        return@withContext item.copy(resume = resolved)
+                    }
+                }
+                val stored = item.localMangaId?.let { runCatchingCancellable { metadataOpener.findStored(it) }.getOrNull() }
+                if (stored != null) {
+                    val episode = runCatchingCancellable {
+                        kotlinx.coroutines.withTimeoutOrNull(8000) {
+                            mangaRepositoryFactory.create(stored.source).getDetails(stored).chapters
+                                ?.firstOrNull { it.number == nextEpisode.toFloat() }
+                        }
+                    }.getOrNull()
+                    if (episode != null) {
+                        val still = org.koitharu.kotatsu.anime.AnimeEpisodeMeta.previews[episode.id]
+                            ?: settings.episodeArt(stored.id, episode.id)?.optString("url")?.takeIf { it.isNotBlank() }
+                        if (still != null) {
+                            val resolved = info.copy(still = still, episode = episode.title, duration = frames.duration(episode.id))
+                            syncedPreviews.put(key, resolved)
+                            return@withContext item.copy(resume = resolved)
+                        }
+                    }
+                }
+                syncedPreviews.put(key, info)
+                return@withContext item
+            } finally {
+                previewSlots.release()
+            }
+        }
+        val manga = item.manga ?: return@withContext item
+        val id = info.episodeId ?: return@withContext item
+        if (!info.watching || id == -1L || info.still != null) return@withContext item
+        previewCache.get(id)?.let { return@withContext item.copy(resume = it.copy(progress = info.progress)) }
+        previewSlots.acquire()
+        try {
+            val full = runCatchingCancellable {
+                kotlinx.coroutines.withTimeoutOrNull(12000) { mangaRepositoryFactory.create(manga.source).getDetails(manga) }
+            }.getOrNull()
+            val episode = full?.chapters?.firstOrNull { it.id == id } ?: return@withContext item
+            val still = org.koitharu.kotatsu.anime.AnimeEpisodeMeta.previews[id]
+                ?: runCatchingCancellable { frames.grabFrame(manga.source, episode) }.getOrNull()
+            val result = info.copy(still = still, duration = info.duration.takeIf { it > 0 } ?: frames.duration(id),
+                label = org.koitharu.kotatsu.anime.player.AnimePlaybackSession.episodeLabel(episode),
+                episode = episode.title, count = full.chapters.orEmpty().size)
+            previewCache.put(id, result)
+            item.copy(resume = result)
+        } finally {
+            previewSlots.release()
+        }
+    }
+
+    override fun onCleared() {
+        frames.close()
+        super.onCleared()
+    }
+
+    private fun localContinueRow(): Flow<HomeRow> = combine(
+		// Read further back so a run of one mode does not empty the other modes' shelf
+		historyRepository.observeAll(LOCAL_CONTINUE_SIZE * 10),
 		modeFlow(),
 		config,
 	) { all, mode, cfg -> all.filter { it.isShownIn(cfg) && it.passesFilters(cfg) }.take(LOCAL_CONTINUE_SIZE) }
@@ -570,7 +684,24 @@ class HomeViewModel @Inject constructor(
 				state = if (list.isEmpty()) {
 					HomeSectionState.Hidden
 				} else {
-					HomeSectionState.Content(list.map { it.toPoster() })
+					HomeSectionState.Content(list.map { manga ->
+                        val history = historyRepository.getOne(manga)
+                        val watching = config.value.mode == HomeMode.ANIME
+                        val id = history?.chapterId ?: -1L
+                        val chapter = db.getChaptersDao().find(manga.id, id)
+                        val saved = if (watching) settings.episodeArt(manga.id, id) else null
+                        val number = (chapter?.number ?: saved?.optDouble("number")?.toFloat())
+                            ?.takeIf { it.isFinite() && it > 0 }?.toString()?.removeSuffix(".0")
+                        val name = chapter?.title?.takeIf { it.isNotBlank() } ?: saved?.optString("name")
+                        val label = if (number == null) name.orEmpty().ifBlank { "Continue" }
+                            else (if (watching) "Episode " else "Chapter ") + number
+                        val custom = db.getPreferencesDao().find(manga.id)?.coverUrlOverride?.takeIf { it.isNotBlank() }
+                        val cover = custom ?: manga.coverUrl?.takeIf { it.isNotBlank() } ?: manga.largeCoverUrl
+                        manga.toPoster().copy(coverUrl = cover, resume = org.koitharu.kotatsu.home.ui.model.ResumeInfo(
+                            watching, label, name, history?.chaptersCount ?: 0,
+                            org.koitharu.kotatsu.anime.AnimeEpisodeMeta.previews[id] ?: saved?.optString("url")?.takeIf { it.isNotBlank() },
+                            saved?.optLong("ms") ?: 0L, history?.percent ?: 0f, id))
+                    })
 				},
 			)
 		}
@@ -608,10 +739,10 @@ class HomeViewModel @Inject constructor(
 				} else {
 					combine(
 						chosen.map { category ->
-							favouritesRepository.observeAll(category.id, ListSortOrder.NEWEST, emptySet(), FAV_ROW_SIZE * 2)
+							favouritesRepository.observeAll(category.id, ListSortOrder.NEWEST, emptySet(), Int.MAX_VALUE)
 								.map { list ->
 									val items = list.filter { it.source.contentMode == mode && (mode != HomeMode.ANIME || it.source.isInStreamingKind(kind)) }
-										.take(FAV_ROW_SIZE)
+										
 									HomeRow(
 										id = "fav_${category.id}",
 										kind = HomeRowKind.FAVOURITES,
@@ -828,7 +959,7 @@ class HomeViewModel @Inject constructor(
 		private const val DETAILS_TIMEOUT_MS = 6000L
 		private const val TRENDING_SIZE = 18
 		private const val ROW_SIZE = 15
-		private const val FAV_ROW_SIZE = 20
+		
 		private const val FEED_LIMIT = 15
 		private const val LOCAL_CONTINUE_SIZE = 15
 		private const val TRACKER_LIST_SIZE = 20

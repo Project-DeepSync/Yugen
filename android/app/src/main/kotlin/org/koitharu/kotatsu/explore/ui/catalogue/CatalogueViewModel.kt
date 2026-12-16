@@ -1,6 +1,9 @@
 package org.koitharu.kotatsu.explore.ui.catalogue
 
 import android.content.Context
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.scrobbling.anilist.data.AniListRepository
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import androidx.core.text.HtmlCompat
@@ -81,6 +84,7 @@ data class CatalogueCard(
 	val webtoon: Boolean = false,
 	/** Anime: a frame grabbed from the episode's own stream, as a file:// uri. Null until (unless) one is made. */
 	val thumb: String? = null,
+    val episodeName: String? = null,
 ) {
 	companion object {
 		const val DETAILS_NONE = 0
@@ -104,6 +108,8 @@ data class CatalogueState(
 
 @HiltViewModel
 class CatalogueViewModel @Inject constructor(
+    private val aniList: AniListRepository,
+    private val database: org.koitharu.kotatsu.core.db.MangaDatabase,
 	private val repositoryFactory: MangaRepository.Factory,
 	private val settings: AppSettings,
 	private val detectReaderMode: DetectReaderModeUseCase,
@@ -135,11 +141,9 @@ class CatalogueViewModel @Inject constructor(
 	// Grabbing a frame from a stream is heavier still (stream lookup plus a decode), so fewer at a time
 	private val thumbGate = Semaphore(2)
 
-	// Work that blocks in the platform (frame decoding) lives here, so a timeout can walk away from it
-	private val frameScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-	private val thumbDir: File by lazy { File(appContext.cacheDir, "catalogue_thumbs").apply { mkdirs() } }
+	private val frames = EpisodeFrames(appContext, repositoryFactory)
 
-	/** The whole plain text of each novel card's chapter, kept out of the card so state stays cheap to compare. */
+    /** The whole plain text of each novel card's chapter, kept out of the card so state stays cheap to compare. */
 	private val fullTexts = ConcurrentHashMap<String, String>()
 
 	/** The card the text-to-speech was started from; it stays set while paused. */
@@ -402,67 +406,41 @@ class CatalogueViewModel @Inject constructor(
 	 * wins and is left alone; otherwise a frame is decoded once and kept in the cache directory.
 	 */
 	private suspend fun loadThumb(card: CatalogueCard) {
-		val episode = card.episode ?: return
-		if (AnimeEpisodeMeta.previews[episode.id] != null) return
-		val uri = thumbGate.withPermit { runCatching { grabFrame(card, episode) }.getOrNull() } ?: return
-		patch(card.key) { it.copy(thumb = uri) }
-	}
+        val episode = card.episode ?: return
+        val sourceImage = AnimeEpisodeMeta.previews[episode.id]
+        if (!sourceImage.isNullOrBlank() && sourceImage != card.manga.coverUrl && sourceImage != card.manga.largeCoverUrl) return
+        thumbGate.withPermit {
+            val number = episode.number.toInt()
+            if (!mutableState.value.tvMovies && number > 0 && number.toFloat() == episode.number) {
+                val preview = runCatchingCancellable {
+                    withTimeoutOrNull(10000) { mappedPreview(card.manga, number) }
+                }.getOrNull()
+                if (preview != null) {
+                    patch(card.key) { it.copy(thumb = preview.image, episodeName = preview.title) }
+                    return@withPermit
+                }
+            }
+            val uri = runCatchingCancellable { frames.grabFrame(card.manga.source, episode) }.getOrNull()
+            if (uri != null) patch(card.key) { it.copy(thumb = uri) }
+        }
+    }
 
-	private suspend fun grabFrame(card: CatalogueCard, episode: MangaChapter): String? = withContext(Dispatchers.IO) {
-		val file = File(thumbDir, "${episode.id}.jpg")
-		if (file.length() > 0L) return@withContext "file://${file.absolutePath}"
-		val repo = repositoryFactory.create(card.manga.source) as? AnimeMangaRepository ?: return@withContext null
-		val streams = runCatching { withTimeout(STREAM_TIMEOUT_MS) { repo.getStreams(episode) } }
-			.getOrDefault(emptyList())
-		for (i in AnimeStreamAutoPicker.order(appContext, streams, null).take(PREVIEW_CANDIDATES)) {
-			val stream = streams[i]
-			val client = stream.client ?: Injekt.get<NetworkHelper>().client
-			val headers = HashMap<String, String>()
-			stream.video.headers?.let { h -> for (n in 0 until h.size) headers[h.name(n)] = h.value(n) }
-			// Through the local proxy, like the player's fallback: it carries the headers and rewrites HLS playlists
-			val url = AnimeStreamProxy.proxyUrl(client, stream.video.videoUrl, headers)
-			val bitmap = frameAt(url) ?: continue
-			val saved = runCatching {
-				file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-			}.getOrDefault(false)
-			bitmap.recycle()
-			if (saved) return@withContext "file://${file.absolutePath}"
-			file.delete()
-		}
-		null
-	}
+    private suspend fun mappedPreview(manga: Manga, number: Int): AniListRepository.EpisodePreview? {
+        val links = database.getScrobblingDao().findAll(manga.id)
+        for (service in listOf(ScrobblerService.ANILIST, ScrobblerService.MAL)) {
+            val link = links.firstOrNull { it.scrobbler == service.id } ?: continue
+            return aniList.episodePreview(link.targetId, service == ScrobblerService.MAL, number)
+        }
+        fun normalized(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
+        val title = normalized(manga.title)
+        if (title.isBlank()) return null
+        val match = aniList.search(manga.title, novel = false, anime = true, limit = 5, hideAdult = true)
+            .singleOrNull { candidate -> (candidate.names + candidate.title).any { normalized(it) == title } }
+            ?: return null
+        return aniList.episodePreview(match.id, false, number)
+    }
 
-	/** One decoded frame, a little way into the video. Gives up (and walks away from the decoder) on a timeout. */
-	private suspend fun frameAt(url: String): Bitmap? {
-		val work = frameScope.async {
-			val retriever = MediaMetadataRetriever()
-			try {
-				retriever.setDataSource(url, HashMap<String, String>())
-				val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-					?.toLongOrNull() ?: 0L
-				val atMs = if (durationMs > 0L) minOf(FRAME_AT_MS, durationMs / 3) else FRAME_AT_MS
-				val raw = retriever.getFrameAtTime(atMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-				raw?.let(::scaledDown)
-			} catch (e: Exception) {
-				null
-			} finally {
-				runCatching { retriever.release() }
-			}
-		}
-		val bitmap = withTimeoutOrNull(FRAME_TIMEOUT_MS) { work.await() }
-		if (bitmap == null) work.cancel()
-		return bitmap
-	}
-
-	private fun scaledDown(src: Bitmap): Bitmap {
-		if (src.width <= THUMB_MAX_WIDTH) return src
-		val height = (src.height * THUMB_MAX_WIDTH.toLong() / src.width).toInt().coerceAtLeast(1)
-		val scaled = Bitmap.createScaledBitmap(src, THUMB_MAX_WIDTH, height, true)
-		if (scaled !== src) src.recycle()
-		return scaled
-	}
-
-	// ---- Novel: read the chapter aloud right here ----------------------------------------------------------
+    // ---- Novel: read the chapter aloud right here ----------------------------------------------------------
 
 	/** Starts reading the card's chapter, or pauses / resumes when it is the one already being read. */
 	fun listen(card: CatalogueCard) {
@@ -526,7 +504,7 @@ class CatalogueViewModel @Inject constructor(
 
 	override fun onCleared() {
 		stopListening()
-		frameScope.cancel()
+		frames.close()
 		super.onCleared()
 	}
 
@@ -550,4 +528,80 @@ class CatalogueViewModel @Inject constructor(
 		val SPACE_AROUND_BREAK = Regex(" ?\\n ?")
 		val BLANK_LINES = Regex("\\n{3,}")
 	}
+}
+
+
+class EpisodeFrames @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val repositoryFactory: MangaRepository.Factory,
+) {
+		private val STREAM_TIMEOUT_MS = 20_000L
+		private val PREVIEW_CANDIDATES = 3
+		private val FRAME_TIMEOUT_MS = 25_000L
+		private val FRAME_AT_MS = 90_000L
+		private val THUMB_MAX_WIDTH = 720
+    // Work that blocks in the platform (frame decoding) lives here, so a timeout can walk away from it
+	private val frameScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private val thumbDir: File by lazy { File(appContext.cacheDir, "catalogue_thumbs").apply { mkdirs() } }
+
+	suspend fun grabFrame(source: org.koitharu.kotatsu.parsers.model.MangaSource, episode: MangaChapter): String? = withContext(Dispatchers.IO) {
+		val durationFile = File(thumbDir, "${episode.id}.ms")
+        val file = File(thumbDir, "${episode.id}.jpg")
+		if (file.length() > 0L) return@withContext "file://${file.absolutePath}"
+		val repo = repositoryFactory.create(source) as? AnimeMangaRepository ?: return@withContext null
+		val streams = runCatching { withTimeout(STREAM_TIMEOUT_MS) { repo.getStreams(episode) } }
+			.getOrDefault(emptyList())
+		for (i in AnimeStreamAutoPicker.order(appContext, streams, null).take(PREVIEW_CANDIDATES)) {
+			val stream = streams[i]
+			val client = stream.client ?: Injekt.get<NetworkHelper>().client
+			val headers = HashMap<String, String>()
+			stream.video.headers?.let { h -> for (n in 0 until h.size) headers[h.name(n)] = h.value(n) }
+			// Through the local proxy, like the player's fallback: it carries the headers and rewrites HLS playlists
+			val url = AnimeStreamProxy.proxyUrl(client, stream.video.videoUrl, headers)
+			val bitmap = frameAt(url) { ms -> durationFile.writeText(ms.toString()) } ?: continue
+			val saved = runCatching {
+				file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+			}.getOrDefault(false)
+			bitmap.recycle()
+			
+            if (saved) return@withContext "file://${file.absolutePath}"
+			file.delete()
+		}
+		null
+	}
+
+	/** One decoded frame, a little way into the video. Gives up (and walks away from the decoder) on a timeout. */
+	private suspend fun frameAt(url: String, onDuration: (Long) -> Unit): Bitmap? {
+		val work = frameScope.async {
+			val retriever = MediaMetadataRetriever()
+			try {
+				retriever.setDataSource(url, HashMap<String, String>())
+				val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+					?.toLongOrNull() ?: 0L
+				if (durationMs > 0) onDuration(durationMs)
+                val atMs = if (durationMs > 0L) minOf(FRAME_AT_MS, durationMs / 3) else FRAME_AT_MS
+				val raw = retriever.getFrameAtTime(atMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+				raw?.let(::scaledDown)
+			} catch (e: Exception) {
+				null
+			} finally {
+				runCatching { retriever.release() }
+			}
+		}
+		val bitmap = withTimeoutOrNull(FRAME_TIMEOUT_MS) { work.await() }
+		if (bitmap == null) work.cancel()
+		return bitmap
+	}
+
+	private fun scaledDown(src: Bitmap): Bitmap {
+		if (src.width <= THUMB_MAX_WIDTH) return src
+		val height = (src.height * THUMB_MAX_WIDTH.toLong() / src.width).toInt().coerceAtLeast(1)
+		val scaled = Bitmap.createScaledBitmap(src, THUMB_MAX_WIDTH, height, true)
+		if (scaled !== src) src.recycle()
+		return scaled
+	}
+
+	
+    fun duration(id: Long): Long = runCatching { File(thumbDir, "$id.ms").readText().toLong() }.getOrDefault(0L)
+    fun close() = frameScope.cancel()
 }

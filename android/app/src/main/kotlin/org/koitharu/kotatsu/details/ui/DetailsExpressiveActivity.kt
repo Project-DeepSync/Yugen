@@ -269,7 +269,11 @@ class DetailsExpressiveActivity :
 		}
 		val intentBuilder = ReaderIntent.Builder(this)
 			.manga(manga)
-			.branch(viewModel.selectedBranchValue)
+		// Continue reads committed history when the reader starts. The displayed progress
+		// may still be one Room emission behind the reader that just closed.
+		if (!viewModel.historyInfo.value.canContinue) {
+			intentBuilder.branch(viewModel.selectedBranchValue)
+		}
 		if (isIncognitoMode) {
 			intentBuilder.incognito()
 		}

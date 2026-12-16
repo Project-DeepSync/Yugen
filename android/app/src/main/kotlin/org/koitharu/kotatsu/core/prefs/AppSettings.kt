@@ -35,6 +35,8 @@ import org.koitharu.kotatsu.core.prefs.DetailsUiMode.COMPACT
 import org.koitharu.kotatsu.core.util.ext.connectivityManager
 import org.koitharu.kotatsu.core.util.ext.getEnumValue
 import org.koitharu.kotatsu.home.ui.model.HomeBannerStyle
+import org.koitharu.kotatsu.home.ui.model.HomeVisualTheme
+import org.koitharu.kotatsu.home.ui.model.GetsuBannerStyle
 import org.koitharu.kotatsu.home.ui.model.HomeMetadata
 import org.koitharu.kotatsu.home.ui.model.HomeMode
 import org.koitharu.kotatsu.home.ui.model.ModeOverrideArea
@@ -63,7 +65,18 @@ import javax.inject.Singleton
 @Singleton
 class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
-	private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+	private val episodes = context.getSharedPreferences("episode_art", Context.MODE_PRIVATE)
+    fun saveEpisodeArt(id: Long, chapter: Long, name: String?, still: String?, duration: Long, number: Float) {
+        val previous = episodeArt(id, chapter)
+        val data = org.json.JSONObject().put("chapter", chapter).put("name", name)
+            .put("url", still ?: previous?.optString("url")).put("ms", duration.takeIf { it > 0 } ?: previous?.optLong("ms"))
+            .put("number", number.takeIf { it.isFinite() })
+        episodes.edit { putString(id.toString(), data.toString()) }
+    }
+    fun episodeArt(id: Long, chapter: Long) = episodes.getString(id.toString(), null)
+        ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }?.takeIf { it.optLong("chapter") == chapter }
+
+    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 	private val json = Json { ignoreUnknownKeys = true }
 	private val onboardingInstallIdFile = File(context.noBackupFilesDir, "onboarding_install_id")
 	private val connectivityManager = context.connectivityManager
@@ -112,10 +125,13 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	}
 
 	val colorScheme: ColorScheme
-		get() = prefs.getEnumValue(KEY_COLOR_THEME, ColorScheme.default)
+		get() {
+			val base = prefs.getEnumValue(KEY_COLOR_THEME, ColorScheme.default)
+			return if (uiLook == UiLook.GETSU) prefs.getEnumValue(KEY_GETSU_COLOR, base) else base
+		}
 
 	fun setColorScheme(value: ColorScheme) = prefs.edit {
-		putEnumValue(KEY_COLOR_THEME, value)
+		putEnumValue(if (uiLook == UiLook.GETSU) KEY_GETSU_COLOR else KEY_COLOR_THEME, value)
 	}
 
 	val isAmoledTheme: Boolean
@@ -163,7 +179,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_NAV_PINNED, true)
 
 	val isBarBlurEnabled: Boolean
-		get() = prefs.getBoolean(KEY_BAR_BLUR, true)
+		get() = prefs.getBoolean(KEY_BAR_BLUR, true) && !isPerformanceMode
 
 	val isLegacyNavigationBar: Boolean
 		get() = prefs.getBoolean(KEY_NAV_LEGACY, false)
@@ -892,7 +908,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	/** Which half of Streaming mode is showing: anime, or TV & Movies. Set from the mode fan. */
 	var streamingKind: org.koitharu.kotatsu.home.ui.model.StreamingKind
-		get() = prefs.getEnumValue(KEY_STREAMING_KIND, streamingDefault ?: org.koitharu.kotatsu.home.ui.model.StreamingKind.ANIME)
+		get() = streamingDefault ?: prefs.getEnumValue(KEY_STREAMING_KIND, org.koitharu.kotatsu.home.ui.model.StreamingKind.ANIME)
 		set(value) = prefs.edit { putEnumValue(KEY_STREAMING_KIND, value) }
 
 	/**
@@ -902,7 +918,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	 */
 	var streamingDefault: org.koitharu.kotatsu.home.ui.model.StreamingKind?
 		get() = prefs.getEnumValue(KEY_STREAMING_DEFAULT, org.koitharu.kotatsu.home.ui.model.StreamingKind::class.java)
-		set(value) = prefs.edit { putEnumValue(KEY_STREAMING_DEFAULT, value) }
+		set(value) = prefs.edit {
+            putEnumValue(KEY_STREAMING_DEFAULT, value)
+            if (value != null) putEnumValue(KEY_STREAMING_KIND, value)
+        }
 
 	/**
 	 * "Custom homepage for each mode": Manga, Novel and Streaming each keep their own Home settings (the
@@ -1044,7 +1063,23 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	private fun homeReadKey(base: String): String = areaReadKey(ModeOverrideArea.HOME, base)
 
-	var homeBannerStyle: HomeBannerStyle
+	var homeVisualTheme: HomeVisualTheme
+		get() = prefs.getEnumValue(KEY_HOME_VISUAL_THEME, HomeVisualTheme.YUGEN)
+		set(value) = prefs.edit { putEnumValue(KEY_HOME_VISUAL_THEME, value) }
+
+	var getsuBannerStyle: GetsuBannerStyle
+		get() = prefs.getEnumValue(KEY_GETSU_BANNER_STYLE, GetsuBannerStyle.KINETIC)
+		set(value) = prefs.edit { putEnumValue(KEY_GETSU_BANNER_STYLE, value) }
+
+	var shelfStyle: org.koitharu.kotatsu.home.ui.model.ShelfStyle
+        get() = prefs.getEnumValue(homeReadKey(KEY_SHELF), org.koitharu.kotatsu.home.ui.model.ShelfStyle.UNCONTAINED)
+        set(value) = prefs.edit { putEnumValue(homeWriteKey(KEY_SHELF), value) }
+
+    var continueStyle: org.koitharu.kotatsu.home.ui.model.ShelfStyle
+        get() = prefs.getEnumValue(homeReadKey(KEY_CONTINUE_STYLE), org.koitharu.kotatsu.home.ui.model.ShelfStyle.UNCONTAINED)
+        set(value) = prefs.edit { putEnumValue(homeWriteKey(KEY_CONTINUE_STYLE), value) }
+
+    var homeBannerStyle: HomeBannerStyle
 		get() = prefs.getEnumValue(homeReadKey(KEY_HOME_BANNER_STYLE), HomeBannerStyle.PANELS)
 		set(value) = prefs.edit { putEnumValue(homeWriteKey(KEY_HOME_BANNER_STYLE), value) }
 
@@ -1883,6 +1918,72 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		migrateUiScale()
 	}
 
+
+	// ---- UI packs (Settings > Plugins) ----
+
+	var uiPack: UiPack
+		get() = prefs.getEnumValue(KEY_UI_PACK, UiPack.YUGEN)
+		set(value) = prefs.edit { putEnumValue(KEY_UI_PACK, value) }
+
+	var uiFont: UiFont?
+		get() = prefs.getString(KEY_UI_FONT, null)?.let { n -> UiFont.entries.find { it.name == n } }
+		set(value) = prefs.edit { if (value == null) remove(KEY_UI_FONT) else putString(KEY_UI_FONT, value.name) }
+
+	var navIconSet: NavIconSet?
+		get() = prefs.getString(KEY_NAV_ICON_SET, null)?.let { n -> NavIconSet.entries.find { it.name == n } }
+		set(value) = prefs.edit { if (value == null) remove(KEY_NAV_ICON_SET) else putString(KEY_NAV_ICON_SET, value.name) }
+
+	var isStartupAnimation: Boolean
+		get() = prefs.getBoolean(KEY_STARTUP_ANIMATION, true)
+		set(value) = prefs.edit { putBoolean(KEY_STARTUP_ANIMATION, value) }
+
+	var startupStyle: StartupStyle
+		get() = prefs.getEnumValue(KEY_STARTUP_STYLE, StartupStyle.DEFAULT)
+		set(value) = prefs.edit { putEnumValue(KEY_STARTUP_STYLE, value) }
+
+	var isListAnimations: Boolean
+		get() = prefs.getBoolean(KEY_LIST_ANIMATIONS, true)
+		set(value) = prefs.edit { putBoolean(KEY_LIST_ANIMATIONS, value) }
+
+	var listAnimStyle: ListAnimStyle
+		get() = prefs.getEnumValue(KEY_LIST_ANIM_STYLE, ListAnimStyle.RISE)
+		set(value) = prefs.edit { putEnumValue(KEY_LIST_ANIM_STYLE, value) }
+
+	/** One switch for slow phones: no bar blur, list animations or startup animation. */
+	var isPerformanceMode: Boolean
+		get() = prefs.getBoolean(KEY_PERFORMANCE_MODE, false)
+		set(value) = prefs.edit { putBoolean(KEY_PERFORMANCE_MODE, value) }
+
+	val uiLook: UiLook
+		get() = when (uiPack) {
+			UiPack.GETSU -> UiLook.GETSU
+			UiPack.YUGEN -> UiLook.YUGEN
+		}
+
+	/** Picking a pack also sets the few prefs that define it (colour scheme, title position). The user can change them back. */
+	fun applyUiPack(pack: UiPack) {
+		uiPack = pack
+		// Yugen and Getsu are app-wide design systems; keep the Home banner selector and global UI pack in sync.
+		homeVisualTheme = if (pack == UiPack.GETSU) {
+			org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+		} else {
+			org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN
+		}
+		if (pack.colorScheme != null && pack != UiPack.GETSU) {
+			setColorScheme(pack.colorScheme)
+		}
+		isTitleOverCover = true
+		UiPackRuntime.refresh(this)
+	}
+
+	fun resetUiPacks() {
+		prefs.edit {
+			remove(KEY_UI_PACK); remove(KEY_STARTUP_STYLE); remove(KEY_UI_FONT); remove(KEY_NAV_ICON_SET)
+		}
+		isTitleOverCover = true
+		UiPackRuntime.refresh(this)
+	}
+
 	companion object {
 
 		/**
@@ -1902,6 +2003,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_ADBLOCK = "adblock"
 		const val KEY_LIST_MODE = "list_mode_2"
 		const val KEY_TITLE_OVER_COVER = "title_over_cover"
+		const val KEY_UI_PACK = "ui_pack"
+		const val KEY_STARTUP_STYLE = "ui_startup_style"
+		const val KEY_UI_FONT = "ui_font"
+		const val KEY_NAV_ICON_SET = "ui_nav_icon_set"
+		const val KEY_STARTUP_ANIMATION = "ui_startup_animation"
+		const val KEY_LIST_ANIMATIONS = "ui_list_animations"
+		const val KEY_LIST_ANIM_STYLE = "ui_list_anim_style"
+		const val KEY_PERFORMANCE_MODE = "ui_performance_mode"
 		const val KEY_TITLE_TAP_TO_READ = "title_tap_to_read"
 		const val KEY_OPEN_EXTERNAL_BROWSER = "open_external_browser"
 		const val KEY_LIST_CHECKPOINT = "list_checkpoint"
@@ -1912,7 +2021,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_LIST_MODE_FAVORITES = "list_mode_favorites"
 		const val KEY_LIST_MODE_SUGGESTIONS = "list_mode_suggestions"
 		const val KEY_THEME = "theme"
-		const val KEY_COLOR_THEME = "color_theme"
+		const val KEY_GETSU_COLOR = "getsu_color_scheme"
+        const val KEY_COLOR_THEME = "color_theme"
 		const val KEY_THEME_AMOLED = "amoled_theme"
 		const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
 		const val KEY_HIDE_STATUS_BAR = "hide_status_bar"
@@ -2146,6 +2256,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_STREAMING_KIND = "streaming_kind"
 		const val KEY_STREAMING_DEFAULT = "streaming_default"
 		const val KEY_HOME_BANNER_STYLE = "home_banner_style"
+		const val KEY_SHELF = "home_shelf_style"
+        const val KEY_CONTINUE_STYLE = "home_continue_style"
+			const val KEY_HOME_VISUAL_THEME = "home_visual_theme"
+			const val KEY_GETSU_BANNER_STYLE = "getsu_banner_style"
 		const val KEY_HOME_BANNER_ROTATE = "home_banner_rotate"
 		const val KEY_HOME_HERO_SNAPSHOT = "home_hero_snapshot"
 		const val KEY_HOME_METADATA = "home_metadata"

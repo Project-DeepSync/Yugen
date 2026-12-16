@@ -142,7 +142,9 @@ private fun AboutScreen(
 		item {
 			Surface(
 				shape = RoundedCornerShape(24.dp),
-				color = MaterialTheme.colorScheme.surfaceContainer,
+				color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 				modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
 			) {
 				Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

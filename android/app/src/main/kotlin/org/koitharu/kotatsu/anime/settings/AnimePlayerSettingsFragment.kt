@@ -66,7 +66,7 @@ class AnimePlayerSettingsFragment : BaseComposeSettingsFragment(R.string.ds_play
 @Composable
 private fun AnimePlayerSettingsContent() {
 	val context = LocalContext.current
-	var style by rememberStringPref(AnimePlayerPrefs.KEY_PLAYER_STYLE, AnimePlayerPrefs.STYLE_YUGEN)
+	var style by rememberStringPref(AnimePlayerPrefs.playerStyleKey, AnimePlayerPrefs.defaultStyle)
 	var direct by rememberBooleanPref(AnimePlayerPrefs.KEY_DIRECT_LANDSCAPE, false)
 	var autoPick by rememberBooleanPref(AnimePlayerPrefs.KEY_AUTO_PICK, true)
 	var quality by rememberStringPref(AnimePlayerPrefs.KEY_PREFERRED_QUALITY, AnimePlayerPrefs.QUALITY_BEST)
@@ -82,7 +82,13 @@ private fun AnimePlayerSettingsContent() {
 	var subPosition by rememberStringPref(AnimePlayerPrefs.KEY_SUB_POSITION, "normal")
 	// These two live in the anime player's own prefs file, so they are held as plain state here.
 	var preset by remember { mutableStateOf(AnimePlaybackSession.audioPreset(context)) }
-	var vlc by remember { mutableStateOf(AnimePlayerLauncher.isVlcDefault(context)) }
+	var player by remember { mutableStateOf(AnimePlayerLauncher.selectedPlayer(context)) }
+	val players = remember(player) {
+		linkedMapOf(AnimePlayerLauncher.INTERNAL to "Built-in", AnimePlayerLauncher.ASK to "Ask every time").apply {
+			putAll(AnimePlayerLauncher.installedPlayers(context))
+			if (player !in this) put(player, "$player (unavailable)")
+		}
+	}
 
 	val qualityLabels = listOf(
 		stringResource(R.string.ds_player_quality_best),
@@ -95,12 +101,14 @@ private fun AnimePlayerSettingsContent() {
 			stringResource(R.string.ds_player_style_yugen),
 			stringResource(R.string.ds_player_style_kototoro),
 			stringResource(R.string.ds_player_style_modern),
+			"Getsu",
 		),
 	)
 	val styleSummaries = listOf(
 		stringResource(R.string.ds_player_style_yugen_summary),
 		stringResource(R.string.ds_player_style_kototoro_summary),
 		stringResource(R.string.ds_player_style_modern_summary),
+		"Accent timeline and square playback controls in landscape",
 	)
 	val styleIndex = AnimePlayerPrefs.STYLE_VALUES.indexOf(style).coerceAtLeast(0)
 
@@ -225,13 +233,14 @@ private fun AnimePlayerSettingsContent() {
 					)
 				}
 				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.ds_player_vlc),
-						subtitle = stringResource(R.string.ds_player_vlc_summary),
-						checked = vlc,
-						onCheckedChange = {
-							vlc = it
-							AnimePlayerLauncher.setVlcDefault(context, it)
+					ListSettingsItem(
+						title = "Video player",
+						entries = players.values.toList(),
+						entryValues = players.keys.toList(),
+						selectedValue = player,
+						onValueChange = {
+							player = it
+							AnimePlayerLauncher.setPlayer(context, it)
 						},
 						icon = R.drawable.ic_ap_pip,
 						shape = pos.shape,

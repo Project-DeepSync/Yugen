@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.config
 
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,18 +33,12 @@ import org.koitharu.kotatsu.R
  * from MaterialTheme only, so the app theme and OLED mode apply without any extra palette.
  */
 
-private val CardShape = RoundedCornerShape(24.dp)
+private val CardShape get() = RoundedCornerShape(if (isGetsu) 0.dp else 22.dp)
 
 /** Small uppercase label above a group of rows. */
 @Composable
 internal fun QsSectionLabel(text: String) {
-	Text(
-		text = text.uppercase(),
-		style = MaterialTheme.typography.labelMedium,
-		fontWeight = FontWeight.SemiBold,
-		color = MaterialTheme.colorScheme.onSurfaceVariant,
-		modifier = Modifier.padding(horizontal = 24.dp),
-	)
+	org.koitharu.kotatsu.settings.compose.SettingsSectionName(if (isGetsu) text.uppercase() else text, Modifier.padding(horizontal = 20.dp))
 }
 
 /** Square-ish quick action card of the Reading tab: icon chip on top, title and one-line subtitle below. */
@@ -59,7 +54,8 @@ internal fun QsActionCard(
 	Surface(
 		onClick = onClick,
 		shape = CardShape,
-		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 		contentColor = MaterialTheme.colorScheme.onSurface,
 		modifier = modifier,
 	) {
@@ -119,7 +115,8 @@ internal fun QsBannerCard(
 	Surface(
 		onClick = onClick,
 		shape = CardShape,
-		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 		contentColor = MaterialTheme.colorScheme.onSurface,
 		modifier = modifier.fillMaxWidth(),
 	) {
@@ -167,7 +164,8 @@ internal fun QsToggleRow(
 		onClick = { onCheckedChange(!checked) },
 		enabled = enabled,
 		shape = CardShape,
-		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 		contentColor = MaterialTheme.colorScheme.onSurface,
 		modifier = Modifier
 			.fillMaxWidth()
@@ -214,7 +212,8 @@ internal fun QsActionRow(
 	Surface(
 		onClick = onClick,
 		shape = CardShape,
-		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 		contentColor = MaterialTheme.colorScheme.onSurface,
 		modifier = Modifier.fillMaxWidth(),
 	) {
@@ -253,25 +252,5 @@ internal fun QsActionRow(
 /** Rounded tile behind an icon: one neutral tonal colour for every icon, taken from the theme. */
 @Composable
 private fun QsIconChip(icon: Int, size: Int) {
-	Box(
-		modifier = Modifier
-			.size(size.dp)
-			.then(Modifier),
-		contentAlignment = Alignment.Center,
-	) {
-		Surface(
-			shape = RoundedCornerShape((size / 2.5f).dp),
-			color = MaterialTheme.colorScheme.secondaryContainer,
-			contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-			modifier = Modifier.size(size.dp),
-		) {
-			Box(contentAlignment = Alignment.Center) {
-				Icon(
-					painter = painterResource(icon),
-					contentDescription = null,
-					modifier = Modifier.size((size * 0.5f).dp),
-				)
-			}
-		}
-	}
+	org.koitharu.kotatsu.settings.compose.SettingsIconBadge(icon, true, null, true)
 }

@@ -55,30 +55,28 @@ fun SegmentedSettingsItem(
 ) {
 	Surface(
 		modifier = modifier,
-		shape = shape,
-		color = MaterialTheme.colorScheme.surfaceContainer,
-		contentColor = MaterialTheme.colorScheme.onSurface,
+		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 22.dp),
+        border = if (LocalSettingsFlat.current) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
+        color = settingsCardColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
 	) {
-		Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-			Row(verticalAlignment = Alignment.CenterVertically) {
+		Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)) {
+			if (LocalSettingsFlat.current && LocalSettingsRowIndex.current > 0) {
+                androidx.compose.material3.HorizontalDivider(
+                    modifier = Modifier.padding(start = if (icon != null) 54.dp else 0.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                Spacer(Modifier.height(8.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
 				if (icon != null) {
-					Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-						androidx.compose.foundation.Image(
-							painter = rememberAnyDrawablePainter(icon),
-							contentDescription = null,
-							modifier = Modifier.size(24.dp),
-							colorFilter = ColorFilter.tint(
-								MaterialTheme.colorScheme.onSurfaceVariant
-									.copy(alpha = if (enabled) 1f else 0.4f),
-							),
-						)
-					}
-					Spacer(Modifier.width(14.dp))
+                    SettingsIconBadge(icon, enabled, null, true)
+                    Spacer(Modifier.width(14.dp))
 				}
 				Column(modifier = Modifier.weight(1f)) {
 					Text(
 						text = title,
 						style = MaterialTheme.typography.titleMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
 						color = MaterialTheme.colorScheme.onSurface
 							.copy(alpha = if (enabled) 1f else 0.38f),
 						maxLines = 2,
@@ -125,7 +123,7 @@ private fun SegmentedRow(
 			val isSelected = index == selectedIndex
 			val isFirst = index == 0
 			val isLast = index == labels.lastIndex
-			val segmentShape = RoundedCornerShape(
+			val segmentShape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(
 				topStart = if (isFirst) 50.dp else 8.dp,
 				bottomStart = if (isFirst) 50.dp else 8.dp,
 				topEnd = if (isLast) 50.dp else 8.dp,

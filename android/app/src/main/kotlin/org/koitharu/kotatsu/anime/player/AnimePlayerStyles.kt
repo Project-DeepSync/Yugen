@@ -387,3 +387,51 @@ private fun Captioned(icon: Int, label: String, onClick: () -> Unit) {
 		Text(label, color = Color.White, fontSize = 12.sp, maxLines = 1, softWrap = false)
 	}
 }
+
+@Composable
+internal fun GetsuControls(c: PlayerChrome, a: PlayerChromeActions) {
+	val colors = androidx.compose.material3.MaterialTheme.colorScheme
+	Column(
+		Modifier.fillMaxSize().background(Brush.verticalGradient(
+			0f to Color(0xCC060609), .35f to Color.Transparent,
+			.58f to Color.Transparent, 1f to Color(0xEB060609),
+		)).fullscreenInsets().padding(vertical = 8.dp),
+	) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			PlainGlyph(R.drawable.ic_ap_back, "Back", 48.dp, onClick = a.back)
+			Spacer(Modifier.size(3.dp, 36.dp).background(colors.primary))
+			Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+				Text(c.animeTitle, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(listOf(c.episodeChip, c.episodeTitle).distinct().filter { it.isNotBlank() }.joinToString("  ·  "),
+					color = colors.primary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			}
+			if (c.canPickStream) TextAction(c.qualityChip.take(8).ifBlank { "HQ" }, a.quality)
+			PlainGlyph(R.drawable.ic_ap_subtitles, "Subtitles", 48.dp, onClick = a.subtitles)
+			PlainGlyph(R.drawable.ic_ap_audio, "Audio", 48.dp, onClick = a.audio)
+			PlainGlyph(R.drawable.ic_ap_more, "Settings", 48.dp, onClick = a.more)
+		}
+		Spacer(Modifier.weight(1f))
+		Column(Modifier.fillMaxWidth().background(Color(0xBC101014)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Text(clock(c.position), color = colors.primary, fontSize = 14.sp)
+				ThinSeekBar(c, a, colors.primary, trackHeight = 3.dp, thumb = 12.dp, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+				Text(clock(c.duration), color = Color.White, fontSize = 14.sp)
+			}
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Box(Modifier.size(48.dp).background(colors.primary).clickable(onClick = a.togglePlay), contentAlignment = Alignment.Center) {
+					androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(if (c.isPlaying) R.drawable.ic_ap_pause else R.drawable.ic_ap_play),
+						if (c.isPlaying) "Pause" else "Play", tint = colors.onPrimary, modifier = Modifier.size(28.dp))
+				}
+				PlainGlyph(R.drawable.ic_ap_prev, "Previous episode", 44.dp, enabled = c.hasPrevious, onClick = a.previous)
+				PlainGlyph(R.drawable.ic_ap_next, "Next episode", 44.dp, enabled = c.hasNext, onClick = a.next)
+				PlainGlyph(R.drawable.ic_ap_grid, "Episodes", 44.dp, onClick = a.episodes)
+				TextAction("+${c.skipSeconds}s") { a.seekBy(c.skipSeconds * 1000L) }
+				Spacer(Modifier.weight(1f))
+				TextAction(speedText(c.speed), a.speed)
+				PlainGlyph(R.drawable.ic_ap_aspect, "Aspect ratio", 44.dp, onClick = a.aspect)
+				PlainGlyph(R.drawable.ic_ap_lock, "Lock", 44.dp, onClick = a.lock)
+				PlainGlyph(R.drawable.ic_ap_rotate, "Rotate", 44.dp, onClick = a.rotate)
+			}
+		}
+	}
+}

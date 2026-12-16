@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.anime.player
 
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 import android.app.PictureInPictureParams
 import android.media.AudioManager
 import android.os.Handler
@@ -319,6 +320,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		EntryPointAccessors.fromApplication<BaseActivityEntryPoint>(applicationContext).settings.let { settings ->
 			setTheme(settings.colorScheme.styleResId)
 			if (settings.isAmoledTheme) setTheme(R.style.ThemeOverlay_Kotatsu_Amoled)
+            org.koitharu.kotatsu.core.prefs.UiPackRuntime.applyTheme(this, settings)
 		}
 		// Edge-to-edge: the video sits under a black status bar on the watch page, bars are hidden in fullscreen.
 		enableEdgeToEdge(
@@ -840,7 +842,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 				val server = stream.probe?.detail?.let { "\nServer replied: $it" }.orEmpty()
 				errorText = if (parseError) {
 					"Playback failed (${error.errorCodeName})\nThe player could not recognise the data this server sends " +
-						"as video. Try another server, or Open in VLC.$server"
+						"as video. Try another server, or Open externally.$server"
 				} else {
 					"Playback failed (${error.errorCodeName})\n${cause.message ?: cause::class.java.simpleName}$server"
 				}
@@ -968,8 +970,10 @@ class AnimePlayerActivity : AppCompatActivity() {
 		getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(resumeKey, if (finished) 0L else pos).apply()
 		val percent = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
 		val chapter = chapters.getOrNull(index) ?: return
-		historyChapterId = chapter.id
-		historyPercent = percent
+		appSettings.saveEpisodeArt(manga.id, chapter.id, chapter.title,
+            org.koitharu.kotatsu.anime.AnimeEpisodeMeta.previews[chapter.id], dur, chapter.number)
+        historyChapterId = chapter.id
+        historyPercent = percent
 		val snapshot = manga.copy(chapters = chapters)
 		if (finished && countedEpisodes.add(chapter.id)) watchedEpisodes++
 		val watchedMs = watchAccumulatedMs +
@@ -1174,6 +1178,8 @@ class AnimePlayerActivity : AppCompatActivity() {
 				exit = fadeOut(spring(stiffness = 900f)) + scaleOut(spring(stiffness = 900f), targetScale = 0.98f),
 			) {
 				when (playerStyle) {
+					AnimePlayerPrefs.STYLE_GETSU ->
+						if (compact) CompactControls() else GetsuControls(buildChrome(), chromeActions)
 					AnimePlayerPrefs.STYLE_KOTOTORO ->
 						if (compact) KototoroCompactControls(buildChrome(), chromeActions) else KototoroControls(buildChrome(), chromeActions)
 
@@ -1198,7 +1204,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 					color = Color.White,
 					fontSize = if (compact) 11.sp else 13.sp,
 					modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
-						.clip(RoundedCornerShape(12.dp)).background(Color(0xCCB3261E)).padding(horizontal = 14.dp, vertical = 8.dp),
+						.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(Color(0xCCB3261E)).padding(horizontal = 14.dp, vertical = 8.dp),
 				)
 			}
 			hud?.let { h ->
@@ -1222,7 +1228,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 				Row(
 					Modifier.align(Alignment.BottomEnd)
 						.padding(end = if (compact) 12.dp else 32.dp, bottom = if (shown) (if (compact) 52.dp else 112.dp) else (if (compact) 12.dp else 36.dp))
-						.clip(RoundedCornerShape(50)).background(Color(0xCC000000))
+						.clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(Color(0xCC000000))
 						.clickable { if (toNext) go(nextIndex()) else player?.seekTo(activeSkip.endMs) }
 						.padding(horizontal = 18.dp, vertical = 10.dp),
 					verticalAlignment = Alignment.CenterVertically,
@@ -1246,12 +1252,12 @@ class AnimePlayerActivity : AppCompatActivity() {
 	@Composable
 	private fun GestureHudBar(h: Hud, modifier: Modifier) {
 		Column(
-			modifier.clip(RoundedCornerShape(24.dp)).background(Color(0x99000000)).padding(vertical = 14.dp, horizontal = 12.dp),
+			modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 24.dp)).background(Color(0x99000000)).padding(vertical = 14.dp, horizontal = 12.dp),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
 			Text("${(h.fraction * 100).roundToInt()}%", color = Color.White, fontSize = 12.sp)
 			Spacer(Modifier.height(8.dp))
-			Box(Modifier.width(6.dp).height(110.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x44FFFFFF))) {
+			Box(Modifier.width(6.dp).height(110.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 3.dp)).background(Color(0x44FFFFFF))) {
 				Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(h.fraction.coerceIn(0.001f, 1f)).background(Color.White))
 			}
 			Spacer(Modifier.height(8.dp))
@@ -1342,13 +1348,13 @@ class AnimePlayerActivity : AppCompatActivity() {
 					PlainIcon(R.drawable.ic_ap_audio, "Audio") { dialog = PlayerDialog.AUDIO }
 					if (AnimePlaybackSession.streams.size > 1) {
 						// "HQ": pick another server / quality
-						Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).clickable { dialog = PlayerDialog.QUALITY }, contentAlignment = Alignment.Center) {
+						Box(Modifier.size(48.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.QUALITY }, contentAlignment = Alignment.Center) {
 							Text(
 								"HQ",
 								color = MaterialTheme.colorScheme.onPrimary,
 								fontSize = 11.sp,
 								fontWeight = FontWeight.Bold,
-								modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.primary)
+								modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 8.dp)).background(MaterialTheme.colorScheme.primary)
 									.padding(horizontal = 8.dp, vertical = 3.dp),
 							)
 						}
@@ -1359,9 +1365,9 @@ class AnimePlayerActivity : AppCompatActivity() {
 				// skip +85 s (typical opening length), tonal blue pill
 				Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
 					Surface(
-						shape = RoundedCornerShape(16.dp),
+						shape = RoundedCornerShape(if (isGetsu) 0.dp else 16.dp),
 						color = MaterialTheme.colorScheme.primaryContainer,
-						modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { seekBy(skipSeconds * 1000L) },
+						modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 16.dp)).clickable { seekBy(skipSeconds * 1000L) },
 					) { Text("+$skipSeconds s", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) }
 				}
 				Spacer(Modifier.height(4.dp))
@@ -1379,7 +1385,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 						"%.2fx".format(speed),
 						color = Color(0xFFE0E0E6),
 						fontSize = 15.sp,
-						modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { dialog = PlayerDialog.SPEED }
+						modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.SPEED }
 							.padding(horizontal = 14.dp, vertical = 12.dp),
 					)
 					Spacer(Modifier.weight(1f))
@@ -1427,7 +1433,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	@Composable
 	private fun ErrorCard(message: String, compact: Boolean, modifier: Modifier) {
 		Surface(
-			shape = RoundedCornerShape(if (compact) 14.dp else 20.dp),
+			shape = RoundedCornerShape(if (isGetsu) 0.dp else if (compact) 14.dp else 20.dp),
 			color = Color(0xE6101010),
 			modifier = modifier.padding(if (compact) 8.dp else 32.dp),
 		) {
@@ -1454,12 +1460,12 @@ class AnimePlayerActivity : AppCompatActivity() {
 						}
 						TextButton(onClick = {
 							val st = AnimePlaybackSession.streams.getOrNull(streamIndex)
-							if (st == null || !AnimePlayerLauncher.launchVlc(this@AnimePlayerActivity, st, "$animeTitle — $episodeChip")) {
-								Toast.makeText(this@AnimePlayerActivity, "VLC is not installed", Toast.LENGTH_SHORT).show()
+							if (st == null || !AnimePlayerLauncher.launchExternal(this@AnimePlayerActivity, st, "$animeTitle — $episodeChip")) {
+								Toast.makeText(this@AnimePlayerActivity, "No compatible video player available", Toast.LENGTH_SHORT).show()
 							} else {
 								finish()
 							}
-						}) { Text("Open in VLC") }
+						}) { Text("Open externally") }
 					}
 					if (!compact) TextButton(onClick = { finish() }) { Text("Close") }
 				}
@@ -1561,7 +1567,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		onClick: () -> Unit,
 	) {
 		Box(
-			modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(0x66000000))
+			modifier.size(size).clip(RoundedCornerShape(if (isGetsu) 0.dp else size * 0.3f)).background(Color(0x66000000))
 				.clickable(enabled = enabled, onClick = onClick),
 			contentAlignment = Alignment.Center,
 		) {
@@ -1584,7 +1590,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		onClick: () -> Unit,
 	) {
 		Box(
-			Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(0x33000000)).clickable(enabled = enabled, onClick = onClick),
+			Modifier.size(size).clip(RoundedCornerShape(if (isGetsu) 0.dp else size * 0.3f)).background(Color(0x33000000)).clickable(enabled = enabled, onClick = onClick),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
@@ -1599,7 +1605,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	private fun Chip(text: String, modifier: Modifier = Modifier) {
 		Text(
 			text,
-			modifier = modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 5.dp),
+			modifier = modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 5.dp),
 			color = MaterialTheme.colorScheme.onPrimaryContainer,
 			fontSize = 13.sp,
 			maxLines = 1,
@@ -1613,21 +1619,21 @@ class AnimePlayerActivity : AppCompatActivity() {
 			text,
 			color = Color.White,
 			fontSize = 16.sp,
-			modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0x66000000)).padding(horizontal = 18.dp, vertical = 12.dp),
+			modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 18.dp, vertical = 12.dp),
 		)
 	}
 
 	@Composable
 	private fun GroupPill(content: @Composable () -> Unit) {
 		Row(
-			Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0x66000000)).padding(horizontal = 6.dp),
+			Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 6.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) { content() }
 	}
 
 	@Composable
 	private fun PillIcon(icon: Int, description: String, onClick: () -> Unit) {
-		Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+		Box(Modifier.size(46.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
 			Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(22.dp))
 		}
 	}

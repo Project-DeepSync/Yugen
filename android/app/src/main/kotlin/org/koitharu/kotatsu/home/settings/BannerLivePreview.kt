@@ -82,6 +82,7 @@ private const val ROTATE_MS = 5000L
  */
 @Composable
 internal fun BannerLivePreview(
+
 	style: HomeBannerStyle,
 	items: List<HeroSnap>,
 	autoRotate: Boolean,
@@ -110,13 +111,53 @@ internal fun BannerLivePreview(
 				Crossfade(targetState = style, label = "banner-style") { current ->
 					when (current) {
 						HomeBannerStyle.PANELS -> PanelsPreview(shown, index, anime) { index = it }
-						HomeBannerStyle.CARD -> CardPreview(shown, index, anime)
-						HomeBannerStyle.SPOTLIGHT -> SpotlightPreview(shown)
+						HomeBannerStyle.CARD -> CardPreview(shown, index)
+						HomeBannerStyle.SPOTLIGHT -> SpotlightPreview(shown, autoRotate)
+						HomeBannerStyle.EDGE -> EdgePreview(shown, index)
 					}
 				}
 			}
 		}
 	}
+}
+
+
+// ---- Edge ------------------------------------------------------------------------------------
+
+@Composable
+private fun EdgePreview(items: List<HeroSnap>, index: Int) {
+	val n = items.size
+	val main = items[index % n]
+	Box(Modifier.fillMaxWidth().height(494.dp).background(Color.Black)) {
+        Crossfade(targetState = main, label = "artwork") { cover ->
+            Cover(cover, Modifier.fillMaxSize())
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Color(0x64000000), .21f to Color(0x12000000),
+            .45f to Color(0x3A000000), .67f to Color(0x90000000),
+            .85f to Color(0xD9000000), 1f to Color.Black)))
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 17.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(main.title, color = Color.White, fontSize = 32.sp, lineHeight = 36.sp,
+                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(main.genres.take(3).joinToString(" · ").ifEmpty { main.badge ?: "#${index+1} TRENDING" }.uppercase(),
+                color = Color(0xCCFFFFFF), fontSize = 10.sp, maxLines = 1, letterSpacing = 1.5.sp,
+                modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(24.dp))
+            Box(Modifier.size(154.dp, 52.dp).background(Color.White, RoundedCornerShape(26.dp)),
+                contentAlignment = Alignment.Center) {
+                Text(androidx.compose.ui.res.stringResource(R.string.home_edge_details), color = Color.Black,
+                    fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            Row(Modifier.padding(top = 38.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(n) { i ->
+                    Box(Modifier.size(if (i == index) 18.dp else 6.dp, 6.dp)
+                        .background(if (i == index) Color.White else Color(0x66FFFFFF), CircleShape))
+                }
+            }
+        }
+    }
 }
 
 // ---- Panels ---------------------------------------------------------------------------------
@@ -129,15 +170,14 @@ private fun PanelsPreview(items: List<HeroSnap>, index: Int, anime: Boolean, onP
 	val side2 = if (n > 2) items[(index + 2) % n] else null
 	val badge = main.badge ?: "#${(index % n) + 1} TRENDING"
 
-	Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+	Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
 		Row(
 			Modifier
 				.fillMaxWidth()
-				.aspectRatio(1f / 1.12f)
-				.rotate(-1.4f),
+				.aspectRatio(1f / 1.10f),
 		) {
 			// Featured panel
-			Panel(Modifier.weight(0.632f).fillMaxHeight().padding(end = 4.dp)) {
+			Panel(Modifier.weight(0.59f).fillMaxHeight().padding(end = 4.dp)) {
 				Cover(main, Modifier.fillMaxSize())
 				Box(
 					Modifier
@@ -154,7 +194,7 @@ private fun PanelsPreview(items: List<HeroSnap>, index: Int, anime: Boolean, onP
 					letterSpacing = 0.08.em(),
 					modifier = Modifier
 						.align(Alignment.TopStart)
-						.background(Color.White, RoundedCornerShape(4.dp))
+						.background(Color.White, RoundedCornerShape(18.dp))
 						.padding(horizontal = 12.dp, vertical = 5.dp),
 				)
 				Box(
@@ -195,7 +235,7 @@ private fun PanelsPreview(items: List<HeroSnap>, index: Int, anime: Boolean, onP
 						.align(Alignment.BottomEnd)
 						.padding(12.dp)
 						.size(52.dp)
-						.background(Color.White, RoundedCornerShape(4.dp)),
+						.background(Color.White, RoundedCornerShape(18.dp)),
 					contentAlignment = Alignment.Center,
 				) {
 					Icon(
@@ -207,7 +247,7 @@ private fun PanelsPreview(items: List<HeroSnap>, index: Int, anime: Boolean, onP
 				}
 			}
 			// Two small panels: the next titles, tapping one promotes it like on Home
-			Column(Modifier.weight(0.368f).fillMaxHeight().padding(start = 4.dp)) {
+			Column(Modifier.weight(0.41f).fillMaxHeight().padding(start = 4.dp)) {
 				if (side1 != null) {
 					Panel(
 						Modifier.weight(1f).fillMaxWidth().padding(bottom = 4.dp).clickable { onPromote((index + 1) % n) },
@@ -223,14 +263,14 @@ private fun PanelsPreview(items: List<HeroSnap>, index: Int, anime: Boolean, onP
 	}
 }
 
-/** A manga panel: three-dp corners and a thin inked border. */
+/** Rounded cover with a subtle rim. */
 @Composable
 private fun Panel(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
 	Box(
 		modifier
-			.clip(RoundedCornerShape(4.dp))
+			.clip(RoundedCornerShape(18.dp))
 			.background(MaterialTheme.colorScheme.surfaceContainerHigh)
-			.border(BorderStroke(2.dp, Color(0xEEFFFFFF)), RoundedCornerShape(4.dp)),
+			.border(BorderStroke(1.dp, Color(0x40FFFFFF)), RoundedCornerShape(18.dp)),
 		content = content,
 	)
 }
@@ -238,7 +278,7 @@ private fun Panel(modifier: Modifier, content: @Composable androidx.compose.foun
 // ---- Card -----------------------------------------------------------------------------------
 
 @Composable
-private fun CardPreview(items: List<HeroSnap>, index: Int, anime: Boolean) {
+private fun CardPreview(items: List<HeroSnap>, index: Int) {
 	val n = items.size
 	val main = items[index % n]
 	val badge = (main.badge ?: "#${(index % n) + 1} TRENDING") +
@@ -248,16 +288,15 @@ private fun CardPreview(items: List<HeroSnap>, index: Int, anime: Boolean) {
 		Modifier
 			.fillMaxWidth()
 			.padding(horizontal = 16.dp, vertical = 8.dp)
-			.height(300.dp)
+			.height(340.dp)
 			.clip(RoundedCornerShape(28.dp))
 			.background(Color.Black),
 	) {
 		// Wide art when there is some, otherwise the cover zoomed and blurred, as Home does
-		val backdrop = main.bannerUrl
-		if (backdrop != null) {
+		if (org.koitharu.kotatsu.home.ui.model.hasDistinctArt(main.coverUrl, main.bannerUrl)) {
 			Cover(main, Modifier.fillMaxSize(), useBanner = true)
 		} else {
-			Cover(main, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.4f; scaleY = 1.4f }.blur(20.dp))
+			Cover(main, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.16f; scaleY = 1.16f }.blur(24.dp), useBanner = false)
 		}
 		Box(
 			Modifier
@@ -265,15 +304,15 @@ private fun CardPreview(items: List<HeroSnap>, index: Int, anime: Boolean) {
 				.background(
 					Brush.verticalGradient(
 						0f to Color(0x00000000),
-						0.55f to Color(0x66000000),
+						0.59f to Color(0x98000000),
 						1f to Color(0xF2000000),
 					),
 				),
 		)
-		Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.Bottom) {
+		Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
 			Box(
 				Modifier
-					.size(width = 108.dp, height = 158.dp)
+					.size(width = 124.dp, height = 186.dp)
 					.shadow(8.dp, RoundedCornerShape(16.dp))
 					.clip(RoundedCornerShape(16.dp)),
 			) { Cover(main, Modifier.fillMaxSize()) }
@@ -310,7 +349,7 @@ private fun CardPreview(items: List<HeroSnap>, index: Int, anime: Boolean) {
 						Box(
 							Modifier
 								.size(width = if (on) 18.dp else 6.dp, height = 6.dp)
-								.background(if (on) Color.White else Color(0x66FFFFFF), RoundedCornerShape(4.dp)),
+								.background(if (on) Color.White else Color(0x66FFFFFF), RoundedCornerShape(18.dp)),
 						)
 					}
 				}
@@ -323,15 +362,22 @@ private fun CardPreview(items: List<HeroSnap>, index: Int, anime: Boolean) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SpotlightPreview(items: List<HeroSnap>) {
-	val pagerState = rememberPagerState(pageCount = { items.size })
-	HorizontalPager(
-		state = pagerState,
+private fun SpotlightPreview(items: List<HeroSnap>, autoRotate: Boolean) {
+	val pages = if (items.size > 1) items.size * 501 else 1
+    val pagerState = rememberPagerState(initialPage = if (pages == 1) 0 else items.size * 250, pageCount = { pages })
+	LaunchedEffect(autoRotate, pages) {
+        if (autoRotate && pages > 1) while (true) {
+            delay(ROTATE_MS)
+            if (!pagerState.isScrollInProgress) pagerState.animateScrollToPage((pagerState.currentPage + 1) % pages)
+        }
+    }
+    HorizontalPager(
+        state = pagerState,
 		pageSize = PageSize.Fixed(264.dp),
 		contentPadding = PaddingValues(horizontal = (REFERENCE_WIDTH.dp - 264.dp) / 2),
 		modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
 	) { page ->
-		val item = items[page]
+		val item = items[page % items.size]
 		// The centred card is full size; the ones peeking in shrink and fade, as on Home
 		val distance = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
 		Column(
@@ -404,7 +450,7 @@ private fun SpotlightPreview(items: List<HeroSnap>) {
 @Composable
 private fun Cover(item: HeroSnap, modifier: Modifier, useBanner: Boolean = false) {
 	val context = LocalContext.current
-	val url = if (useBanner) item.bannerUrl ?: item.coverUrl else item.coverUrl
+	val url = if (useBanner) item.bannerUrl?.takeIf { it.isNotBlank() } ?: item.coverUrl else item.coverUrl
 	val placeholder: @Composable () -> Unit = {
 		Box(
 			Modifier
@@ -434,7 +480,7 @@ private fun Cover(item: HeroSnap, modifier: Modifier, useBanner: Boolean = false
 	val request = remember(url, item.mangaId, item.sourceName) {
 		ImageRequest.Builder(context).data(url).apply {
 			val sourceName = item.sourceName
-			if (sourceName != null && !useBanner) {
+			if (sourceName != null && url == item.coverUrl) {
 				mangaSourceExtra(MangaSource(sourceName))
 				val id = item.mangaId
 				if (id != null && isRemoteCoverUrl(url)) diskCacheKey(mangaCoverDiskCacheKey(id))

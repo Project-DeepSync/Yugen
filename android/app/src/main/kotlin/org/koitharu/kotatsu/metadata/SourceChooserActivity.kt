@@ -29,6 +29,9 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import androidx.activity.viewModels
+import androidx.lifecycle.viewModelScope
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.anime.AnimeMangaSource
 import org.koitharu.kotatsu.core.model.contentMode
@@ -69,7 +72,7 @@ class SourceChooserActivity : AppCompatActivity() {
 	@Inject lateinit var links: MetadataLinks
 	@Inject lateinit var metadataRepository: MetadataRepository
 	@Inject lateinit var settings: AppSettings
-	@Inject lateinit var migrateUseCase: org.koitharu.kotatsu.alternatives.domain.MigrateUseCase
+	private val migration by viewModels<SourceMigrationViewModel>()
 
 	private val chooserMode by lazy {
 		runCatching { Mode.valueOf(intent.getStringExtra(EXTRA_CHOOSER_MODE).orEmpty()) }.getOrDefault(Mode.SEARCH_IN)
@@ -105,6 +108,35 @@ class SourceChooserActivity : AppCompatActivity() {
 			dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
 			dialog.behavior.skipCollapsed = true
 			dialog.show()
+			migration.state.collect { status ->
+				when (status) {
+					SourceMigrationState.Idle -> Unit
+					SourceMigrationState.Running -> {
+						dialog.setCancelable(false)
+						dialog.behavior.isDraggable = false
+						show(LinearLayout(this@SourceChooserActivity).apply {
+							orientation = LinearLayout.VERTICAL
+							gravity = Gravity.CENTER
+							setPadding(dp(20), dp(36), dp(20), dp(48))
+							addView(ProgressBar(context))
+							addView(text(getString(R.string.migration_in_progress), 17f, onSurface).apply {
+								setPadding(0, dp(16), 0, 0)
+							})
+						})
+					}
+					is SourceMigrationState.Done -> {
+						migration.consumeResult()
+						finishChoice(status.target, stored = true)
+					}
+					is SourceMigrationState.Failed -> {
+						migration.consumeResult()
+						dialog.setCancelable(true)
+						dialog.behavior.isDraggable = true
+						showSources()
+						android.widget.Toast.makeText(this@SourceChooserActivity, status.message, android.widget.Toast.LENGTH_LONG).show()
+					}
+				}
+			}
 		}
 	}
 
@@ -398,29 +430,15 @@ class SourceChooserActivity : AppCompatActivity() {
 					),
 				)
 				setNegativeButton(android.R.string.cancel, null)
-				setPositiveButton(R.string.migrate) { _, _ -> migrate(old, manga) }
+				setPositiveButton(R.string.migrate) { _, _ -> migration.start(old, manga) }
 			}.show()
 		}
 	}
 
-	private fun migrate(old: Manga, target: Manga) {
-		lifecycleScope.launch {
-			runCatching { migrateUseCase(old, target, migrateProgress = true) }
-				.onSuccess { finishChoice(target) }
-				.onFailure {
-					android.widget.Toast.makeText(
-						this@SourceChooserActivity,
-						it.message ?: getString(R.string.error_occurred),
-						android.widget.Toast.LENGTH_LONG,
-					).show()
-				}
-		}
-	}
-
-	private fun finishChoice(manga: Manga) {
+	private fun finishChoice(manga: Manga, stored: Boolean = false) {
 		lifecycleScope.launch {
 			// Stored so the title can be opened (and re-opened from the remembered pairing) by id.
-			runCatching { dataRepository.storeManga(manga, replaceExisting = false) }
+			if (!stored) runCatching { dataRepository.storeManga(manga, replaceExisting = false) }
 			metaKey?.let { links.set(it, manga.id) }
 			AppRouter(this@SourceChooserActivity).openDetails(manga)
 			dialog.dismiss()
@@ -449,5 +467,36 @@ class SourceChooserActivity : AppCompatActivity() {
 			Intent(context, SourceChooserActivity::class.java)
 				.putExtra(EXTRA_CHOOSER_MODE, Mode.PICK_CATALOGUE.name)
 				.putExtra(EXTRA_MODE, mode.name)
+	}
+}
+
+internal sealed interface SourceMigrationState {
+	data object Idle : SourceMigrationState
+	data object Running : SourceMigrationState
+	data class Done(val target: Manga) : SourceMigrationState
+	data class Failed(val message: String) : SourceMigrationState
+}
+
+@dagger.hilt.android.lifecycle.HiltViewModel
+internal class SourceMigrationViewModel @Inject constructor(
+	private val migrate: org.koitharu.kotatsu.alternatives.domain.MigrateUseCase,
+) : androidx.lifecycle.ViewModel() {
+	val state = kotlinx.coroutines.flow.MutableStateFlow<SourceMigrationState>(SourceMigrationState.Idle)
+
+	fun consumeResult() { state.value = SourceMigrationState.Idle }
+
+	fun start(old: Manga, target: Manga) {
+		if (!state.compareAndSet(SourceMigrationState.Idle, SourceMigrationState.Running)) return
+		viewModelScope.launch {
+			state.value = try {
+				migrate(old, target, migrateProgress = true)
+				SourceMigrationState.Done(target)
+			} catch (e: Exception) {
+				ensureActive()
+				SourceMigrationState.Failed(if (e is kotlinx.coroutines.CancellationException)
+					"The source cancelled the request. Please try again."
+				else e.message ?: "Unable to migrate this title.")
+			}
+		}
 	}
 }

@@ -615,4 +615,56 @@
 	<color name="sky_surfaceContainer">#1C2024</color>
 	<color name="sky_surfaceContainerHigh">#262A2E</color>
 	<color name="sky_surfaceContainerHighest">#313539</color>
+
+	<!-- Getsu (Zangetsu look: near-black, coral) -->
+	<color name="getsu_primary">#FF4D57</color>
+	<color name="getsu_onPrimary">#4A0009</color>
+	<color name="getsu_primaryContainer">#93000F</color>
+	<color name="getsu_onPrimaryContainer">#FFDAD8</color>
+	<color name="getsu_secondary">#FF4D57</color>
+	<color name="getsu_onSecondary">#4A0009</color>
+	<color name="getsu_secondaryContainer">#3A1519</color>
+	<color name="getsu_onSecondaryContainer">#FFDAD8</color>
+	<color name="getsu_tertiary">#D3BCFD</color>
+	<color name="getsu_onTertiary">#38265C</color>
+	<color name="getsu_tertiaryContainer">#4F3D74</color>
+	<color name="getsu_onTertiaryContainer">#EBDDFF</color>
+	<color name="getsu_error">#FFB5A0</color>
+	<color name="getsu_onError">#561F0F</color>
+	<color name="getsu_errorContainer">#723523</color>
+	<color name="getsu_onErrorContainer">#FFDBD1</color>
+	<color name="getsu_background">#0B0B0F</color>
+	<color name="getsu_onBackground">#FFFFFF</color>
+	<color name="getsu_surface">#0B0B0F</color>
+	<color name="getsu_onSurface">#FFFFFF</color>
+	<color name="getsu_surfaceVariant">#20212A</color>
+	<color name="getsu_onSurfaceVariant">#A7A7B2</color>
+	<color name="getsu_outline">#6E6E78</color>
+	<color name="getsu_outlineVariant">#2A2B33</color>
+	<color name="getsu_inverseSurface">#E6E1E3</color>
+	<color name="getsu_inverseOnSurface">#313032</color>
+	<color name="getsu_inversePrimary">#C0222D</color>
+	<color name="getsu_primaryFixed">#FFDAD8</color>
+	<color name="getsu_onPrimaryFixed">#410004</color>
+	<color name="getsu_primaryFixedDim">#FFB3AE</color>
+	<color name="getsu_onPrimaryFixedVariant">#93000F</color>
+	<color name="getsu_secondaryFixed">#FFD9DE</color>
+	<color name="getsu_onSecondaryFixed">#2B151B</color>
+	<color name="getsu_secondaryFixedDim">#E3BDC3</color>
+	<color name="getsu_onSecondaryFixedVariant">#5B3F45</color>
+	<color name="getsu_tertiaryFixed">#EBDDFF</color>
+	<color name="getsu_onTertiaryFixed">#23153C</color>
+	<color name="getsu_tertiaryFixedDim">#D3BCFD</color>
+	<color name="getsu_onTertiaryFixedVariant">#4F3D74</color>
+	<color name="getsu_surfaceDim">#0B0B0F</color>
+	<color name="getsu_surfaceBright">#2A2B35</color>
+	<color name="getsu_surfaceContainerLowest">#08080B</color>
+	<color name="getsu_surfaceContainerLow">#101015</color>
+	<color name="getsu_surfaceContainer">#131319</color>
+	<color name="getsu_surfaceContainerHigh">#16161C</color>
+	<color name="getsu_surfaceContainerHighest">#20212A</color>
+
+
+
+
 </resources>

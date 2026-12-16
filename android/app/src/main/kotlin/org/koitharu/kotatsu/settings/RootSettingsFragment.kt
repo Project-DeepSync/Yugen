@@ -158,6 +158,11 @@ private enum class SettingsSection(
 		intArrayOf(R.string.theme, R.string.list_mode, R.string.language),
 		AppearanceSettingsFragment::class.java,
 	),
+	PLUGINS(
+		R.string.ds_plugins, R.drawable.ic_services, "appearance",
+		intArrayOf(R.string.ds_plugins_summary),
+		org.koitharu.kotatsu.settings.plugins.PluginsSettingsFragment::class.java,
+	),
 	HOME_LAYOUT(
 		R.string.ds_prefs_layout, R.drawable.ic_home_rounded, "services",
 		intArrayOf(R.string.ds_layout_banner_section, R.string.ds_manage_carousels, R.string.ds_custom_carousel),
@@ -238,29 +243,33 @@ private fun RootSettingsContent(
 			}
 			item { Spacer(Modifier.height(12.dp).fillMaxWidth()) }
 		}
-		item { CloudSyncProfileCard(profile = syncProfile.value, onClick = onSyncClick) }
-		item { Spacer(Modifier.height(12.dp).fillMaxWidth()) }
-		item {
-			SettingsGroup {
-				// SettingsGroup's DSL block is NOT @Composable — @Composable calls
-				// (stringResource, MaterialTheme.colorScheme, …) only happen inside
-				// each `item { pos -> ... }` body which IS @Composable.
-				SettingsSection.values().forEach { section ->
-					item { pos ->
-						val subtitle = if (section == SettingsSection.ABOUT) {
-							appVersion
-						} else {
-							section.summaryRes.joinToString { ctx.getString(it) }
+		// Zangetsu's layout: labelled groups, each one rounded card of flat rows with a chevron.
+		val groups = listOf(
+			R.string.ds_group_account to listOf(SettingsSection.SERVICES, SettingsSection.TRACKER),
+			R.string.ds_group_content to listOf(SettingsSection.EXTENSIONS, SettingsSection.DOWNLOADS, SettingsSection.STORAGE, SettingsSection.BACKUP),
+			R.string.ds_group_personalisation to listOf(SettingsSection.APPEARANCE, SettingsSection.PLUGINS, SettingsSection.HOME_LAYOUT, SettingsSection.MODE_OVERRIDES),
+			R.string.ds_group_reading to listOf(SettingsSection.READER, SettingsSection.NOVEL_READER, SettingsSection.PLAYER),
+			R.string.ds_group_general to listOf(SettingsSection.ABOUT),
+		)
+		groups.forEachIndexed { gi, (labelRes, sections) ->
+			item {
+				SettingsGroup(title = stringResource(labelRes)) {
+					if (gi == 0) {
+						item { pos -> CloudSyncRow(profile = syncProfile.value, shape = pos.shape, onClick = onSyncClick) }
+					}
+					sections.forEach { section ->
+						item { pos ->
+							val subtitle = if (section == SettingsSection.ABOUT) appVersion else section.summaryRes.joinToString { ctx.getString(it) }
+							SettingsItem(
+								title = stringResource(section.titleRes),
+								subtitle = subtitle,
+								icon = section.iconRes,
+								iconColors = CategoryPalette.forKey(section.paletteKey),
+								tintIcon = section.tintIcon,
+								shape = pos.shape,
+								onClick = { onSectionClick(section) },
+							)
 						}
-						SettingsItem(
-							title = stringResource(section.titleRes),
-							subtitle = subtitle,
-							icon = section.iconRes,
-							iconColors = CategoryPalette.forKey(section.paletteKey),
-							tintIcon = section.tintIcon,
-							shape = pos.shape,
-							onClick = { onSectionClick(section) },
-						)
 					}
 				}
 			}
@@ -362,6 +371,20 @@ private fun SyncProvider.displayName(): String = stringResource(
 	},
 )
 
+/** The Cloud sync entry as a plain row at the top of the first group. */
+@Composable
+private fun CloudSyncRow(profile: SyncProfile?, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
+	val provider = profile?.provider
+	val account = profile?.account
+	val subtitle = when {
+		profile == null || provider == null -> stringResource(R.string.cloud_sync_profile_not_signed_in)
+		profile.needsReauth -> stringResource(R.string.cloud_sync_profile_reauth, provider.displayName())
+		account.isNullOrBlank() || profile.isEmailHidden -> provider.displayName()
+		else -> stringResource(R.string.cloud_sync_profile_signed_in, provider.displayName(), account)
+	}
+	SettingsItem(title = stringResource(R.string.cloud_sync_profile), subtitle = subtitle, icon = R.drawable.ic_cloud_sync, shape = shape, onClick = onClick)
+}
+
 /**
  * Profile-style entry at the top of Settings: a round accent avatar, the title, a one-line status
  * (provider and account, or "Not signed in") and a chevron. Opens the Cloud sync screen.
@@ -380,7 +403,9 @@ private fun CloudSyncProfileCard(profile: SyncProfile?, onClick: () -> Unit) {
 	Surface(
 		modifier = Modifier.fillMaxWidth(),
 		shape = RoundedCornerShape(28.dp),
-		color = cs.surfaceContainer,
+		color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 		onClick = onClick,
 	) {
 		Row(

@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.anime.player
 
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -290,14 +291,14 @@ private fun InfoCard(manga: Manga, episodeCount: Int) {
 		match?.groupValues?.get(1)?.replace(',', '.')
 	}
 	val tags = remember(manga.tags) { manga.tags.map { it.title }.take(10) }
-	val amber = Color(0xFFFFB300)
-	Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+	val amber = if (isGetsu) MaterialTheme.colorScheme.primary else Color(0xFFFFB300)
+	Surface(shape = RoundedCornerShape(if (isGetsu) 0.dp else 22.dp), color = org.koitharu.kotatsu.settings.compose.settingsCardColor(), contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)), modifier = Modifier.fillMaxWidth()) {
 		Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			// One wrapping row: rating, episode count and genres share the space instead of each owning a row.
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 				if (ratingText != null) {
 					Row(
-						Modifier.clip(RoundedCornerShape(50)).background(amber.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 3.dp),
+						Modifier.clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(amber.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 3.dp),
 						verticalAlignment = Alignment.CenterVertically,
 					) {
 						Icon(painterResource(R.drawable.ic_star_small), null, tint = amber, modifier = Modifier.size(14.dp))
@@ -316,7 +317,7 @@ private fun InfoCard(manga: Manga, episodeCount: Int) {
 						tag,
 						fontSize = 11.sp,
 						color = MaterialTheme.colorScheme.onSecondaryContainer,
-						modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.secondaryContainer)
+						modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(MaterialTheme.colorScheme.secondaryContainer)
 							.padding(horizontal = 10.dp, vertical = 3.dp),
 					)
 				}
@@ -362,16 +363,16 @@ private fun QuickControls(actions: WatchPageActions) {
 			Triple(R.drawable.ic_ap_download, "Download", actions.onDownload),
 		).forEach { (icon, label, onClick) ->
 			Row(
-				Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))
-					.clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+				Modifier.clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(org.koitharu.kotatsu.settings.compose.settingsCardColor()).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .09f), RoundedCornerShape(if (isGetsu) 0 else 50))
+					.clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+				Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
 				Text(
 					label,
 					fontSize = 13.sp,
 					fontWeight = FontWeight.Medium,
-					color = MaterialTheme.colorScheme.onSecondaryContainer,
+					color = MaterialTheme.colorScheme.onSurface,
 					maxLines = 1,
 					modifier = Modifier.padding(start = 6.dp),
 				)
@@ -386,7 +387,7 @@ private fun SmallTag(text: String) {
 		text,
 		fontSize = 11.sp,
 		color = MaterialTheme.colorScheme.onSurfaceVariant,
-		modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+		modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
 			.padding(horizontal = 8.dp, vertical = 3.dp),
 	)
 }
@@ -400,8 +401,8 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 	Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 		Surface(
 			onClick = { open = !open },
-			shape = RoundedCornerShape(16.dp),
-			color = MaterialTheme.colorScheme.surfaceContainer,
+			shape = RoundedCornerShape(if (isGetsu) 0.dp else 16.dp),
+			color = org.koitharu.kotatsu.settings.compose.settingsCardColor(), contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
 			modifier = Modifier.fillMaxWidth(),
 		) {
 			Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -411,7 +412,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 					"${data.notes.size}",
 					fontSize = 11.sp,
 					color = MaterialTheme.colorScheme.onPrimaryContainer,
-					modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer)
+					modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(MaterialTheme.colorScheme.primaryContainer)
 						.padding(horizontal = 8.dp, vertical = 2.dp),
 				)
 				Spacer(Modifier.weight(1f))
@@ -423,7 +424,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 			}
 		}
 		AnimatedVisibility(open) {
-			Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+			Surface(shape = RoundedCornerShape(if (isGetsu) 0.dp else 16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
 				Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 					Row(verticalAlignment = Alignment.CenterVertically) {
 						Text(
@@ -435,7 +436,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 						)
 						if (!adding) {
 							Row(
-								Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)
+								Modifier.clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(MaterialTheme.colorScheme.primary)
 									.clickable { adding = true }.padding(horizontal = 10.dp, vertical = 6.dp),
 								verticalAlignment = Alignment.CenterVertically,
 							) {
@@ -446,7 +447,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 					}
 					if (adding) {
 						Column(
-							Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(10.dp),
+							Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(10.dp),
 							verticalArrangement = Arrangement.spacedBy(8.dp),
 						) {
 							Row(verticalAlignment = Alignment.CenterVertically) {
@@ -463,7 +464,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 								)
 							}
 							Box(
-								Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(8.dp))
+								Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 8.dp))
 									.background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(10.dp),
 							) {
 								if (text.isEmpty()) {
@@ -496,7 +497,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 					}
 					data.notes.forEach { note ->
 						Column(
-							Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+							Modifier.fillMaxWidth().clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
 								.clickable(enabled = note.positionMs >= 0) { actions.onNoteClick(note) }.padding(12.dp),
 							verticalArrangement = Arrangement.spacedBy(6.dp),
 						) {
@@ -505,7 +506,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 									if (note.positionMs >= 0) "@ ${formatClock(note.positionMs)}" else "General",
 									fontSize = 10.sp,
 									color = MaterialTheme.colorScheme.onPrimaryContainer,
-									modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+									modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 8.dp)).background(MaterialTheme.colorScheme.primaryContainer)
 										.padding(horizontal = 6.dp, vertical = 2.dp),
 								)
 								Text(note.episode, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
@@ -550,7 +551,7 @@ private fun EpisodesHeader(
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
 					color = MaterialTheme.colorScheme.onPrimaryContainer,
-					modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer)
+					modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(MaterialTheme.colorScheme.primaryContainer)
 						.padding(horizontal = 8.dp, vertical = 2.dp),
 				)
 			}
@@ -640,7 +641,7 @@ private fun AudioFilterHint(hidden: Int, dub: Boolean, showingAll: Boolean, onTo
 @Composable
 private fun HeaderButton(onClick: () -> Unit, content: @Composable () -> Unit) {
 	Row(
-		Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+		Modifier.height(40.dp).clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
 			.clickable(onClick = onClick).padding(horizontal = 11.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) { content() }
@@ -670,13 +671,14 @@ private fun EpisodeCard(
 	val primary = MaterialTheme.colorScheme.primary
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(16.dp),
-		color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainer,
+		shape = RoundedCornerShape(if (isGetsu) 0.dp else 16.dp),
+		color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else org.koitharu.kotatsu.settings.compose.settingsCardColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
 		border = if (selected) BorderStroke(1.dp, primary.copy(alpha = 0.7f)) else null,
 		modifier = Modifier.fillMaxWidth(),
 	) {
 		Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-			Box(Modifier.width(120.dp).height(68.dp).clip(RoundedCornerShape(12.dp))) {
+			Box(Modifier.width(120.dp).height(68.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))) {
 				AsyncImage(
 					model = request,
 					imageLoader = imageLoader,
@@ -689,7 +691,7 @@ private fun EpisodeCard(
 					contentAlignment = Alignment.Center,
 				) {
 					Box(
-						Modifier.size(28.dp).clip(CircleShape).background(if (selected) primary else Color(0x99000000)),
+						Modifier.size(28.dp).clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (selected) primary else Color(0x99000000)),
 						contentAlignment = Alignment.Center,
 					) {
 						Icon(
@@ -723,10 +725,10 @@ private fun EpisodeCard(
 			Icon(
 				painterResource(R.drawable.ic_ap_download), "Download episode",
 				tint = MaterialTheme.colorScheme.onSurfaceVariant,
-				modifier = Modifier.padding(end = 4.dp).size(36.dp).clip(CircleShape).clickable(onClick = onDownload).padding(8.dp),
+				modifier = Modifier.padding(end = 4.dp).size(36.dp).clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape).clickable(onClick = onDownload).padding(8.dp),
 			)
 			when {
-				selected -> Box(Modifier.size(22.dp).clip(CircleShape).background(primary), contentAlignment = Alignment.Center) {
+				selected -> Box(Modifier.size(22.dp).clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(primary), contentAlignment = Alignment.Center) {
 					Icon(
 						painterResource(if (playing) R.drawable.ic_ap_play else R.drawable.ic_ap_pause), null,
 						tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp),
@@ -772,9 +774,9 @@ internal fun WaitingOverlay(manga: Manga, imageLoader: ImageLoader, modifier: Mo
 		)
 		Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
 			Box(contentAlignment = Alignment.Center) {
-				Box(Modifier.size(56.dp).scale(ring).alpha((1.7f - ring).coerceIn(0f, 0.5f)).clip(CircleShape).background(accent))
+				Box(Modifier.size(56.dp).scale(ring).alpha((1.7f - ring).coerceIn(0f, 0.5f)).clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(accent))
 				Box(
-					Modifier.size(56.dp).clip(CircleShape).background(Color(0xB3000000)).border(1.dp, accent.copy(alpha = 0.6f), CircleShape),
+					Modifier.size(56.dp).clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(Color(0xB3000000)).border(1.dp, accent.copy(alpha = 0.6f), CircleShape),
 					contentAlignment = Alignment.Center,
 				) {
 					Icon(painterResource(R.drawable.ic_ap_play), null, tint = accent, modifier = Modifier.size(30.dp).alpha(glow))

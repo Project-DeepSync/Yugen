@@ -190,8 +190,8 @@
 
 	<style name="Widget.Kotatsu.SearchBar" parent="Widget.Material3Expressive.SearchBar.AppBarWithSearch">
 		<item name="android:minHeight">@dimen/search_bar_min_height</item>
-		<item name="android:fontFamily">@font/gflex_medium</item>
-		<item name="fontFamily">@font/gflex_medium</item>
+		<item name="android:fontFamily">?attr/packFontMedium</item>
+		<item name="fontFamily">?attr/packFontMedium</item>
 		<!-- Keep the search bar in the same container tone as the floating bottom navigation, with
 		     a soft shadow and crisp outline so it still reads as a floating M3E pill. -->
 		<item name="backgroundTint">?attr/colorSurfaceContainer</item>
@@ -236,7 +236,13 @@
 		<item name="trackCornerRadius">@dimen/mtrl_progress_indicator_full_rounded_corner_radius</item>
 	</style>
 
-	<style name="Widget.Kotatsu.LoadingIndicator" parent="Widget.Material3.LoadingIndicator.Contained" />
+	<style name="Widget.Kotatsu.LoadingIndicator" parent="Widget.Material3.LoadingIndicator">
+        <item name="indicatorSize">22dp</item>
+        <item name="containerWidth">42dp</item>
+        <item name="containerHeight">42dp</item>
+        <item name="containerColor">?attr/colorSurfaceContainer</item>
+        <item name="indicatorColor">?attr/colorPrimary</item>
+    </style>
 
 	<style name="Widget.Kotatsu.Chip" parent="Widget.Material3.Chip.Suggestion" />
 
@@ -281,8 +287,8 @@
 	<!-- Collapsed state of the collapsing header title. Matches the expanded title's
 	     heading font/weight so the scale transition doesn't snap typefaces mid-flight. -->
 	<style name="TextAppearance.Kotatsu.CollapsedTitle" parent="TextAppearance.Kotatsu.TitleLarge">
-		<item name="android:fontFamily">@font/gflex_heading</item>
-		<item name="fontFamily">@font/gflex_heading</item>
+		<item name="android:fontFamily">?attr/packFontHeading</item>
+		<item name="fontFamily">?attr/packFontHeading</item>
 		<item name="android:textFontWeight" tools:targetApi="p">700</item>
 	</style>
 
@@ -492,8 +498,8 @@
 	<!-- M3 type scale matched to PixelPlayer's typography (Google Sans Rounded weights & sizes) -->
 
 	<style name="TextAppearance.Kotatsu.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
-		<item name="android:fontFamily">@font/gflex_bold</item>
-		<item name="fontFamily">@font/gflex_bold</item>
+		<item name="android:fontFamily">?attr/packFontBold</item>
+		<item name="fontFamily">?attr/packFontBold</item>
 		<item name="android:textFontWeight" tools:targetApi="p">800</item>
 		<item name="android:textSize">48sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">56sp</item>
@@ -502,8 +508,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
-		<item name="android:fontFamily">@font/gflex_bold</item>
-		<item name="fontFamily">@font/gflex_bold</item>
+		<item name="android:fontFamily">?attr/packFontBold</item>
+		<item name="fontFamily">?attr/packFontBold</item>
 		<item name="android:textFontWeight" tools:targetApi="p">800</item>
 		<item name="android:textSize">36sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">44sp</item>
@@ -512,8 +518,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
-		<item name="android:fontFamily">@font/gflex_body</item>
-		<item name="fontFamily">@font/gflex_body</item>
+		<item name="android:fontFamily">?attr/packFontBody</item>
+		<item name="fontFamily">?attr/packFontBody</item>
 		<item name="android:textFontWeight" tools:targetApi="p">500</item>
 		<item name="android:textSize">30sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">38sp</item>
@@ -522,8 +528,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
-		<item name="android:fontFamily">@font/gflex_heading</item>
-		<item name="fontFamily">@font/gflex_heading</item>
+		<item name="android:fontFamily">?attr/packFontHeading</item>
+		<item name="fontFamily">?attr/packFontHeading</item>
 		<item name="android:textFontWeight" tools:targetApi="p">700</item>
 		<item name="android:textSize">32sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">40sp</item>
@@ -532,8 +538,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
-		<item name="android:fontFamily">@font/gflex_heading</item>
-		<item name="fontFamily">@font/gflex_heading</item>
+		<item name="android:fontFamily">?attr/packFontHeading</item>
+		<item name="fontFamily">?attr/packFontHeading</item>
 		<item name="android:textFontWeight" tools:targetApi="p">700</item>
 		<item name="android:textSize">28sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">36sp</item>
@@ -542,8 +548,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
-		<item name="android:fontFamily">@font/gflex_heading</item>
-		<item name="fontFamily">@font/gflex_heading</item>
+		<item name="android:fontFamily">?attr/packFontHeading</item>
+		<item name="fontFamily">?attr/packFontHeading</item>
 		<item name="android:textFontWeight" tools:targetApi="p">700</item>
 		<item name="android:textSize">24sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">32sp</item>
@@ -552,8 +558,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
-		<item name="android:fontFamily">@font/gflex_body</item>
-		<item name="fontFamily">@font/gflex_body</item>
+		<item name="android:fontFamily">?attr/packFontBody</item>
+		<item name="fontFamily">?attr/packFontBody</item>
 		<item name="android:textFontWeight" tools:targetApi="p">500</item>
 		<item name="android:textSize">22sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">28sp</item>
@@ -562,8 +568,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
-		<item name="android:fontFamily">@font/gflex_medium</item>
-		<item name="fontFamily">@font/gflex_medium</item>
+		<item name="android:fontFamily">?attr/packFontMedium</item>
+		<item name="fontFamily">?attr/packFontMedium</item>
 		<item name="android:textFontWeight" tools:targetApi="p">600</item>
 		<item name="android:textSize">18sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">24sp</item>
@@ -572,8 +578,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
-		<item name="android:fontFamily">@font/gflex_medium</item>
-		<item name="fontFamily">@font/gflex_medium</item>
+		<item name="android:fontFamily">?attr/packFontMedium</item>
+		<item name="fontFamily">?attr/packFontMedium</item>
 		<item name="android:textFontWeight" tools:targetApi="p">600</item>
 		<item name="android:textSize">14sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">20sp</item>
@@ -582,8 +588,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
-		<item name="android:fontFamily">@font/gflex_body</item>
-		<item name="fontFamily">@font/gflex_body</item>
+		<item name="android:fontFamily">?attr/packFontBody</item>
+		<item name="fontFamily">?attr/packFontBody</item>
 		<item name="android:textFontWeight" tools:targetApi="p">500</item>
 		<item name="android:textSize">16sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">24sp</item>
@@ -592,8 +598,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
-		<item name="android:fontFamily">@font/gflex_body</item>
-		<item name="fontFamily">@font/gflex_body</item>
+		<item name="android:fontFamily">?attr/packFontBody</item>
+		<item name="fontFamily">?attr/packFontBody</item>
 		<item name="android:textFontWeight" tools:targetApi="p">500</item>
 		<item name="android:textSize">14sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">20sp</item>
@@ -602,8 +608,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.BodySmall" parent="TextAppearance.Material3.BodySmall">
-		<item name="android:fontFamily">@font/gflex_body</item>
-		<item name="fontFamily">@font/gflex_body</item>
+		<item name="android:fontFamily">?attr/packFontBody</item>
+		<item name="fontFamily">?attr/packFontBody</item>
 		<item name="android:textFontWeight" tools:targetApi="p">500</item>
 		<item name="android:textSize">12sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">16sp</item>
@@ -612,8 +618,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
-		<item name="android:fontFamily">@font/gflex_medium</item>
-		<item name="fontFamily">@font/gflex_medium</item>
+		<item name="android:fontFamily">?attr/packFontMedium</item>
+		<item name="fontFamily">?attr/packFontMedium</item>
 		<item name="android:textFontWeight" tools:targetApi="p">600</item>
 		<item name="android:textSize">16sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">20sp</item>
@@ -622,8 +628,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
-		<item name="android:fontFamily">@font/gflex_medium</item>
-		<item name="fontFamily">@font/gflex_medium</item>
+		<item name="android:fontFamily">?attr/packFontMedium</item>
+		<item name="fontFamily">?attr/packFontMedium</item>
 		<item name="android:textFontWeight" tools:targetApi="p">600</item>
 		<item name="android:textSize">14sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">16sp</item>
@@ -632,8 +638,8 @@
 	</style>
 
 	<style name="TextAppearance.Kotatsu.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
-		<item name="android:fontFamily">@font/gflex_medium</item>
-		<item name="fontFamily">@font/gflex_medium</item>
+		<item name="android:fontFamily">?attr/packFontMedium</item>
+		<item name="fontFamily">?attr/packFontMedium</item>
 		<item name="android:textFontWeight" tools:targetApi="p">600</item>
 		<item name="android:textSize">11sp</item>
 		<item name="android:lineHeight" tools:targetApi="p">16sp</item>
@@ -676,24 +682,24 @@
 	</style>
 
 	<style name="ShapeAppearance.Kotatsu.CornerSmall" parent="ShapeAppearance.Material3.Corner.Small">
-		<item name="cornerSize">8dp</item>
+		<item name="cornerSize">?attr/packCornerSmall</item>
 	</style>
 
 	<style name="ShapeAppearance.Kotatsu.CornerMedium" parent="ShapeAppearance.Material3.Corner.Medium">
-		<item name="cornerSize">16dp</item>
+		<item name="cornerSize">?attr/packCornerMedium</item>
 	</style>
 
 	<style name="ShapeAppearance.Kotatsu.CornerLarge" parent="ShapeAppearance.Material3.Corner.Large">
-		<item name="cornerSize">@dimen/corner_large</item>
+		<item name="cornerSize">?attr/packCornerLarge</item>
 	</style>
 
 	<style name="ShapeAppearanceOverlay.Kotatsu.Cover" parent="">
-		<item name="cornerSize">@dimen/cover_corner</item>
+		<item name="cornerSize">?attr/packCoverCorner</item>
 	</style>
 
 	<!-- Matches the app-wide manga card corner radius (16dp); used for the details hero cover. -->
 	<style name="ShapeAppearanceOverlay.Kotatsu.Cover.Large" parent="">
-		<item name="cornerSize">@dimen/cover_corner_large</item>
+		<item name="cornerSize">?attr/packCoverCornerLarge</item>
 	</style>
 
 	<style name="ShapeAppearanceOverlay.Kotatsu.Cover.Medium" parent="">
