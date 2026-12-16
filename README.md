@@ -1,150 +1,164 @@
-<p align="center">
-  <img src="android/assets/app-icon.png" alt="Yugen app icon" width="112" />
-</p>
-
-<h1 align="center">Yugen</h1>
+<h1 align="center">DeepSync</h1>
 
 <p align="center">
-  A manga, light-novel and anime reader for Android with tracker sync (AniList, MyAnimeList, MangaBaka).<br />
-  Part of the DeepSync project. The desktop app is <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>ShinYomi</strong></a>.
+  One project, one app per platform: a manga, light-novel and anime reader with a full novel reader, text-to-speech, tracker sync and a Material 3 Expressive design.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><strong>Download</strong></a>
-  |
-  <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>Desktop (ShinYomi)</strong></a>
-  |
-  <a href="https://discord.gg/ydkG7qAG3B"><strong>Discord</strong></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><img alt="Yugen release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=android-v*&include_prereleases&style=for-the-badge&logo=android&logoColor=white&label=Yugen"></a>
+  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><img alt="Latest Yugen release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=android-v*&include_prereleases&style=for-the-badge&logo=github&label=latest"></a>
   <a href="https://github.com/Arthurpendragon9876/DeepSync/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Arthurpendragon9876/DeepSync/total?style=for-the-badge&logo=github&label=downloads"></a>
   <a href="https://github.com/Arthurpendragon9876/DeepSync/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arthurpendragon9876/DeepSync?style=for-the-badge&logo=github"></a>
   <a href="https://discord.gg/ydkG7qAG3B"><img alt="Join the Discord" src="https://img.shields.io/badge/discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <a href="LICENSE"><img alt="GPLv3 license" src="https://img.shields.io/github/license/Arthurpendragon9876/DeepSync?style=for-the-badge"></a>
+  <a href="../LICENSE"><img alt="GPLv3 license" src="https://img.shields.io/github/license/Arthurpendragon9876/DeepSync?style=for-the-badge"></a>
 </p>
 
 <p align="center">
-  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
-  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
+  <a href=".."><strong>DeepSync</strong></a>
+  |
+  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><strong>Releases</strong></a>
+  |
+  <a href="CHANGELOG.md"><strong>Changelog</strong></a>
+  |
+  <a href="https://github.com/Arthurpendragon9876/DeepSync/issues"><strong>Issues</strong></a>
+  |
+  <a href="https://github.com/HuzaifaKhalid1311/DropSauce"><strong>Main branch (DropSauce)</strong></a>
 </p>
+
+---
 
 ## About
 
-**Yugen** is the Android app of the DeepSync project. It is free and open source, and it does not include any content: sources come from extensions and repositories that you add yourself.
+**DeepSync** is the project. Each platform gets its own app, with its own name:
 
-| App | Platform | Status | Download |
-| --- | --- | --- | --- |
-| [**Yugen**](android) | Android | Beta (stable 0.1.0 is also available) | [Releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true) |
-| [**ShinYomi**](https://github.com/Project-DeepSync/Shinyomi) | Linux, Windows, macOS | Stable (0.1.0) | [Releases](https://github.com/Project-DeepSync/Shinyomi/releases) |
+| App | Platform | Status |
+| --- | --- | --- |
+| **Yugen** | Android | Beta (0.1.0 is the stable release) |
+| **Shinkai** | Linux | Beta, in [`desktop/shinkai`](../desktop/shinkai) |
+| **Yomi** | Windows | Beta, in [`desktop/yomi`](../desktop/yomi) |
 
-**The desktop apps moved.** Shinkai (Linux) and Yomi (Windows) are no longer developed here. They were merged into **ShinYomi**, a single Rust app with a repository of its own, which has both looks built in. Their old releases stay on this repository's Releases page.
+This folder holds **Yugen**, the Android app. Shinkai and Yomi live next to it in the same DeepSync repository.
 
-Please give the repo a star if you like the project. It helps more people find it.
+Yugen is a fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSauce) by HuzaifaKhalid1311, which is the **main branch** this project is built on. On top of it, Yugen adds:
 
-## Screenshots
+- a rebuilt novel reader (scroll styles, presets, custom backgrounds, text-to-speech),
+- a redesigned Home with banner styles, switchable carousels and a live layout preview,
+- tracker matching that tells same-named titles apart, tracker details pages and a metadata source picker,
+- Sync Library and tracker synchronization across AniList, MyAnimeList and MangaBaka,
+- an anime watch page with notes, auto-picked streams and a Player settings page,
+- a pulse touch feedback instead of ripples, and a new Yugen identity.
 
-<p align="center">
-  <img src="android/assets/home_card_banner-preview.webp" alt="Yugen Home with the card banner" width="23%" />
-  <img src="android/assets/details_tracker_metadata-preview.webp" alt="Yugen Home with the panels banner" width="23%" />
-  <img src="android/assets/home_metadata_sheet-preview.webp" alt="Yugen metadata source picker" width="23%" />
-  <img src="android/assets/novel_listen_tts-preview.webp" alt="Yugen novel reader with text-to-speech" width="23%" />
-</p>
+The Android app installs as `com.kotatsu.deepsync` (debug builds add `.debug`, preview builds `.preview`), so it sits next to DropSauce rather than replacing it. See the [changelog](CHANGELOG.md) for everything that changed in each release.
 
-<p align="center">
-  <sub>Yugen (Android): Home (card banner) | Home (panels banner) | Metadata source | Novel reader with text-to-speech</sub>
-</p>
+## Screenshots\n\nLarge documentation preview images are omitted from this source archive to keep the Android project lightweight. The application assets and Android resources required to build the app remain included.\n\n## Highlights
+- Manga, webtoon, light-novel and anime reading in one app, including offline EPUB importing.
+- Multi-source extension engine supporting LNReader JS plugins and Tsundoku APK extensions.
+- Tracking with AniList, MyAnimeList and MangaBaka: best-match linking, a merged Sync Library and automatic synchronization where the furthest progress wins.
+- Material 3 Expressive design with a Home you can rearrange, and accent colours that follow your theme.
+- GitHub, Dropbox and WebDAV sync, local backup/restore and in-app updates, plus Kotatsu and Mihon backup restoration.
+- Free and open-source under the GPLv3 license.
 
-<p align="center">
-  <img src="android/assets/anime_player-preview.webp" alt="Yugen anime player" width="70%" />
-</p>
+<details>
+<summary><strong>Features</strong></summary>
 
-<p align="center">
-  <sub>Yugen (Android): anime player</sub>
-</p>
+- Comfortable manga, webtoon and novel reading with configurable reader behavior, haptics, zoom gestures and redesigned quick settings.
+- EPUB novel importing for offline reading.
+- Extensive extension ecosystem supporting native extensions, LNReader JS plugins and Tsundoku APK extensions.
+- Anime watching with a YouTube-style watch page, per-anime notes, auto-pick stream and a dedicated Player settings page.
+- Tracker integration with a tracking sheet, a status button on the details page and a progress editor.
+- Tracker details pages with synopsis, alternative titles, characters, staff, relations and recommendations.
+- Choose covers and info from the tracker or from the source.
+- Favorites, history, bookmarks, tracking, stats and categories to keep your library organized.
+- Mark as Completed, Not read or Not watched, also on linked trackers.
+- NSFW mode, genre filters and incognito mode, including for anime.
+- Home layout with banner styles, a switch for every carousel and a custom carousel from your Favourites categories.
+- Mode button with tap, pull and hold gestures.
+- GitHub, Dropbox and WebDAV sync for library, history, bookmarks, tracking, stats, settings and covers (Google Drive is off for now).
+- Local backup and restore system for moving or protecting your setup.
+- Android widgets for continue reading, favorites and reading stats.
+- PDF import support, converting PDFs into readable CBZ chapters.
+- App lock with biometric or device credential support.
+- Downloads for offline reading when a source supports it.
+- In-app updates, with APKs also published through GitHub Releases.
 
-## Highlights
+</details>
 
-- Manga, webtoon, light-novel and anime in one app, with tracker behaviour shared with the desktop app.
-- Tracking with AniList, MyAnimeList and MangaBaka. Progress is never moved backwards, so syncing twice or from two devices is safe.
-- Extension engine for Mihon, Tsundoku and Aniyomi APK extensions and LNReader JS plugins, EPUB import, GitHub, Dropbox and WebDAV sync, local backup and restore (Kotatsu, Mihon and Anikku backups), widgets and app lock.
-- Works with ShinYomi on desktop: favourites, categories, history and AniList links can travel between the two.
-- Free and open source under the GPLv3 license.
+## Install (Android)
 
-Full details, features and the project structure are in [`android/README.md`](android/README.md). The release history is in [`android/CHANGELOG.md`](android/CHANGELOG.md).
+1. Open the [Android releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true). Releases marked **Pre-release** are betas.
+2. Download the newest `Yugen` APK.
+3. Install it on a compatible Android device.
+4. Add your preferred source or extension repository, then start reading.
 
-## Install
+Android may ask you to allow installs from your browser or file manager. That is normal for APKs downloaded outside the Play Store.
 
-### Android (Yugen)
-
-1. Open the [Android releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true) and download the newest `Yugen` APK. Releases marked **Pre-release** are betas.
-2. Install it on an Android 8.0+ device. Android may ask you to allow installs from your browser or file manager. That is normal for APKs downloaded outside the Play Store.
-3. Open **Explore > Manage**, add an extension repository, install the extensions you want and start reading.
-
-### Desktop (ShinYomi)
-
-Download ShinYomi for Windows, macOS or Linux from the [ShinYomi releases](https://github.com/Project-DeepSync/Shinyomi/releases).
-
-## Backups between apps
-
-Yugen and ShinYomi use different backup formats. Favourites, categories and history can move between them (for titles that are tracked with AniList), and progress stays in step through AniList itself. ShinYomi can read a Yugen backup and write one that Yugen restores. The details and the limits are in [docs/BACKUP.md](docs/BACKUP.md).
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=Arthurpendragon9876%2FDeepSync&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Arthurpendragon9876/DeepSync&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Arthurpendragon9876/DeepSync&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Arthurpendragon9876/DeepSync&type=Date" />
- </picture>
-</a>
+Shinkai (Linux) and Yomi (Windows) have their own releases in the same repository.
 
 ## FAQ
 
-### What is the difference between DeepSync, Yugen and ShinYomi?
-> DeepSync is the project. Yugen is its Android app. ShinYomi is its desktop app for Linux, Windows and macOS, in [its own repository](https://github.com/Project-DeepSync/Shinyomi).
+### What is the difference between DeepSync and Yugen?
+> DeepSync is the project. Yugen is its Android app, Shinkai its Linux app and Yomi its Windows app.
 
-### What happened to Shinkai and Yomi?
-> They were merged into ShinYomi, which has both looks built in. They are no longer developed in this repository.
+### Does Yugen include manga, novels or anime?
+> No. Yugen does not include built-in content. Sources are provided through external libraries, JS plugins or repositories added by users.
 
-### Do the apps include manga, novels or anime?
-> No. They do not include any built-in content. Sources come from external extensions, plugins and repositories added by users.
-
-### Are they free?
-> Yes. All of them are free and open source under the GPLv3 license.
+### Is Yugen free?
+> Yes. Yugen is free and open source under the GPLv3 license.
 
 ### How do updates work?
-> Releases are published on GitHub, tagged `android-v...`. Download the newest one from the Releases page. Releases marked **Pre-release** are betas.
+> Release APKs are published on GitHub Releases. Install the latest APK from the Releases page, or update from inside the app where in-app updates are available.
 
 ### Can I contribute?
 > Yes. Pull requests for patches, fixes and new features are welcome.
 
-## Repository layout
+## Project structure
 
 ```plaintext
-DeepSync/
-├── android/           # Yugen: the Android app (Kotlin, Jetpack Compose, Gradle)
-├── docs/              # Documentation (backups, sync, glossary)
-└── .github/workflows/ # Android builds and tests
+app/src/main/
+├── kotlin/org/koitharu/kotatsu/
+│   ├── core/          # Shared database, network, parser, preferences, UI (including pulse touch feedback), and utility code
+│   ├── main/          # App entry points, main activity, splash, mode button and app-level screens
+│   ├── home/          # Home header, carousels, banner styles and Yugen preferences
+│   ├── reader/        # Manga and novel reader UI and reading behavior
+│   ├── details/       # Manga, novel and tracker details, chapters, metadata, and related services
+│   ├── metadata/      # Tracker/source metadata matching and metadata source picker
+│   ├── anime/         # Anime player, watch page, stream auto-pick and Player settings
+│   ├── explore/       # Browse and discovery screens
+│   ├── search/        # Search screens and search flows
+│   ├── favourites/    # Favorites and library-facing flows
+│   ├── history/       # Reading history and progress
+│   ├── download/      # Offline downloads and download queue
+│   ├── extensions/    # Extension browsing, JS plugins, and APK extension management
+│   ├── lnreader/      # LNReader JS plugin integration
+│   ├── mihon/         # Mihon & Tsundoku APK extension integration
+│   ├── backup/        # Local backup and restore
+│   ├── sync/          # Cloud sync backends (GitHub, Dropbox, WebDAV), data, domain, UI, and workers
+│   ├── scrobbling/    # Tracker integrations (AniList, MyAnimeList, MangaBaka), Sync Library and tracker sync
+│   ├── widget/        # Android home screen widgets
+│   └── settings/      # Settings screens and preferences
+└── res/
+    ├── drawable*/     # Icons, backgrounds, and app artwork
+    ├── layout*/       # XML screens, widgets, and reusable layouts
+    ├── mipmap*/       # Launcher icons
+    ├── values*/       # Strings, colors, themes, and translations
+    └── xml/           # Android XML configuration
 ```
 
-## GitHub Actions
+## Releasing
 
-Each Android build has its own workflow, and releases are tagged `android-v<version>`.
+Releases are built by the **Android release** workflow (Actions tab, *Run workflow*, enter a version such as `0.1.2` or `0.1.2-beta.1`). A version with a suffix is published as a **pre-release**; the tag is `android-v<version>`. The release notes come from the changelog files in this folder, not from git history:
 
-| Workflow | When it runs | Output |
-| --- | --- | --- |
-| `android-preview.yml` | manually | preview APK artifact |
-| `android-release.yml` | manually (enter a version such as `0.1.2-beta.1`) | GitHub release `android-v<version>` with the APK. A version with a suffix is published as a pre-release |
-| `backup-bridge-test.yml` | pull requests touching the backup converter | test run |
+1. Add a `## [x.y.z] - date` section to [`CHANGELOG.md`](CHANGELOG.md), or create `changelogs/vx.y.z.md`.
+2. Merge it to the branch you will run the workflow on (the workflow only appears in the Actions tab once it is on the default branch).
+3. Run the workflow with the same version. It uses `changelogs/vx.y.z.md` first, then the matching `CHANGELOG.md` section, and only falls back to the git log if neither exists.
 
 ## Contribute
 
+You can send a Pull Request for your patches, fixes, or new features here.
+
 1. Fork the repository.
 2. Create a focused branch for your change.
-3. Build and test: `cd android && ./gradlew :app:assembleDebug`. Desktop changes belong in the [ShinYomi repository](https://github.com/Project-DeepSync/Shinyomi).
-4. For user-visible Android changes, add a line to the unreleased section of `android/CHANGELOG.md`.
+3. Build locally from this folder with `./gradlew :app:assembleDebug`.
+4. Add a line to the unreleased section of `CHANGELOG.md` for user-visible changes.
 5. Open a Pull Request with a short explanation of what changed.
 
 Small fixes are welcome. Clear screenshots or short screen recordings are extra helpful for UI changes.
@@ -153,14 +167,24 @@ Small fixes are welcome. Clear screenshots or short screen recordings are extra 
 
 DeepSync exists because of the work already done by the open-source Android manga reader community.
 
-Special thanks to [DropSauce](https://github.com/HuzaifaKhalid1311/DropSauce) by HuzaifaKhalid1311, the main branch the Android app is built on, and to the original [Kotatsu](https://github.com/KotatsuApp/Kotatsu) developers, the [LNReader](https://github.com/LNReader/lnreader) developers and the [Mihon](https://github.com/mihonapp/mihon) developers and community for the ideas, code, source ecosystem and long-running maintenance work that helped shape projects like this.
+Special thanks to [DropSauce](https://github.com/HuzaifaKhalid1311/DropSauce) by HuzaifaKhalid1311, the main branch this project is built on, and to the original [Kotatsu](https://github.com/KotatsuApp/Kotatsu) developers, [LNReader](https://github.com/LNReader/lnreader) developers, and the [Mihon](https://github.com/mihonapp/mihon) developers/community for the ideas, code, source ecosystem, and long-running maintenance work that helped shape projects like this.
 
 ## License
 
 [![GNU GPLv3 Image](https://www.gnu.org/graphics/gplv3-127x51.png)](http://www.gnu.org/licenses/gpl-3.0.en.html)
 
+<div align="left">
+
 All programs from the DeepSync project are free, open-source programs under the GPL license. You may copy, distribute, and modify the software as long as you keep track of changes/dates in the source files. Any modifications to the software, including code licensed under the GPL (via a compiler), must also be provided under the GPL license.
+
+Yugen is a fork of DropSauce™ and keeps its GPLv3 license.
+
+</div>
 
 ## Disclaimer
 
-The developer(s) of this application do not have any affiliation with the content providers available. If there is any content, it is provided by external libraries added or imported by users; the applications themselves do not include any built-in content.
+<div align="left">
+
+The developer(s) of this application do not have any affiliation with the content providers available. If there is any content, it is provided by external libraries added or imported by users; the application itself does not include any built-in content.
+
+</div>

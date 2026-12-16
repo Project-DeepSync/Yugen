@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A titled horizontal row of posters. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:id="@+id/row_root"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical"
+	android:paddingBottom="14dp">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:layout_marginBottom="5dp"
+		android:orientation="horizontal"
+		android:paddingStart="16dp"
+		android:paddingEnd="8dp">
+
+		<TextView
+			android:id="@+id/text_title"
+            android:accessibilityHeading="true"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:ellipsize="end"
+			android:maxLines="1"
+			android:textAppearance="?attr/textAppearanceTitleLarge"
+			android:textStyle="bold"
+			tools:text="Continue on AniList" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/button_see_all"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/home_see_all" />
+
+	</LinearLayout>
+
+	<androidx.compose.ui.platform.ComposeView
+        android:id="@+id/shelf"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <org.koitharu.kotatsu.home.ui.PosterLoadingRow
+        android:id="@+id/progress"
+        android:layout_width="match_parent"
+        android:layout_height="210dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+</LinearLayout>

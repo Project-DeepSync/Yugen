@@ -1,0 +1,610 @@
+package org.koitharu.kotatsu.details.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.model.getTitle
+import org.koitharu.kotatsu.core.model.isLocal
+import org.koitharu.kotatsu.core.model.titleResId
+import org.koitharu.kotatsu.core.parser.favicon.faviconUri
+import org.koitharu.kotatsu.core.util.ext.isRemoteCoverUrl
+import org.koitharu.kotatsu.core.util.ext.mangaCoverDiskCacheKey
+import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
+import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
+import org.koitharu.kotatsu.details.data.MangaDetails
+import org.koitharu.kotatsu.details.ui.scrobbling.iconResId
+import org.koitharu.kotatsu.parsers.model.ContentRating
+import org.koitharu.kotatsu.parsers.model.Manga
+
+private val COVER_WIDTH = 158.dp
+private val COVER_HEIGHT = 236.dp
+private val COMPACT_COVER_WIDTH = 120.dp
+private val COMPACT_COVER_HEIGHT = 178.dp
+
+@Composable
+internal fun HeroSection(
+	centered: Boolean,
+	manga: Manga,
+	details: MangaDetails?,
+	sourceTitle: String?,
+	accent: Color,
+	imageLoader: ImageLoader,
+	coverUrl: String?,
+	coverRefreshes: Int,
+	favouriteLabel: String,
+	isFavourite: Boolean,
+	onFavouriteClick: () -> Unit,
+	/** Opens the alternatives screen to migrate this title to another source; null hides the button. */
+	onMigrateClick: (() -> Unit)? = null,
+	/** The tracker status button, drawn between Favourite and Migrate; null hides it. */
+	trackerButton: (@Composable () -> Unit)? = null,
+	actions: DetailsExpressiveActions,
+) {
+	val nsfwLabel = when (manga.contentRating) {
+		ContentRating.SUGGESTIVE -> "16+"
+		ContentRating.ADULT -> "18+"
+		else -> null
+	}
+	if (centered) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = SCREEN_PADDING),
+			horizontalAlignment = Alignment.CenterHorizontally,
+		) {
+			CoverCard(
+				manga = manga,
+				sourceManga = details?.sourceManga,
+				coverUrl = coverUrl,
+				coverRefreshes = coverRefreshes,
+				imageLoader = imageLoader,
+				modifier = Modifier
+					.width(COVER_WIDTH)
+					.height(COVER_HEIGHT),
+				corner = 24.dp,
+				nsfwLabel = null,
+				forceRefresh = details?.isLoaded == true,
+				actions = actions,
+			)
+			Spacer(Modifier.height(20.dp))
+			HeroTexts(centered = true, manga = manga, accent = accent, actions = actions)
+			Spacer(Modifier.height(16.dp))
+			StatPills(
+				centered = true,
+				showContentRating = true,
+				manga = manga,
+				sourceTitle = sourceTitle,
+				accent = accent,
+				imageLoader = imageLoader,
+				onSourceClick = { actions.onSourceClick(manga) },
+			)
+		}
+	} else {
+		Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CoverCard(
+                manga = manga, sourceManga = details?.sourceManga, coverUrl = coverUrl,
+                coverRefreshes = coverRefreshes, imageLoader = imageLoader,
+                modifier = Modifier.width(COMPACT_COVER_WIDTH).height(202.dp),
+                corner = 20.dp, nsfwLabel = nsfwLabel,
+                forceRefresh = details?.isLoaded == true, actions = actions,
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f).heightIn(min = 202.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                HeroTexts(centered = false, manga = manga, accent = accent, actions = actions)
+                Spacer(Modifier.height(10.dp))
+                StatPills(centered = false, showContentRating = false, manga = manga,
+                    sourceTitle = sourceTitle, accent = accent, imageLoader = imageLoader,
+                    onSourceClick = { actions.onSourceClick(manga) })
+                Spacer(Modifier.height(12.dp))
+                FavouriteMigrateRow(label = favouriteLabel, isFavourite = isFavourite, accent = accent,
+                    onFavouriteClick = onFavouriteClick, onMigrateClick = onMigrateClick,
+                    horizontalPadding = 0.dp, compact = true, trackerButton = trackerButton)
+            }
+        }
+	}
+}
+
+@Composable
+internal fun CoverCard(
+	manga: Manga,
+	/** The pristine manga, used to tell a source cover apart from a user override. */
+	sourceManga: Manga?,
+	coverUrl: String?,
+	/** Changes when a pull-to-refresh saved a new copy of the cover, so it is loaded again. */
+	coverRefreshes: Int,
+	imageLoader: ImageLoader,
+	modifier: Modifier,
+	corner: Dp,
+	nsfwLabel: String?,
+	forceRefresh: Boolean,
+	actions: DetailsExpressiveActions,
+) {
+	val ctx = LocalContext.current
+	Surface(
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else corner),
+		color = MaterialTheme.colorScheme.surfaceVariant,
+		border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .24f)),
+		shadowElevation = 8.dp,
+		modifier = modifier,
+	) {
+		// `manga` already has the user's override applied, so the shared `cover:$id` disk slot must be
+		// decided against the pristine manga - otherwise a custom cover is stored under the source
+		// cover's key and keeps showing in lists after the override is reverted.
+		val keyManga = sourceManga ?: manga
+		val isSourceCover = coverUrl == keyManga.coverUrl || coverUrl == keyManga.largeCoverUrl
+		val coverRequest = remember(coverUrl, manga.id, manga.source, keyManga, coverRefreshes) {
+			ImageRequest.Builder(ctx)
+				.data(coverUrl)
+				.crossfade(true)
+				.mangaSourceExtra(manga.source)
+				.stableMangaCoverKey(keyManga, coverUrl)
+				.build()
+		}
+		// Refresh the source cover even while an override hides it, so reverting shows the current
+		// one straight away instead of a stale copy.
+		// Not for extension covers: their fetcher caches by url like Mihon (a changed cover comes
+		// with a new url), so this only re-downloaded the same image on every open, competing with
+		// the details request. Like in Mihon, pulling the page down downloads them again instead.
+		val refreshUrl = if (isSourceCover) coverUrl else keyManga.coverUrl
+		if (forceRefresh && isRemoteCoverUrl(refreshUrl) && !manga.source.name.startsWith("MIHON_")) {
+			LaunchedEffect(manga.id, refreshUrl) {
+				imageLoader.enqueue(
+					ImageRequest.Builder(ctx)
+						.data(refreshUrl)
+						.mangaSourceExtra(manga.source)
+						.diskCacheKey(mangaCoverDiskCacheKey(manga.id))
+						.diskCachePolicy(CachePolicy.WRITE_ONLY)
+						.memoryCachePolicy(CachePolicy.DISABLED)
+						.networkCachePolicy(CachePolicy.ENABLED)
+						.build(),
+				)
+			}
+		}
+		Box(modifier = Modifier.fillMaxSize()) {
+			AsyncImage(
+				model = coverRequest,
+				imageLoader = imageLoader,
+				contentDescription = null,
+				contentScale = ContentScale.Crop,
+				modifier = Modifier
+					.fillMaxSize()
+					.clickable { actions.onCoverClick(manga) },
+			)
+			if (nsfwLabel != null) {
+				Surface(
+					shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp),
+					color = Color.Black.copy(alpha = 0.6f),
+					modifier = Modifier
+						.align(Alignment.BottomEnd)
+						.padding(6.dp),
+				) {
+					Text(
+						text = nsfwLabel,
+						style = MaterialTheme.typography.labelSmall,
+						fontWeight = FontWeight.Bold,
+						color = Color.White,
+						modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+					)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+internal fun HeroTexts(
+	centered: Boolean,
+	manga: Manga,
+	accent: Color,
+	actions: DetailsExpressiveActions,
+) {
+	val align = if (centered) TextAlign.Center else TextAlign.Start
+	Text(
+		text = manga.title,
+		style = if (centered) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
+		fontWeight = FontWeight.Bold,
+		color = MaterialTheme.colorScheme.onSurface,
+		textAlign = align,
+		maxLines = if (centered) 5 else 3,
+		overflow = TextOverflow.Ellipsis,
+		modifier = Modifier.clickable { actions.onTitleClick(manga.title) },
+	)
+	val altTitle = manga.altTitles.firstOrNull()?.takeIf { it.isNotBlank() }
+	if (altTitle != null) {
+		Spacer(Modifier.height(6.dp))
+		Text(
+			text = altTitle,
+			style = MaterialTheme.typography.bodyMedium,
+			color = MaterialTheme.colorScheme.onSurfaceVariant,
+			textAlign = align,
+			maxLines = 2,
+			overflow = TextOverflow.Ellipsis,
+		)
+	}
+	val authors = manga.authors.filter { it.isNotBlank() }
+	if (authors.isNotEmpty()) {
+		Spacer(Modifier.height(8.dp))
+		Text(
+			text = authors.joinToString(", "),
+			style = MaterialTheme.typography.labelLarge,
+			color = accent,
+			fontWeight = FontWeight.Medium,
+			textAlign = align,
+			maxLines = 2,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.clickable { actions.onAuthorClick(authors.first()) },
+		)
+	}
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun StatPills(
+	centered: Boolean,
+	showContentRating: Boolean,
+	manga: Manga,
+	sourceTitle: String?,
+	accent: Color,
+	imageLoader: ImageLoader,
+	onSourceClick: () -> Unit,
+) {
+	val ctx = LocalContext.current
+	FlowRow(
+		modifier = Modifier.fillMaxWidth(),
+		horizontalArrangement = if (centered) {
+			Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+		} else {
+			Arrangement.spacedBy(8.dp)
+		},
+		verticalArrangement = Arrangement.spacedBy(8.dp),
+	) {
+		val hasContentRating = showContentRating && (manga.contentRating == ContentRating.SUGGESTIVE || manga.contentRating == ContentRating.ADULT)
+		if (hasContentRating || manga.state != null || !manga.isLocal) {
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = if (centered) {
+					Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+				} else {
+					Arrangement.spacedBy(8.dp)
+				},
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				if (hasContentRating) {
+					when (manga.contentRating) {
+						ContentRating.SUGGESTIVE -> Pill(text = "16+", accent = accent)
+						ContentRating.ADULT -> Pill(text = "18+", accent = accent)
+					}
+				}
+				manga.state?.let { state ->
+					Pill(text = stringResource(state.titleResId), accent = accent)
+				}
+				if (!manga.isLocal) {
+					val srcText = sourceTitle?.takeUnless { it.isBlank() } ?: manga.source.getTitle(ctx)
+					val faviconRequest = remember(manga.source) {
+						ImageRequest.Builder(ctx)
+							.data(manga.source.faviconUri())
+							.mangaSourceExtra(manga.source)
+							.crossfade(true)
+							.build()
+					}
+					SourcePill(
+						text = srcText,
+						faviconRequest = faviconRequest,
+						imageLoader = imageLoader,
+						autoResize = !centered,
+						onClick = onSourceClick,
+						modifier = if (centered) Modifier else Modifier.weight(1f, fill = false),
+					)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+internal fun SourcePill(
+	text: String,
+	faviconRequest: ImageRequest,
+	imageLoader: ImageLoader,
+	autoResize: Boolean,
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	Surface(
+		shape = RoundedCornerShape(50),
+		color = MaterialTheme.colorScheme.surfaceContainerHigh,
+		modifier = modifier.clickable(onClick = onClick),
+	) {
+		Row(
+			modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+		) {
+			AsyncImage(
+				model = faviconRequest,
+				imageLoader = imageLoader,
+				contentDescription = null,
+				error = painterResource(R.drawable.ic_manga_source),
+				fallback = painterResource(R.drawable.ic_manga_source),
+				modifier = Modifier
+					.size(16.dp)
+					.clip(RoundedCornerShape(4.dp)),
+			)
+			val labelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
+			val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+			if (autoResize) {
+				AutoResizeText(
+					text = text,
+					color = contentColor,
+					baseStyle = labelStyle,
+					minTextSize = 9.sp,
+					modifier = Modifier.weight(1f, fill = false),
+				)
+			} else {
+				Text(
+					text = text,
+					style = labelStyle,
+					color = contentColor,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+		}
+	}
+}
+
+@Composable
+internal fun AutoResizeText(
+	text: String,
+	color: Color,
+	baseStyle: TextStyle,
+	minTextSize: TextUnit,
+	modifier: Modifier = Modifier,
+) {
+	val measurer = rememberTextMeasurer()
+	val density = LocalDensity.current
+	BoxWithConstraints(modifier) {
+		val maxWidthPx = with(density) { maxWidth.toPx() }
+		val fontSize = remember(text, maxWidthPx, baseStyle) {
+			var size = baseStyle.fontSize
+			if (maxWidthPx > 0f && size.isSp) {
+				while (size.value > minTextSize.value) {
+					val width = measurer.measure(
+						text = text,
+						style = baseStyle.copy(fontSize = size),
+						maxLines = 1,
+						softWrap = false,
+					).size.width
+					if (width <= maxWidthPx) break
+					size = (size.value - 1f).sp
+				}
+			}
+			size
+		}
+		Text(
+			text = text,
+			color = color,
+			style = baseStyle.copy(fontSize = fontSize),
+			maxLines = 1,
+			softWrap = false,
+			overflow = TextOverflow.Ellipsis,
+		)
+	}
+}
+
+@Composable
+internal fun FavouriteButton(
+	label: String,
+	isFavourite: Boolean,
+	accent: Color,
+	onClick: () -> Unit,
+	horizontalPadding: Dp = SCREEN_PADDING,
+	modifier: Modifier = Modifier,
+) {
+	Surface(
+		onClick = onClick,
+		shape = RoundedCornerShape(50),
+		color = if (isFavourite) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .14f),
+		modifier = modifier
+			.fillMaxWidth()
+			.padding(horizontal = horizontalPadding)
+			.height(52.dp),
+	) {
+		val contentColor = if (isFavourite) {
+			MaterialTheme.colorScheme.surface
+		} else {
+			MaterialTheme.colorScheme.onSurface
+		}
+		Row(
+			modifier = Modifier
+				.fillMaxSize()
+				.padding(horizontal = 10.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.Center,
+		) {
+			Icon(
+				painter = painterResource(if (isFavourite) R.drawable.ic_heart else R.drawable.ic_heart_outline),
+				contentDescription = null,
+				tint = contentColor,
+				modifier = Modifier.size(20.dp),
+			)
+			Spacer(Modifier.width(8.dp))
+			Text(
+				text = label,
+                modifier = Modifier.weight(1f, fill = false),
+				style = MaterialTheme.typography.titleSmall,
+				fontWeight = FontWeight.SemiBold,
+				color = contentColor,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+	}
+}
+
+/** The favourite button with a Migrate button beside it in the same style. */
+@Composable
+internal fun FavouriteMigrateRow(
+	label: String,
+	isFavourite: Boolean,
+	accent: Color,
+	onFavouriteClick: () -> Unit,
+	onMigrateClick: (() -> Unit)?,
+	horizontalPadding: Dp = SCREEN_PADDING,
+	/** Narrow layouts show Migrate as an icon only. */
+	compact: Boolean = false,
+	trackerButton: (@Composable () -> Unit)? = null,
+) {
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(horizontal = horizontalPadding),
+		horizontalArrangement = Arrangement.spacedBy(8.dp),
+	) {
+		FavouriteButton(
+			label = label,
+			isFavourite = isFavourite,
+			accent = accent,
+			onClick = onFavouriteClick,
+			horizontalPadding = 0.dp,
+			modifier = Modifier.weight(1f),
+		)
+		trackerButton?.invoke()
+		if (onMigrateClick != null) {
+			MigrateButton(accent = accent, showLabel = !compact, onClick = onMigrateClick)
+		}
+	}
+}
+
+@Composable
+internal fun MigrateButton(
+	accent: Color,
+	showLabel: Boolean,
+	onClick: () -> Unit,
+) {
+	val label = stringResource(R.string.migrate)
+	Surface(
+		onClick = onClick,
+		shape = RoundedCornerShape(50),
+		color = MaterialTheme.colorScheme.onSurface.copy(alpha = .14f),
+		modifier = Modifier
+			.height(52.dp)
+			.then(if (showLabel) Modifier else Modifier.width(52.dp))
+			.semantics { contentDescription = label },
+	) {
+		Row(
+			modifier = if (showLabel) {
+				Modifier
+					.fillMaxHeight()
+					.padding(horizontal = 18.dp)
+			} else {
+				Modifier.fillMaxSize()
+			},
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.Center,
+		) {
+			Icon(
+				painter = painterResource(R.drawable.ic_migrate),
+				contentDescription = null,
+				tint = MaterialTheme.colorScheme.onSurface,
+				modifier = Modifier.size(20.dp),
+			)
+			if (showLabel) {
+				Spacer(Modifier.width(8.dp))
+				Text(
+					text = label,
+					style = MaterialTheme.typography.titleSmall,
+					fontWeight = FontWeight.SemiBold,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 1,
+				)
+			}
+		}
+	}
+}
+
+/**
+ * A translucent squircle that shows where this title stands on the tracker (one of the six status icons, or a plus when it
+ * is not tracked yet) and opens the tracking sheet. Translucent, so the blurred cover shows through it.
+ */
+@Composable
+internal fun TrackerStatusButton(
+	info: org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo?,
+	onClick: () -> Unit,
+	size: Dp = 46.dp,
+) {
+	val label = stringResource(R.string.tracking)
+	val icon = info?.status?.iconResId ?: R.drawable.ic_add
+	val scheme = MaterialTheme.colorScheme
+	Surface(
+		onClick = onClick,
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 24.dp),
+		// No outline: a soft tonal fill blends into the card instead of sitting on it.
+		color = scheme.onSurface.copy(alpha = 0.10f),
+		modifier = Modifier
+			.size(size)
+			.semantics { contentDescription = label },
+	) {
+		Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+			Icon(
+				painter = painterResource(icon),
+				contentDescription = null,
+				tint = scheme.onSurfaceVariant,
+				modifier = Modifier.size(22.dp),
+			)
+		}
+	}
+}

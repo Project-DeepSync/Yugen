@@ -1,0 +1,61 @@
+package org.koitharu.kotatsu.favourites.data
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import org.koitharu.kotatsu.core.db.TABLE_FAVOURITE_CATEGORIES
+
+@Entity(tableName = TABLE_FAVOURITE_CATEGORIES)
+data class FavouriteCategoryEntity(
+	@PrimaryKey(autoGenerate = true)
+	@ColumnInfo(name = "category_id") val categoryId: Int,
+	@ColumnInfo(name = "created_at") val createdAt: Long,
+	@ColumnInfo(name = "sort_key") val sortKey: Int,
+	@ColumnInfo(name = "title") val title: String,
+	@ColumnInfo(name = "order") val order: String,
+	@ColumnInfo(name = "track") val track: Boolean,
+	@ColumnInfo(name = "download_new_chapters") val downloadNewChapters: Boolean,
+	@ColumnInfo(name = "show_in_lib") val isVisibleInLibrary: Boolean,
+	@ColumnInfo(name = "deleted_at") val deletedAt: Long,
+	/** Local id of the category this one is nested under; null = top level. */
+	@ColumnInfo(name = "parent_id") val parentId: Int? = null,
+	/** [org.koitharu.kotatsu.favourites.domain.CategoryUpdateInterval.key]; null = use the global schedule. */
+	@ColumnInfo(name = "update_interval") val updateInterval: String? = null,
+	/** [org.koitharu.kotatsu.favourites.domain.CategoryMediaTag] name; null = auto. */
+	@ColumnInfo(name = "media_tag") val mediaTag: String? = null,
+) {
+
+	override fun equals(other: Any?): Boolean {
+		if (this === other) return true
+		if (javaClass != other?.javaClass) return false
+
+		other as FavouriteCategoryEntity
+
+		if (categoryId != other.categoryId) return false
+		if (createdAt != other.createdAt) return false
+		if (sortKey != other.sortKey) return false
+		if (title != other.title) return false
+		if (order != other.order) return false
+		if (track != other.track) return false
+		if (downloadNewChapters != other.downloadNewChapters) return false
+		if (parentId != other.parentId) return false
+		if (updateInterval != other.updateInterval) return false
+		if (mediaTag != other.mediaTag) return false
+		return isVisibleInLibrary == other.isVisibleInLibrary
+	}
+
+	override fun hashCode(): Int {
+		var result = categoryId
+		result = 31 * result + createdAt.hashCode()
+		result = 31 * result + sortKey
+		result = 31 * result + title.hashCode()
+		result = 31 * result + order.hashCode()
+		result = 31 * result + track.hashCode()
+		result = 31 * result + downloadNewChapters.hashCode()
+		result = 31 * result + isVisibleInLibrary.hashCode()
+		result = 31 * result + (parentId ?: 0)
+		result = 31 * result + (updateInterval?.hashCode() ?: 0)
+		result = 31 * result + (mediaTag?.hashCode() ?: 0)
+		return result
+	}
+}

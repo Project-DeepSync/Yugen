@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Explore is one scrolling surface: the header (buttons, suggestions, the "Extensions" row with the
+     tabs) and below it a pager whose pages hold the manga / novel extensions. The pager is given the
+     height of the taller page (see ExploreFragment.updatePagerHeight), so the shorter list simply ends in
+     empty space and switching tabs never moves anything. The pages don't scroll themselves — this
+     NestedScrollView is the only scroller, which is what keeps the two sides in lockstep. -->
+<org.koitharu.kotatsu.core.ui.widgets.LoadingIndicatorSwipeRefreshLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/swipeRefreshLayout"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent">
+
+	<androidx.core.widget.NestedScrollView
+		android:id="@+id/scrollView"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:clipToPadding="false">
+
+	<LinearLayout
+		android:id="@+id/layout_content"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical">
+
+		<!-- Explore's top: the feed pill, filters / quick preferences / settings buttons and the Sources / Discover
+		     switch, drawn in Compose (ExploreHeader). Switching tabs hides one half and shows the other inside
+		     this same scroller. -->
+		<androidx.compose.ui.platform.ComposeView
+			android:id="@+id/exploreHeader"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<include
+			android:id="@+id/header"
+			layout="@layout/layout_explore_header"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<androidx.viewpager2.widget.ViewPager2
+			android:id="@+id/pager"
+			android:layout_width="match_parent"
+			android:layout_height="0dp" />
+
+		<androidx.compose.ui.platform.ComposeView
+			android:id="@+id/metadataCompose"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:visibility="gone" />
+
+		<!-- Catalogue tab: a lazy list / pager, so it gets a fixed height (set in ExploreFragment.sizeCatalogue)
+		     rather than wrap_content, which a scrolling child cannot have inside this scroller. -->
+		<org.koitharu.kotatsu.explore.ui.catalogue.TouchOwnerFrameLayout
+			android:id="@+id/catalogueHost"
+			android:layout_width="match_parent"
+			android:layout_height="600dp"
+			android:visibility="gone">
+
+			<androidx.compose.ui.platform.ComposeView
+				android:id="@+id/catalogueCompose"
+				android:layout_width="match_parent"
+				android:layout_height="match_parent" />
+
+		</org.koitharu.kotatsu.explore.ui.catalogue.TouchOwnerFrameLayout>
+
+	</LinearLayout>
+
+	</androidx.core.widget.NestedScrollView>
+
+</org.koitharu.kotatsu.core.ui.widgets.LoadingIndicatorSwipeRefreshLayout>
