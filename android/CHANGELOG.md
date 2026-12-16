@@ -12,6 +12,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - Backup & restore: **Restore from Kototoro/Usagi**, **Export for Kototoro** and **Export for Usagi**. Titles are re-keyed to the other app's ids and sources, tracker ids are renumbered, and anything the other app cannot open is counted and skipped.
 - Desktop (Yomi and Shinkai): *Import Android backup* also reads Kototoro and Usagi backups.
 
+## [0.1.6] - 2026-12-16
+
+**UI packs.** A new **Settings > Plugins** section swaps the whole look of the app. **Getsu**, a near-black editorial UI with a glass dock, joins the default **Yugen** UI. It installs over 0.1.5 and keeps your library.
+
+### Added
+
+- **Plugins** (UI, Fonts, Icons, Animation, System) with **UI packs** (Yugen, Getsu), eight app-wide **fonts**, four **navigation icon sets** (Material, Lucide, Phosphor, Tabler), a choice of **startup animation** (Terminal, Ring or off), **list animations**, and a **Performance mode** for slow phones.
+- Getsu: a Getsu colour theme, a navigation rail for wide screens and four home banners (Kinetic, Monolith, Bento, Cinema).
+- Home **shelf styles** (Multi-Browse, Uncontained, Hero-Aligned, Tonal Cards, Pill-Mask) and an **Edge** banner.
+- Episode previews (still, title, length) from public episode data, cached for seven days.
+
+### Changed
+
+- Settings are grouped into categories in every UI.
+- Home, Details, Explore, Favourites, the reader and the anime player were reworked for the new UI system.
+
+### Fixed
+
+- Migrating a title to another source can no longer hang: the old title is capped at 15 seconds, the new source at 45 seconds with a clear timeout message, and progress is carried over without refetching.
+
+Full notes: [changelogs/v0.1.6.md](changelogs/v0.1.6.md).
+
 ## [0.1.2] - 2026-11-22
 
 Stable release. It follows three betas (0.1.2-beta.1 to beta.3) and is meant for everyday use, but it is still young software: please report anything odd. If Android refuses to install it over an earlier version, uninstall once and restore from your backup or cloud sync.
