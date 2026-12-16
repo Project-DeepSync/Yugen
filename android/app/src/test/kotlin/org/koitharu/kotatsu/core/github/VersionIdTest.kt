@@ -47,7 +47,7 @@ class VersionIdTest {
 	fun testCurrentVersion() {
 		assertTrue(
 			BuildConfig.VERSION_NAME,
-			BuildConfig.VERSION_NAME.matches(Regex("""\d+\.\d+(\.\d+)?(-[A-Za-z]+\d+)?""")),
+			BuildConfig.VERSION_NAME.matches(Regex("""\d+\.\d+(\.\d+)?(-[A-Za-z]+\.?\d+)?""")),
 		)
 		val version = VersionId(BuildConfig.VERSION_NAME)
 		assertTrue(version.major >= 0)
