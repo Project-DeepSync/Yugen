@@ -1,0 +1,314 @@
+diff --git a/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt b/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt
+index 31ec17bcabecb3442b395665b62f2ed94375469e..05da5a80aa0ab055fb91a6dffcdfc3018a21cc16 100644
+--- a/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt
++++ b/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt
+@@ -162,7 +162,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
+ 			val items = if (raw.isNullOrEmpty()) {
+ 				listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.HISTORY, NavItem.EXPLORE)
+ 			} else {
+-				raw.mapNotNull { x -> NavItem.entries.find(x) }.ifEmpty { listOf(NavItem.EXPLORE) }
++				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED }.ifEmpty { listOf(NavItem.EXPLORE) }
+ 			}
+ 			return items.take(4)
+ 		}
+diff --git a/app/src/main/kotlin/org/koitharu/kotatsu/settings/nav/NavConfigViewModel.kt b/app/src/main/kotlin/org/koitharu/kotatsu/settings/nav/NavConfigViewModel.kt
+index 6a10558b82433afe1a896d6a6a13c37cf03b41f8..920b104a03c11165ac9627b96ff4337658ee056b 100644
+--- a/app/src/main/kotlin/org/koitharu/kotatsu/settings/nav/NavConfigViewModel.kt
++++ b/app/src/main/kotlin/org/koitharu/kotatsu/settings/nav/NavConfigViewModel.kt
+@@ -38,7 +38,7 @@ class NavConfigViewModel @Inject constructor(
+ 			snapshot.mapTo(this) {
+ 				NavItemConfigModel(it, getUnavailabilityHint(it))
+ 			}
+-			if (size < NavItem.entries.size) {
++			if (size < NavItem.entries.size - 2) {
+ 				add(NavItemAddModel(size < MainNavigationDelegate.MAX_ITEM_COUNT))
+ 			}
+ 		}
+@@ -52,7 +52,7 @@ class NavConfigViewModel @Inject constructor(
+ 
+ 	val availableItems
+ 		get() = items.value.let { snapshot ->
+-			NavItem.entries.filterNot { x -> x in snapshot }
++			NavItem.entries.filterNot { x -> x in snapshot || x == NavItem.FEED || x == NavItem.UPDATED }
+ 		}
+ 
+ 	fun reorder(fromPos: Int, toPos: Int) {
+diff --git a/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt
+index a68fa1c444878f563f1fd0fed7955f063a237a4d..09f57c789a535dc522d8f2464b01e32fa7b01e98 100644
+--- a/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt
++++ b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt
+@@ -232,7 +232,7 @@ class FeedFragment :
+ 	override fun onSecondaryButtonClick(tipView: TipView) = Unit
+ 
+ 	override fun onListHeaderClick(item: ListHeader, view: View) {
+-		router.openMangaUpdates()
++		// already on the Feed page
+ 	}
+ 
+ 	private fun onIsTrackerRunningChanged(isRunning: Boolean) {
+diff --git a/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedViewModel.kt b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedViewModel.kt
+index dc678b0c49817b07d09055b0183a3dba18a5ad1c..5246eb8c66944c3137643991445ca3b89dc6cd69 100644
+--- a/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedViewModel.kt
++++ b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedViewModel.kt
+@@ -135,7 +135,12 @@ class FeedViewModel @Inject constructor(
+ 	// Expansion is applied downstream, not inside the mapping above: mapListTo hits the database a few
+ 	// times per entry, so folding it into that combine made every expand/collapse tap re-query the
+ 	// whole feed before it could redraw.
+-	val content = combine(baseContent, expandedIds) { list, expanded ->
++	val query = MutableStateFlow("")
++
++	val content = combine(baseContent, expandedIds, query) { all, expanded, q ->
++		val matched = if (q.isBlank()) all else all.filter { it !is FeedItem || it.title.contains(q.trim(), ignoreCase = true) }
++		// drop date headers whose rows were all filtered out
++		val list = if (q.isBlank()) matched else matched.filterIndexed { i, m -> m !is ListHeader || matched.getOrNull(i + 1) is FeedItem }
+ 		if (expanded.isEmpty()) {
+ 			list
+ 		} else {
+diff --git a/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/AiringFragment.kt b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/AiringFragment.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..36f6b4871268f455964598a4453ccf216aee4d20
+--- /dev/null
++++ b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/AiringFragment.kt
+@@ -0,0 +1,133 @@
++package org.koitharu.kotatsu.tracker.ui.updates
++
++import android.os.Bundle
++import android.view.LayoutInflater
++import android.view.ViewGroup
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.lazy.*
++import androidx.compose.material3.*
++import androidx.compose.runtime.*
++import androidx.compose.ui.*
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.ComposeView
++import androidx.compose.ui.unit.dp
++import androidx.fragment.app.Fragment
++import coil3.compose.AsyncImage
++import dagger.hilt.android.AndroidEntryPoint
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import okhttp3.MediaType.Companion.toMediaType
++import okhttp3.OkHttpClient
++import okhttp3.Request
++import okhttp3.RequestBody.Companion.toRequestBody
++import org.json.JSONObject
++import org.koitharu.kotatsu.R
++import org.koitharu.kotatsu.core.nav.router
++import org.koitharu.kotatsu.core.network.BaseHttpClient
++import org.koitharu.kotatsu.settings.compose.DropSauceTheme
++import java.text.SimpleDateFormat
++import java.util.Calendar
++import java.util.Date
++import java.util.Locale
++import javax.inject.Inject
++
++private class Airing(val at: Long, val episode: Int, val title: String, val cover: String)
++
++/** This week's anime episodes from AniList, one day at a time. */
++@AndroidEntryPoint
++class AiringFragment : Fragment() {
++
++	@Inject
++	@BaseHttpClient
++	lateinit var httpClient: OkHttpClient
++
++	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
++		ComposeView(requireContext()).apply {
++			setContent { DropSauceTheme { Surface(Modifier.fillMaxSize()) { Schedule() } } }
++		}
++
++	@Composable
++	private fun Schedule() {
++		val days = remember {
++			List(7) { i ->
++				Calendar.getInstance().apply {
++					add(Calendar.DAY_OF_YEAR, i)
++					set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
++				}
++			}
++		}
++		var day by remember { mutableIntStateOf(0) }
++		var retry by remember { mutableIntStateOf(0) }
++		var failed by remember { mutableStateOf(false) }
++		var items by remember { mutableStateOf<List<Airing>?>(null) }
++		LaunchedEffect(day, retry) {
++			items = null
++			failed = false
++			try {
++				val start = days[day].timeInMillis / 1000
++				val end = (days[day].clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis / 1000
++				items = withContext(Dispatchers.IO) { load(start, end) }
++			} catch (e: CancellationException) {
++				throw e
++			} catch (e: Exception) {
++				failed = true
++			}
++		}
++		val dayFormat = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
++		val time = android.text.format.DateFormat.getTimeFormat(requireContext())
++		Column(Modifier.navigationBarsPadding()) {
++			LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++				items(7) { i ->
++					FilterChip(selected = day == i, onClick = { day = i }, label = { Text(dayFormat.format(days[i].time)) })
++				}
++			}
++			val list = items
++			when {
++				failed -> TextButton(onClick = { retry++ }, modifier = Modifier.padding(16.dp)) { Text(getString(R.string.try_again)) }
++				list == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
++				else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
++					items(list) { a ->
++						Row(
++							Modifier.fillMaxWidth().clickable { router.openSearch(a.title) },
++							horizontalArrangement = Arrangement.spacedBy(12.dp),
++							verticalAlignment = Alignment.CenterVertically,
++						) {
++							Text(time.format(Date(a.at * 1000)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(68.dp))
++							AsyncImage(a.cover, null, Modifier.size(48.dp, 68.dp).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
++							Column(Modifier.weight(1f)) {
++								Text(a.title, maxLines = 2, style = MaterialTheme.typography.titleSmall)
++								Text("EP ${a.episode}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
++							}
++						}
++					}
++				}
++			}
++		}
++	}
++
++	private fun load(start: Long, end: Long): List<Airing> {
++		val result = ArrayList<Airing>()
++		var page = 1
++		do {
++			val query = "{Page(page:$page,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:${start - 1},airingAt_lesser:$end,sort:TIME)" +
++				"{airingAt episode media{isAdult title{userPreferred} coverImage{medium}}}}}"
++			val body = JSONObject().put("query", query).toString().toRequestBody("application/json".toMediaType())
++			val request = Request.Builder().url("https://graphql.anilist.co").post(body).build()
++			val data = httpClient.newCall(request).execute().use { response ->
++				check(response.isSuccessful)
++				JSONObject(response.body!!.string()).getJSONObject("data").getJSONObject("Page")
++			}
++			val array = data.getJSONArray("airingSchedules")
++			for (i in 0 until array.length()) {
++				val o = array.getJSONObject(i)
++				val media = o.getJSONObject("media")
++				if (media.getBoolean("isAdult")) continue
++				result += Airing(o.getLong("airingAt"), o.getInt("episode"), media.getJSONObject("title").getString("userPreferred"), media.getJSONObject("coverImage").getString("medium"))
++			}
++		} while (data.getJSONObject("pageInfo").getBoolean("hasNextPage") && page++ < 4)
++		return result
++	}
++}
+diff --git a/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt
+index 4004a9afebf62d6c51e564011ecbe9f3eaa72b6d..5e03a2223ad5d2813304a91398ad7f709b5fc603 100644
+--- a/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt
++++ b/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt
+@@ -1,5 +1,91 @@
+ package org.koitharu.kotatsu.tracker.ui.updates
+ 
++import android.os.Bundle
++import android.view.Menu
++import android.view.MenuItem
++import android.view.ViewGroup
++import android.widget.TextView
++import androidx.appcompat.widget.PopupMenu
++import androidx.appcompat.widget.SearchView
++import androidx.appcompat.widget.Toolbar
++import androidx.core.view.MenuProvider
++import androidx.core.view.updateLayoutParams
++import androidx.fragment.app.commit
++import androidx.lifecycle.ViewModelProvider
++import org.koitharu.kotatsu.R
+ import org.koitharu.kotatsu.core.ui.FragmentContainerActivity
++import org.koitharu.kotatsu.tracker.ui.feed.FeedFragment
++import org.koitharu.kotatsu.tracker.ui.feed.FeedViewModel
+ 
+-class UpdatesActivity : FragmentContainerActivity(UpdatesFragment::class.java)
++/** The Feed page: opened by the Home bell, switching between Updates and Airing from the title dropdown. */
++class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
++
++	private var airing = false
++
++	override fun onCreate(savedInstanceState: Bundle?) {
++		super.onCreate(savedInstanceState)
++		airing = savedInstanceState?.getBoolean(KEY_AIRING) == true
++		supportActionBar?.setDisplayShowTitleEnabled(false)
++		viewBinding.collapsingToolbarLayout?.let {
++			it.isTitleEnabled = false
++			it.updateLayoutParams { height = ViewGroup.LayoutParams.WRAP_CONTENT }
++		}
++		val pill = TextView(this).apply {
++			setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
++			setPadding(24, 16, 24, 16)
++			text = label()
++			setOnClickListener { anchor ->
++				PopupMenu(context, anchor).apply {
++					menu.add(0, 0, 0, R.string.updates)
++					menu.add(0, 1, 1, R.string.airing)
++					setOnMenuItemClickListener { item ->
++						select(item.itemId == 1)
++						text = label()
++						true
++					}
++				}.show()
++			}
++		}
++		findViewById<Toolbar>(R.id.toolbar).addView(pill)
++		addMenuProvider(object : MenuProvider {
++			override fun onCreateMenu(menu: Menu, menuInflater: android.view.MenuInflater) {
++				if (airing) return
++				val search = SearchView(this@UpdatesActivity)
++				search.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
++					override fun onQueryTextSubmit(query: String?) = true
++					override fun onQueryTextChange(newText: String?): Boolean {
++						val feed = supportFragmentManager.findFragmentById(R.id.container) as? FeedFragment ?: return false
++						ViewModelProvider(feed)[FeedViewModel::class.java].query.value = newText.orEmpty()
++						return true
++					}
++				})
++				menu.add(android.R.string.search_go).setIcon(androidx.appcompat.R.drawable.abc_ic_search_api_material)
++					.setActionView(search)
++					.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW)
++			}
++
++			override fun onMenuItemSelected(menuItem: MenuItem) = false
++		})
++	}
++
++	override fun onSaveInstanceState(outState: Bundle) {
++		super.onSaveInstanceState(outState)
++		outState.putBoolean(KEY_AIRING, airing)
++	}
++
++	private fun label() = getString(if (airing) R.string.airing else R.string.updates) + "  \u25BE"
++
++	private fun select(value: Boolean) {
++		if (value == airing) return
++		airing = value
++		supportFragmentManager.commit {
++			setReorderingAllowed(true)
++			replace(R.id.container, if (value) AiringFragment::class.java else FeedFragment::class.java, null)
++		}
++		invalidateMenu()
++	}
++
++	private companion object {
++		const val KEY_AIRING = "airing"
++	}
++}
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index c0afad5f44fb712ba65bf1c038a52caa8181c276..563c2cf1960d4a2abad1a2e7b6e7fe0ffe94eb1b 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -136,6 +136,7 @@
+     <string name="favourites_category_empty">Empty category</string>
+     <string name="read_later">Read later</string>
+     <string name="updates">Updates</string>
++    <string name="airing">Airing</string>
+     <string name="updates_available">Updates available</string>
+     <string name="text_feed_holder_primary">Nothing new to read</string>
+     <string name="text_feed_holder">New chapters of what you are reading are shown here</string>
