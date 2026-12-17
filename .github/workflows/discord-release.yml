@@ -1,0 +1,80 @@
+name: Discord release announcement
+
+on:
+  # The release workflows publish with GITHUB_TOKEN, which never fires "on: release",
+  # so this follows those workflows instead.
+  workflow_run:
+    workflows: ["Android release", "Android patch release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to announce (empty = newest)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+          RUN_STARTED: ${{ github.event.workflow_run.run_started_at }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys, urllib.request
+
+          def api(path):
+              return json.loads(subprocess.check_output(["gh", "api", f"repos/{os.environ['REPO']}/{path}"]))
+
+          webhook = os.environ.get("WEBHOOK")
+          if not webhook:
+              sys.exit("::error::Add the DISCORD_WEBHOOK_URL repository secret")
+
+          if os.environ.get("TAG"):
+              release = api(f"releases/tags/{os.environ['TAG']}")
+          else:
+              published = [r for r in api("releases?per_page=20") if not r["draft"]]
+              if not published:
+                  sys.exit("::error::No published release found")
+              release = max(published, key=lambda r: r["published_at"])
+              # A release run that published nothing must not repeat an old announcement
+              if os.environ["EVENT"] == "workflow_run" and release["published_at"] < os.environ["RUN_STARTED"]:
+                  print("That run published no new release; nothing to announce")
+                  sys.exit(0)
+
+          notes = (release.get("body") or "No changelog provided.").replace("\r", "")
+          notes = re.sub(r"<!--.*?-->", "", notes, flags=re.S)
+          notes = re.sub("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]", "", notes).strip()
+
+          url = release["html_url"]
+          footer = f"\n\n[View the release on GitHub]({url})"
+          limit = 4096 - len(footer) - 4
+          if len(notes) > limit:
+              notes = notes[:limit].rsplit("\n", 1)[0] + "\n..."
+
+          payload = {
+              "allowed_mentions": {"parse": []},
+              "embeds": [{
+                  "title": (release["name"] or release["tag_name"])[:256],
+                  "url": url,
+                  "description": notes + footer,
+                  "color": 0x8B5CF6,
+                  "timestamp": release["published_at"],
+                  "footer": {"text": release["tag_name"]},
+              }],
+          }
+          request = urllib.request.Request(
+              webhook, data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json", "User-Agent": "release-announcer"})
+          urllib.request.urlopen(request, timeout=30)
+          print("Announced", release["tag_name"])
+          PY
