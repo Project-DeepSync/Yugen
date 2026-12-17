@@ -130,13 +130,13 @@ internal fun org.koitharu.kotatsu.databinding.DialogLibraryBinding.applyLibraryP
     searchCard.radius = if (getsu) 2f * density else 26f * density
     searchCard.cardElevation = 0f
     if (getsu) {
-        root.setBackgroundColor(0xFF070709.toInt())
-        searchCard.setCardBackgroundColor(0xFF101116.toInt())
+        root.setBackgroundColor(root.context.getThemeColor(com.google.android.material.R.attr.colorSurface))
+        searchCard.setCardBackgroundColor(root.context.getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer))
         editSearch.typeface = android.graphics.Typeface.MONOSPACE
-        editSearch.setTextColor(0xFFE8ECF4.toInt())
-        editSearch.setHintTextColor(0xFF9399A9.toInt())
+        editSearch.setTextColor(root.context.getThemeColor(com.google.android.material.R.attr.colorOnSurface))
+        editSearch.setHintTextColor(root.context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         tabs.setSelectedTabIndicatorColor(root.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
-        tabs.setTabTextColors(0xFF9399A9.toInt(), root.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+        tabs.setTabTextColors(root.context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant), root.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
     } else if (root.resources.configuration.uiMode and 48 == 32) {
         searchCard.setCardBackgroundColor(0x99252A38.toInt())
         searchCard.strokeColor = 0x55FFFFFF

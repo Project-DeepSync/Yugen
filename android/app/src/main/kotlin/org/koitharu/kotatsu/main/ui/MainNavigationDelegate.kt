@@ -63,6 +63,7 @@ class MainNavigationDelegate(
 	NavigationBarView.OnItemSelectedListener,
 	NavigationBarView.OnItemReselectedListener, View.OnClickListener {
 
+	private val headerMotion = TabHeaderMotion()
 	private val listeners = LinkedList<OnFragmentChangedListener>()
 	val navRailHeader = (navBar as? NavigationRailView)?.headerView?.let {
 		NavigationRailFabBinding.bind(it)
@@ -261,27 +262,19 @@ class MainNavigationDelegate(
 		val current = primaryFragment
 		val transaction = fragmentManager.beginTransaction()
 			.setReorderingAllowed(true)
-		// Favourites puts its category tabs into the activity's app bar, which makes the app bar taller
-		// and pushes the fragment container down by the tab strip's height. With a crossfade the still
-		// visible outgoing screen slides along with it, which reads as a flicker, so swap instantly here.
-		// Explore does the same by hiding the global search row (see MainActivity.adjustAppbar): the app bar
-		// changes height on the way in and out, which shoved the fading screens around mid-transition.
-		val changesAppbar = fragmentClass == FavouritesContainerFragment::class.java ||
-			current is FavouritesContainerFragment ||
-			fragmentClass == ExploreFragment::class.java ||
-			current is ExploreFragment
-		if (!changesAppbar) {
-			val slide = resolveTabTransition(current, itemId)
-			if (slide != TabTransition.NONE) {
-				transaction.setCustomAnimations(slide.enterAnimator, slide.exitAnimator)
-			} else {
-				transaction.setCustomAnimations(
-					R.anim.m3_fade_through_enter,
-					R.anim.m3_fade_through_exit,
-					R.anim.m3_fade_through_pop_enter,
-					R.anim.m3_fade_through_pop_exit,
-				)
-			}
+		val slide = resolveTabTransition(current, itemId)
+		val moveHeader = headerMotion.prepare(current, when (slide) {
+			TabTransition.LEFT -> 1
+			TabTransition.RIGHT -> -1
+			else -> 0
+		})
+		if (slide != TabTransition.NONE) {
+			// Home is full bleed. Keeping it in the resized list container during the exit
+			// would draw a cropped banner behind the incoming covers.
+			transaction.setCustomAnimations(
+				if (fragmentClass == FavouritesContainerFragment::class.java && navBar !is NavigationRailView) 0 else slide.enterAnimator,
+				if (current is HomeFragment) 0 else slide.exitAnimator,
+			)
 		}
 		if (current != null) {
 			transaction.hide(current)
@@ -316,6 +309,14 @@ class MainNavigationDelegate(
 			// frame is drawn (and while the fade-in is still near-transparent), so there's no visible jump.
 			shown.resetContentToTop()
 			onFragmentChanged(shown, fromUser = true)
+			moveHeader?.invoke(shown)
+			if (shown is FavouritesContainerFragment && !shown.isHidden) {
+				when (slide) {
+					TabTransition.LEFT -> shown.animateLibraryEntry(1)
+					TabTransition.RIGHT -> shown.animateLibraryEntry(-1)
+					else -> Unit
+				}
+			}
 		}
 		transaction.commit()
 		return true

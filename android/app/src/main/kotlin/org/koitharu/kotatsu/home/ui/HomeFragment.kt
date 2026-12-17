@@ -451,7 +451,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 
 	private fun applyHomeVisualTheme(binding: FragmentHomeBinding, c: HomeConfig) {
 		val getsu = c.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
-		val bg = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.BLACK
+		val bg = requireContext().getThemeColor(com.google.android.material.R.attr.colorSurface)
 		binding.root.setBackgroundColor(bg)
 		binding.scrollView.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
 		binding.swipeRefreshLayout.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
@@ -465,11 +465,11 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
 			requireContext(), if (getsu) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 		)
-		binding.header.headerMode.setTextColor(if (getsu) android.graphics.Color.rgb(232, 236, 244) else android.graphics.Color.WHITE)
+		binding.header.headerMode.setTextColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface) else android.graphics.Color.WHITE)
 		binding.header.headerMode.icon = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_expand_more)
 		binding.header.headerMode.iconTint = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
 		binding.header.headerMode.backgroundTintList = android.content.res.ColorStateList.valueOf(
-			if (getsu) android.graphics.Color.rgb(13, 14, 19) else android.graphics.Color.argb(102, 37, 42, 56),
+			if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.argb(102, 37, 42, 56),
 		)
 		binding.header.headerMode.strokeColor = android.content.res.ColorStateList.valueOf(
 			if (getsu) androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 100) else android.graphics.Color.argb(85, 255, 255, 255),
@@ -479,7 +479,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach { button ->
 			button.iconTint = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
 			button.backgroundTintList = android.content.res.ColorStateList.valueOf(
-				if (getsu) android.graphics.Color.rgb(13, 14, 19) else android.graphics.Color.TRANSPARENT,
+				if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.TRANSPARENT,
 			)
 			button.cornerRadius = (resources.displayMetrics.density * if (getsu) 3f else 20f).toInt()
 		}
@@ -487,7 +487,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			card.radius = resources.displayMetrics.density * if (getsu) 3f else 22f
 			card.strokeWidth = if (getsu) resources.displayMetrics.density.toInt() else 0
 			card.setStrokeColor(android.content.res.ColorStateList.valueOf(if (getsu) android.graphics.Color.rgb(48, 50, 58) else android.graphics.Color.TRANSPARENT))
-			card.setCardBackgroundColor(if (getsu) android.graphics.Color.rgb(13, 14, 19) else android.graphics.Color.TRANSPARENT)
+			card.setCardBackgroundColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.TRANSPARENT)
 		}
 		binding.heroAlt.cardRoot.apply {
 			radius = if (getsu) resources.displayMetrics.density * 4f else resources.displayMetrics.density * 28f
@@ -560,7 +560,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		val n = heroItems.size
 		if (n == 0) return
 		val main = heroItems[heroIndex % n]
-		(activity as? MainActivity)?.updateYugenCover(main.coverUrl)
+		if (!isHidden) (activity as? MainActivity)?.updateYugenCover(main.coverUrl)
 		val badge = main.badge ?: getString(R.string.home_trending_badge, (heroIndex % n) + 1)
 		val genre = main.genres.firstOrNull()?.uppercase().orEmpty()
 		if (config.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU) {

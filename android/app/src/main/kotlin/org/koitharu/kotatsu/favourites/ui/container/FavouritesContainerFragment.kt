@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -66,11 +67,20 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			binding.pager,
 			FavouritesTabConfigurationStrategy(pagerAdapter, viewModel, router),
 		).attach()
-		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
-            binding.tabs.setBackgroundColor(0xFF070709.toInt())
-            binding.tabs.setSelectedTabIndicatorColor(requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary))
-            binding.tabs.setTabTextColors(0xFF9399A9.toInt(), requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary))
-        }
+		binding.tabs.apply {
+			val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+			val d = resources.displayMetrics.density
+			setBackgroundColor(android.graphics.Color.TRANSPARENT)
+			setSelectedTabIndicator(android.graphics.drawable.GradientDrawable().apply {
+				setColor(accent)
+				cornerRadius = if (getsu) 0f else 2 * d
+				setSize(-1, (3 * d).toInt())
+			})
+			setSelectedTabIndicatorColor(accent)
+			isTabIndicatorFullWidth = false
+			setTabTextColors(context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant), accent)
+		}
         binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
 		binding.pager.addOnLayoutChangeListener(alignTabsToCovers)
 		binding.stubEmpty.setOnInflateListener(this)
@@ -84,7 +94,57 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.pager))
 	}
 
+	private var entryAnimation: android.animation.ValueAnimator? = null
+
+	// The category strip lives in the activity app bar, outside the pager. Move them as one unit.
+	internal fun animateLibraryEntry(direction: Int) {
+		val binding = viewBinding ?: return
+		finishLibraryEntry()
+		val distance = direction * 20f * resources.displayMetrics.density
+		fun render(t: Float) {
+			binding.tabs.alpha = t
+			binding.tabs.translationX = distance * (1f - t)
+			binding.root.alpha = t
+			binding.root.translationX = distance * (1f - t)
+		}
+		val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+			duration = 315L
+			interpolator = android.view.animation.PathInterpolator(.23f, 0f, .17f, 1f)
+			addUpdateListener { render(it.animatedFraction) }
+			addListener(object : android.animation.AnimatorListenerAdapter() {
+				override fun onAnimationEnd(animation: android.animation.Animator) {
+					render(1f)
+					entryAnimation = null
+				}
+			})
+		}
+		entryAnimation = animator
+		val deadline = android.os.SystemClock.uptimeMillis() + 160L
+		fun revealWhenReady() {
+			if (entryAnimation !== animator) return
+			binding.root.doOnPreDraw {
+				if (entryAnimation !== animator) return@doOnPreDraw
+				render(0f)
+				// Allow the first category to bind, but never hold up empty or slow libraries.
+				if (!binding.pager.isVisible || (recyclerView?.childCount ?: 0) > 0 ||
+					android.os.SystemClock.uptimeMillis() >= deadline) {
+					animator.start()
+				} else {
+					binding.root.postOnAnimation { revealWhenReady() }
+				}
+			}
+			binding.root.postInvalidateOnAnimation()
+		}
+		revealWhenReady()
+	}
+
+	private fun finishLibraryEntry() {
+		entryAnimation?.end()
+		entryAnimation = null
+	}
+
 	override fun onDestroyView() {
+		finishLibraryEntry()
 		detachTabsFromAppBar()
 		actionModeDelegate.removeListener(this)
 		super.onDestroyView()
@@ -94,6 +154,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 
 	override fun onHiddenChanged(hidden: Boolean) {
 		super.onHiddenChanged(hidden)
+		if (hidden) finishLibraryEntry()
 		if (!hidden) {
 			// This tab is kept alive across bottom-nav switches, so its category lists would retain
 			// their previous scroll. Reset every instantiated category page (the visible one plus any
@@ -163,7 +224,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		// The pager, not the page: pages slide sideways mid-swipe, the pager doesn't.
 		val coverStraightX = binding.pager.locationOnScreenX() + list.paddingLeft +
 			res.getDimensionPixelOffset(R.dimen.grid_spacing_outer) +
-			res.getDimensionPixelOffset(R.dimen.cover_corner_large)
+			(8 * res.displayMetrics.density).toInt()
 		// ponytail: clamped at 0; a label narrower than the tab's min width can't reach further left.
 		val padding = (coverStraightX - tabs.locationOnScreenX() - tabs.paddingLeft -
 			(firstTab.left - strip.paddingLeft) - label.left).coerceAtLeast(0)

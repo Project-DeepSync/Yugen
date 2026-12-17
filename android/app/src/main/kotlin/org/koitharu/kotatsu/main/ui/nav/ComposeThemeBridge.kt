@@ -28,23 +28,7 @@ fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme 
 		return Color(argb)
 	}
 
-	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
-        val ink = Color(0xFF070709)
-        val silver = Color(0xFFE8ECF4)
-        val muted = Color(0xFFA0A7B9)
-        return darkColorScheme(
-            primary = c(appcompatR.attr.colorPrimary, silver),
-            onPrimary = c(materialR.attr.colorOnPrimary, ink),
-            primaryContainer = c(materialR.attr.colorPrimaryContainer, muted),
-            onPrimaryContainer = c(materialR.attr.colorOnPrimaryContainer, silver), secondary = silver, onSecondary = ink,
-            secondaryContainer = Color(0xFF22242F), onSecondaryContainer = silver,
-            tertiary = Color(0xFFF5C451), onTertiary = ink, background = ink, onBackground = silver,
-            surface = ink, onSurface = silver, onSurfaceVariant = muted, surfaceVariant = Color(0xFF191B24),
-            surfaceContainerLowest = ink, surfaceContainerLow = Color(0xFF0A0B0F),
-            surfaceContainer = Color(0xFF0D0E13), surfaceContainerHigh = Color(0xFF14161D),
-            surfaceContainerHighest = Color(0xFF22242C), outline = Color(0xFF565966), outlineVariant = Color(0xFF30323C))
-    }
-    val base = if (isDark) darkColorScheme() else lightColorScheme()
+	val base = if (isDark) darkColorScheme() else lightColorScheme()
 	return base.copy(
 		primary = c(appcompatR.attr.colorPrimary, base.primary),
 		onPrimary = c(materialR.attr.colorOnPrimary, base.onPrimary),
@@ -56,7 +40,15 @@ fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme 
 		onSecondaryContainer = c(materialR.attr.colorOnSecondaryContainer, base.onSecondaryContainer),
 		tertiary = c(materialR.attr.colorTertiary, base.tertiary),
 		onTertiary = c(materialR.attr.colorOnTertiary, base.onTertiary),
+		background = c(materialR.attr.colorSurface, base.background),
+		onBackground = c(materialR.attr.colorOnSurface, base.onBackground),
 		surface = c(materialR.attr.colorSurface, base.surface),
+		surfaceVariant = c(materialR.attr.colorSurfaceVariant, base.surfaceVariant),
+		surfaceContainerLowest = c(materialR.attr.colorSurfaceContainerLowest, base.surfaceContainerLowest),
+		surfaceContainerLow = c(materialR.attr.colorSurfaceContainerLow, base.surfaceContainerLow),
+		surfaceBright = c(materialR.attr.colorSurfaceBright, base.surfaceBright),
+		surfaceDim = c(materialR.attr.colorSurfaceDim, base.surfaceDim),
+		surfaceTint = c(appcompatR.attr.colorPrimary, base.surfaceTint),
 		onSurface = c(materialR.attr.colorOnSurface, base.onSurface),
 		surfaceContainer = c(materialR.attr.colorSurfaceContainer, base.surfaceContainer),
 		surfaceContainerHigh = c(materialR.attr.colorSurfaceContainerHigh, base.surfaceContainerHigh),

@@ -18,6 +18,7 @@ fun mangaListItemAD(
 	{ inflater, parent -> ItemMangaListBinding.inflate(inflater, parent, false) },
 ) {
 
+	itemView.styleLibraryRow(binding.textViewTitle, detailed = false)
 	AdapterDelegateClickListenerAdapter(this, clickListener).attach(itemView)
 	if (titleClickListener != null) {
 		binding.textViewTitle.attachTitleClickToRead(itemView) { view ->

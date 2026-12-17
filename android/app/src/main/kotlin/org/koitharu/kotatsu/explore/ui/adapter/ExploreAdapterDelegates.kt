@@ -25,6 +25,8 @@ import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.util.ext.drawableStart
 import org.koitharu.kotatsu.core.util.ext.setTooltipCompat
 import org.koitharu.kotatsu.databinding.ItemExploreButtonsBinding
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import com.google.android.material.R as paletteR
 import org.koitharu.kotatsu.databinding.ItemExploreSourceGridBinding
 import org.koitharu.kotatsu.databinding.ItemExploreSourceListBinding
 import org.koitharu.kotatsu.databinding.ItemMangaCarouselBinding
@@ -48,10 +50,15 @@ fun exploreButtonsAD(
 	{ layoutInflater, parent -> ItemExploreButtonsBinding.inflate(layoutInflater, parent, false) },
 ) {
 
-	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
-        listOf(binding.buttonBookmarks, binding.buttonDownloads, binding.buttonLocal).forEach { it.cornerRadius = 0 }
-    }
-    binding.buttonBookmarks.setOnClickListener(clickListener)
+	val density = context.resources.displayMetrics.density
+	binding.root.setPadding(0, (10 * density).toInt(), 0, (8 * density).toInt())
+	listOf(binding.buttonBookmarks, binding.buttonDownloads, binding.buttonLocal).forEach {
+		it.styleSourceControl()
+		it.cornerRadius = ((if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 4 else 18) * density).toInt()
+		it.iconSize = (22 * density).toInt()
+		it.setTypeface(it.typeface, android.graphics.Typeface.BOLD)
+	}
+	binding.buttonBookmarks.setOnClickListener(clickListener)
 	binding.buttonDownloads.setOnClickListener(clickListener)
 	binding.buttonLocal.setOnClickListener(clickListener)
 }
@@ -164,8 +171,14 @@ fun exploreSourceListItemAD(
 	AdapterDelegateClickListenerAdapter(this, listener).attach(itemView)
 	binding.buttonWebsite.setOnClickListener { actionListener.onSourceWebsiteClick(item) }
 	binding.buttonSettings.setOnClickListener { actionListener.onSourceSettingsClick(item) }
-	val outerCornerSize = context.resources.getDimensionPixelSize(R.dimen.extension_action_button_size) / 2f
-	val innerCornerSize = 8f * context.resources.displayMetrics.density
+	binding.buttonWebsite.styleSourceControl()
+	binding.buttonSettings.styleSourceControl()
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val density = context.resources.displayMetrics.density
+	val outerCornerSize = if (getsu) 4f * density else context.resources.getDimensionPixelSize(R.dimen.extension_action_button_size) / 2f
+	val innerCornerSize = (if (getsu) 2f else 6f) * density
+	binding.textViewTitle.setTypeface(binding.textViewTitle.typeface, android.graphics.Typeface.BOLD)
+	binding.textViewSubtitle.setTextColor(context.getThemeColor(paletteR.attr.colorOnSurfaceVariant))
 	val iconPinned = ContextCompat.getDrawable(context, R.drawable.ic_pin_small)
 	var updateBadge: BadgeDrawable? = null
 
@@ -231,3 +244,17 @@ fun exploreSourceGridItemAD(
 
 internal fun sourceIconInsetPx(iconSizePx: Int, isNovel: Boolean): Int =
 	if (isNovel) iconSizePx / 10 else 0
+
+private fun com.google.android.material.button.MaterialButton.styleSourceControl() {
+	val surface = context.getThemeColor(paletteR.attr.colorSurface)
+	val ink = context.getThemeColor(paletteR.attr.colorOnSurface)
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val glass = !getsu && androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
+	val tint = if (getsu) context.getThemeColor(androidx.appcompat.R.attr.colorPrimary) else ink
+	val fill = if (glass) 0x80202634.toInt() else context.getThemeColor(paletteR.attr.colorSurfaceContainer)
+	backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
+	strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+	strokeColor = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, if (getsu) 76 else 38))
+	iconTint = android.content.res.ColorStateList.valueOf(tint)
+	setTextColor(ink)
+}

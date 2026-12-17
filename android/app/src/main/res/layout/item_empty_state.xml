@@ -12,8 +12,8 @@
 
 	<org.koitharu.kotatsu.core.image.CoilImageView
 		android:id="@+id/icon"
-		android:layout_width="192dp"
-		android:layout_height="192dp"
+		android:layout_width="144dp"
+		android:layout_height="144dp"
 		android:contentDescription="@null"
 		android:scaleType="fitCenter"
 		app:crossfadeEnabled="false"

@@ -7,6 +7,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import org.koitharu.kotatsu.reader.ui.readerFrost
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -126,21 +128,36 @@ internal fun MangaQuickSettings(
         enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
         exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(150)),
     ) {
+        val frost = org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost
+        val theme = MaterialTheme.colorScheme
+        val dark = theme.surface.luminance() < .5f
+        // The plain black panel needs the dark palette even in a light theme
+        val colors = if (!isGetsu && !frost && !dark) {
+            androidx.compose.material3.darkColorScheme(primary = theme.inversePrimary, surface = Color.Black)
+        } else {
+            theme
+        }
+        val glass = if (isGetsu) Modifier else Modifier.readerFrost(28.dp, dark, panel = true)
+        MaterialTheme(colorScheme = colors) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
+                .then(glass)
                 // Registers the panel as a touch target so taps and drags on its empty areas
                 // are consumed here instead of falling through to the reader pages behind it.
                 .pointerInput(Unit) { detectTapGestures { } },
             shape = RoundedCornerShape(if (isGetsu) 0.dp else 28.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = if (isGetsu) MaterialTheme.colorScheme.surface else Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             // No shadow: the overlay view is exactly as big as the panel, so a shadow gets cut
             // off at the view bounds and leaves sharp rectangular corners around the rounded shape.
             shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, if (isGetsu) MaterialTheme.colorScheme.primary.copy(alpha = .4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            // The frosted surface draws its own edge, and the black one has none
+            border = if (isGetsu) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .4f)) else null,
         ) {
             MangaQuickSettingsContent(mode, settings, viewModel, orientationHelper, callback, router, onDismiss)
+        }
         }
     }
 }
@@ -490,7 +507,11 @@ private fun MangaPillTabBar(
             shape = if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.95f),
             shadowElevation = if (isGetsu) 0.dp else 6.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            border = if (!isGetsu && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
+                null
+            } else {
+                androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            },
             modifier = Modifier
                 .widthIn(max = if (tabs.size > 2) 336.dp else 280.dp)
                 .fillMaxWidth()

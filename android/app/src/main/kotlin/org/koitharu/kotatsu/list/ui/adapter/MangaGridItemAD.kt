@@ -49,12 +49,18 @@ fun mangaGridItemAD(
 	val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
 	// Title scrim: a short, fairly dark fade of a dark shade of the theme accent, just tall enough
 	// for two lines of title, with its bottom corners matching the cover's rounding.
-	val darkAccent = ColorUtils.blendARGB(context.getThemeColor(appcompatR.attr.colorPrimary), Color.BLACK, 0.78f)
+	binding.textViewTitleOverlay.apply {
+		setTextColor(Color.WHITE)
+		setTypeface(typeface, android.graphics.Typeface.BOLD)
+		setShadowLayer(3f * density, 0f, density, 0x66000000)
+	}
+	val darkAccent = ColorUtils.blendARGB(context.getThemeColor(appcompatR.attr.colorPrimary), Color.BLACK, .93f)
 	binding.viewScrim.background = GradientDrawable(
 		GradientDrawable.Orientation.BOTTOM_TOP,
 		intArrayOf(
 			ColorUtils.setAlphaComponent(darkAccent, 0xF2),
-			ColorUtils.setAlphaComponent(darkAccent, 0xC0),
+			ColorUtils.setAlphaComponent(darkAccent, 0xAE),
+			ColorUtils.setAlphaComponent(darkAccent, 0x38),
 			ColorUtils.setAlphaComponent(darkAccent, 0x00),
 		),
 	).apply {

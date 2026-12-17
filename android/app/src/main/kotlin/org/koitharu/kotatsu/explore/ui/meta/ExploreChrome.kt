@@ -1,6 +1,12 @@
 package org.koitharu.kotatsu.explore.ui.meta
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.border
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +19,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.viewinterop.AndroidView
+import org.koitharu.kotatsu.core.ui.image.FaviconView
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -37,6 +44,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,50 +105,58 @@ fun ExploreHeader(
 	prefs: ExploreQuickPrefs,
 	catalogueFilters: org.koitharu.kotatsu.explore.ui.catalogue.CatalogueFilters,
 	actions: ExploreHeaderActions,
+	actionBounds: android.graphics.Rect,
 ) {
 	var showFilters by remember { mutableStateOf(false) }
 	var showCatalogueFilters by remember { mutableStateOf(false) }
 	var showQuickPrefs by remember { mutableStateOf(false) }
 	Column(
 		// 6dp on top mirrors Home's header row, so the two tabs' headers sit at the same height
-		modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
+		modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-			FeedPill(state.feed, tab, sources, actions)
-			Spacer(Modifier.weight(1f))
-			HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
-			if (tab == 1 && state.isAvailable) {
-				Box {
-					HeaderIcon(R.drawable.ic_filter_funnel, "Filters") { showFilters = true }
-					if (state.filters.activeCount() > 0) {
-						Box(
-							Modifier
-								.align(Alignment.TopEnd)
-								.padding(top = 8.dp, end = 8.dp)
-								.size(9.dp)
-								.clip(CircleShape)
-								.background(MaterialTheme.colorScheme.primary),
-						)
+			Box(Modifier.weight(1f)) { FeedPill(state.feed, tab, sources, actions) }
+			Row(
+				Modifier.height(44.dp).onGloballyPositioned {
+					val box = it.boundsInRoot()
+					actionBounds.set(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
+				}.headerPill().padding(horizontal = 5.dp),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
+				if (tab == 1 && state.isAvailable) {
+					Box {
+						HeaderIcon(R.drawable.ic_filter_funnel, "Filters") { showFilters = true }
+						if (state.filters.activeCount() > 0) {
+							Box(
+								Modifier
+									.align(Alignment.TopEnd)
+									.padding(top = 8.dp, end = 8.dp)
+									.size(9.dp)
+									.clip(CircleShape)
+									.background(MaterialTheme.colorScheme.primary),
+							)
+						}
 					}
 				}
-			}
-			if (tab == 2) {
-				Box {
-					HeaderIcon(R.drawable.ic_filter_funnel, "Catalogue filters") { showCatalogueFilters = true }
-					if (catalogueFilters.isActive) {
-						Box(
-							Modifier
-								.align(Alignment.TopEnd)
-								.padding(top = 8.dp, end = 8.dp)
-								.size(9.dp)
-								.clip(CircleShape)
-								.background(MaterialTheme.colorScheme.primary),
-						)
+				if (tab == 2) {
+					Box {
+						HeaderIcon(R.drawable.ic_filter_funnel, "Catalogue filters") { showCatalogueFilters = true }
+						if (catalogueFilters.isActive) {
+							Box(
+								Modifier
+									.align(Alignment.TopEnd)
+									.padding(top = 8.dp, end = 8.dp)
+									.size(9.dp)
+									.clip(CircleShape)
+									.background(MaterialTheme.colorScheme.primary),
+							)
+						}
 					}
 				}
+				HeaderIcon(R.drawable.ic_tune, "Quick preferences") { showQuickPrefs = true }
 			}
-			HeaderIcon(R.drawable.ic_tune, "Quick preferences") { showQuickPrefs = true }
 		}
 	}
 	if (showFilters) {
@@ -183,31 +200,49 @@ fun ExploreHeader(
 }
 
 @Composable
+private fun Modifier.headerPill(): Modifier {
+	val colors = MaterialTheme.colorScheme
+	val shape = RoundedCornerShape(if (isGetsu) 4.dp else 24.dp)
+	if (isGetsu || colors.surface.luminance() >= .5f) {
+		val stroke = if (isGetsu) colors.primary.copy(alpha = .3f) else colors.onSurface.copy(alpha = .15f)
+		return clip(shape).background(colors.surfaceContainer).border(1.dp, stroke, shape)
+	}
+	val context = LocalContext.current
+	val pill = remember(context) { context.getDrawable(R.drawable.bg_yugen_frost_pill)?.mutate() }
+	return clip(shape).drawBehind {
+		pill?.setBounds(0, 0, size.width.toInt(), size.height.toInt())
+		pill?.draw(drawContext.canvas.nativeCanvas)
+	}
+}
+
+@Composable
 private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
-	IconButton(onClick = onClick) {
+	IconButton(onClick = onClick, modifier = Modifier.size(42.dp)) {
 		Icon(
 			painter = painterResource(icon),
 			contentDescription = description,
-			tint = MaterialTheme.colorScheme.onSurface,
-			modifier = Modifier.size(22.dp),
+			tint = if (isGetsu) MaterialTheme.colorScheme.primary else if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color.White else MaterialTheme.colorScheme.onSurface,
+			modifier = Modifier.size(21.dp),
 		)
 	}
 }
 
 // ---- feed pill + menu ---------------------------------------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions) {
 	var expanded by remember { mutableStateOf(false) }
 	Box {
 		Surface(
 			onClick = { expanded = true },
-			shape = CircleShape,
-			// No fill: the pill reads as part of the page, like the "ANIME" pill on Home
+			modifier = Modifier.headerPill(),
+			shape = RoundedCornerShape(if (isGetsu) 4.dp else 24.dp),
 			color = Color.Transparent,
+			contentColor = MaterialTheme.colorScheme.onSurface,
 		) {
 			Row(
-				Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+				Modifier.height(42.dp).padding(start = 14.dp, end = 12.dp),
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
@@ -219,51 +254,77 @@ private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEnt
 				)
 				Text(
 					text = (when (tab) { 1 -> feed.label; 2 -> "Catalogue"; else -> "Sources" }).uppercase(),
+					modifier = Modifier.weight(1f, fill = false),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					fontSize = 12.sp,
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = FontWeight.ExtraBold,
-					letterSpacing = 1.sp,
+					letterSpacing = 0.5.sp,
 					color = MaterialTheme.colorScheme.onSurface,
 				)
 				Icon(
 					painter = painterResource(R.drawable.ic_expand_more),
 					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurface,
 					modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
 				)
 			}
 		}
-		DropdownMenu(
-			expanded = expanded,
-			onDismissRequest = { expanded = false },
-			shape = RoundedCornerShape(24.dp),
-			modifier = Modifier.width(300.dp),
-		) {
-			MenuHeader("Tracker feeds")
-			ExploreFeed.entries.forEach { option ->
-				val selected = tab == 1 && option == feed
-				FeedRow(
-					icon = FEED_ICONS.getValue(option),
-					title = option.label,
-					subtitle = option.subtitle,
-					selected = selected,
-					onClick = {
-						expanded = false
-						actions.onSelectFeed(option)
-					},
-				)
-			}
-			if (sources.isNotEmpty()) {
-				HorizontalDivider(Modifier.padding(vertical = 8.dp))
-				MenuHeader("Installed sources (${sources.size})")
-				Column(Modifier.height((sources.size.coerceAtMost(5) * 56).dp).verticalScroll(rememberScrollState())) {
-					sources.forEach { entry ->
-						SourceRow(entry) {
-							expanded = false
-							actions.onOpenSource(entry)
+		if (expanded) {
+			val colors = MaterialTheme.colorScheme
+			ModalBottomSheet(
+				onDismissRequest = { expanded = false },
+				sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+				shape = if (isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+				containerColor = colors.surface,
+				contentColor = colors.onSurface,
+			) {
+				LazyColumn(
+					Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+					contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
+				) {
+					item {
+						Text("Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+							modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+						MenuHeader("Tracker feeds")
+					}
+					items(ExploreFeed.entries.size) { index ->
+						val option = ExploreFeed.entries[index]
+						PickerRow(index, ExploreFeed.entries.size) {
+							FeedRow(FEED_ICONS.getValue(option), option.label, option.subtitle, tab == 1 && option == feed) {
+								expanded = false
+								actions.onSelectFeed(option)
+							}
+						}
+					}
+					if (sources.isNotEmpty()) {
+						item { MenuHeader("Installed sources (${sources.size})") }
+						items(sources.size) { index ->
+							val entry = sources[index]
+							PickerRow(index, sources.size) {
+								SourceRow(entry) {
+									expanded = false
+									actions.onOpenSource(entry)
+								}
+							}
 						}
 					}
 				}
 			}
 		}
+	}
+}
+
+@Composable
+private fun PickerRow(index: Int, count: Int, content: @Composable () -> Unit) {
+	val radius = if (isGetsu) 0.dp else 22.dp
+	val top = if (index == 0) radius else 0.dp
+	val bottom = if (index == count - 1) radius else 0.dp
+	val ink = MaterialTheme.colorScheme.onSurface
+	Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)).background(ink.copy(alpha = .05f))) {
+		if (index > 0) HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = ink.copy(alpha = .07f))
+		content()
 	}
 }
 
@@ -275,7 +336,7 @@ private fun MenuHeader(text: String) {
 		fontWeight = FontWeight.Bold,
 		letterSpacing = 1.sp,
 		color = MaterialTheme.colorScheme.onSurfaceVariant,
-		modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+		modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp),
 	)
 }
 
@@ -284,16 +345,14 @@ private fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolea
 	Row(
 		Modifier
 			.fillMaxWidth()
-			.padding(horizontal = 8.dp, vertical = 2.dp)
-			.clip(RoundedCornerShape(12.dp))
-			.background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+			.background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .06f) else Color.Transparent)
 			.clickable(onClick = onClick)
-			.padding(horizontal = 8.dp, vertical = 8.dp),
+			.padding(horizontal = 16.dp, vertical = 12.dp),
 		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(12.dp),
+		horizontalArrangement = Arrangement.spacedBy(14.dp),
 	) {
 		Box(
-			Modifier.size(32.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+			Modifier.size(40.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
@@ -309,7 +368,7 @@ private fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolea
 				subtitle,
 				style = MaterialTheme.typography.bodySmall,
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
-				maxLines = 1,
+				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 			)
 		}
@@ -324,25 +383,23 @@ private fun SourceRow(entry: ExploreSourceEntry, onClick: () -> Unit) {
 	Row(
 		Modifier
 			.fillMaxWidth()
-			.height(56.dp)
-			.padding(horizontal = 8.dp, vertical = 2.dp)
-			.clip(RoundedCornerShape(12.dp))
+			.height(60.dp)
 			.clickable(onClick = onClick)
-			.padding(horizontal = 8.dp),
+			.padding(horizontal = 16.dp),
 		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(12.dp),
+		horizontalArrangement = Arrangement.spacedBy(14.dp),
 	) {
-		Box(
-			Modifier.size(32.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-			contentAlignment = Alignment.Center,
-		) {
-			Text(
-				entry.title.firstOrNull()?.uppercase().orEmpty(),
-				style = MaterialTheme.typography.labelLarge,
-				fontWeight = FontWeight.Black,
-				color = MaterialTheme.colorScheme.onPrimaryContainer,
-			)
-		}
+		AndroidView(
+			factory = { FaviconView(it) },
+			modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))
+				.background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)).padding(5.dp),
+			update = { icon ->
+				if (icon.tag != entry.source) {
+					icon.tag = entry.source
+					icon.setImageAsync(entry.source)
+				}
+			},
+		)
 		Text(
 			entry.title,
 			style = MaterialTheme.typography.titleSmall,
@@ -383,7 +440,7 @@ private fun QuickPrefsSheet(
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+		shape = if (isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surface,
 	) {
 		Column(
@@ -406,6 +463,7 @@ private fun QuickPrefsSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					prefs.providers.forEach { provider ->
 						FilterChip(
+							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 							selected = provider == prefs.provider,
 							onClick = { actions.onProvider(provider) },
 							label = { Text(providerName(provider)) },
@@ -417,6 +475,7 @@ private fun QuickPrefsSheet(
 			PrefLabel("Explore shows")
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				FilterChip(
+					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 					selected = tab == 0,
 					onClick = {
 						actions.onSelectTab(0)
@@ -426,6 +485,7 @@ private fun QuickPrefsSheet(
 					leadingIcon = { Icon(painterResource(R.drawable.ic_explore_normal), null, Modifier.size(18.dp)) },
 				)
 				FilterChip(
+					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 					selected = tab == 1,
 					onClick = {
 						actions.onSelectTab(1)
@@ -435,6 +495,7 @@ private fun QuickPrefsSheet(
 					leadingIcon = { Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp)) },
 				)
 				FilterChip(
+					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 					selected = tab == 2,
 					onClick = {
 						actions.onSelectTab(2)
@@ -454,6 +515,7 @@ private fun QuickPrefsSheet(
 				PrefLabel("Catalogue sources")
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					FilterChip(
+						shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 						selected = prefs.catalogueSources.isEmpty(),
 						onClick = { actions.onCatalogueSources(emptySet()) },
 						label = { Text("Auto") },
@@ -461,6 +523,7 @@ private fun QuickPrefsSheet(
 					sources.forEach { entry ->
 						val name = entry.source.name
 						FilterChip(
+							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 							selected = name in prefs.catalogueSources,
 							onClick = {
 								val next = if (name in prefs.catalogueSources) prefs.catalogueSources - name else prefs.catalogueSources + name
@@ -483,6 +546,7 @@ private fun QuickPrefsSheet(
 						"off" to "Off",
 					).forEach { (value, label) ->
 						FilterChip(
+							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 							selected = prefs.catalogueAutoplay == value,
 							onClick = { actions.onCatalogueAutoplay(value) },
 							label = { Text(label) },
@@ -499,12 +563,14 @@ private fun QuickPrefsSheet(
 			PrefLabel("Layout")
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				FilterChip(
+					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 					selected = !isListView,
 					onClick = { actions.onSetListView(false) },
 					label = { Text("Grid") },
 					leadingIcon = { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(18.dp)) },
 				)
 				FilterChip(
+					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
 					selected = isListView,
 					onClick = { actions.onSetListView(true) },
 					label = { Text("List") },

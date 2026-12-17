@@ -17,6 +17,9 @@ object UiPackRuntime {
 	@Volatile var performance: Boolean = false; private set
 	@Volatile var startupAnimation: Boolean = true; private set
 
+	/** Frosted glass on the reader bar and quick settings; off means plain black. */
+	@Volatile var readerFrost: Boolean = true; private set
+
 	val isGetsu get() = look == UiLook.GETSU
 
 	fun refresh(settings: AppSettings) {
@@ -24,6 +27,7 @@ object UiPackRuntime {
 		font = settings.uiFont ?: settings.uiPack.defaultFont
 		navIconSet = settings.navIconSet
 		performance = settings.isPerformanceMode
+		readerFrost = settings.isReaderFrostEnabled
 		listAnimations = settings.isListAnimations && !performance
 		listAnimStyle = settings.listAnimStyle
 		startupAnimation = settings.isStartupAnimation && !performance

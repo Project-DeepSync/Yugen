@@ -102,6 +102,7 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 	var listAnim by remember { mutableStateOf(settings.isListAnimations) }
 	var listStyle by remember { mutableStateOf(settings.listAnimStyle) }
 	var perf by remember { mutableStateOf(settings.isPerformanceMode) }
+	var readerFrost by remember { mutableStateOf(settings.isReaderFrostEnabled) }
 	val accent = CategoryPalette.forKey("appearance")
 
 	SettingsScaffold {
@@ -117,6 +118,15 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 		when (tab) {
 			0 -> {
 				item { Hint(R.string.ds_pack_ui_intro) }
+				item {
+					SettingsGroup(title = stringResource(R.string.ds_reader_glass_group)) {
+						item { pos ->
+							ToggleRow(R.string.ds_reader_glass, R.string.ds_reader_glass_summary, readerFrost, pack != UiPack.GETSU, pos.shape) {
+								readerFrost = it; settings.isReaderFrostEnabled = it; UiPackRuntime.refresh(settings)
+							}
+						}
+					}
+				}
 				item {
 					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_ui)) {
 						UiPack.entries.forEach { p ->

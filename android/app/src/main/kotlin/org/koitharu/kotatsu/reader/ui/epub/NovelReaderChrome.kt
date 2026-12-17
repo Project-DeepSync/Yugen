@@ -79,6 +79,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import org.koitharu.kotatsu.reader.ui.ReaderDockPalette
+import org.koitharu.kotatsu.reader.ui.ReaderFrostLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
@@ -188,7 +192,7 @@ class NovelChromeState {
 }
 
 @Immutable
-internal class ChromeColors(
+internal data class ChromeColors(
 	val background: Color,
 	val surface: Color,
 	val surfaceVariant: Color,
@@ -337,9 +341,12 @@ private fun NovelTopBar(state: NovelChromeState, layout: NovelBarLayout) {
 		modifier = Modifier
 			.fillMaxWidth()
 			.onGloballyPositioned { state.setRegion("top", it.boundsInWindow()) },
-		color = Bar.background,
+		color = if (isGetsu) Bar.background else Color.Transparent,
+		contentColor = Bar.textPrimary,
 		shadowElevation = 0.dp,
 	) {
+		Box {
+		if (!isGetsu) ReaderFrostLayer(0.dp, Bar.background.luminance() < .5f, Modifier.matchParentSize())
 		Column {
 			Row(
 				modifier = Modifier
@@ -407,6 +414,7 @@ private fun NovelTopBar(state: NovelChromeState, layout: NovelBarLayout) {
 				trackColor = Bar.border.copy(alpha = 0.3f),
 			)
 		}
+		}
 	}
 }
 
@@ -439,16 +447,18 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 				exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(150)),
 			) {
 				Column {
-					NovelSettingsPanel(
-						state = state,
-						settings = settings,
-						onTtsEnabledChange = { ttsEnabled = it },
-						onDismiss = { state.settingsOpen = false },
-					)
+					ReaderSurfaceColors {
+						NovelSettingsPanel(
+							state = state,
+							settings = settings,
+							onTtsEnabledChange = { ttsEnabled = it },
+							onDismiss = { state.settingsOpen = false },
+						)
+					}
 					Spacer(Modifier.height(8.dp))
 				}
 			}
-			NovelBottomBarSurface(state, layout)
+			ReaderSurfaceColors { NovelBottomBarSurface(state, layout) }
 		}
 		// Round white Listen button floating above the bar; hidden while the settings panel is open
 		if (ttsEnabled && !showSettings) {
@@ -477,9 +487,31 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 	}
 }
 
+/** On the plain black surface (frosted glass off), a light theme needs light text and controls. */
+@Composable
+private fun ReaderSurfaceColors(content: @Composable () -> Unit) {
+	val colors = Bar
+	val black = !isGetsu && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost
+	val shown = if (black && colors.background.luminance() >= .5f) {
+		colors.copy(
+			background = Color.Black, surface = Color.Black,
+			surfaceVariant = Color(0xFF1C1C1C), surfaceElevated = Color(0xFF2A2A2A),
+			textPrimary = Color.White, textSecondary = Color(0xFFD0D0D0),
+			textMuted = Color(0xFFB0B0B0), textDisabled = Color(0xFF808080), border = Color(0xFF333333),
+		)
+	} else {
+		colors
+	}
+	CompositionLocalProvider(LocalChromeColors provides shown, content = content)
+}
+
 /** The floating bottom bar itself: the user's left buttons, the chapter slider (if on), then the right buttons. */
 @Composable
 private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayout) {
+	val colors = Bar
+	val palette = remember(colors) {
+		ReaderDockPalette(colors.background.toArgb(), colors.textPrimary.toArgb(), colors.accent.toArgb(), colors.onAccent.toArgb())
+	}
 	DisposableEffect(Unit) { onDispose { state.setRegion("bar", null) } }
 	Surface(
 		modifier = Modifier
@@ -487,12 +519,21 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
 			.height(BottomBarHeight + if (isGetsu) state.bottomInset else 0.dp)
 			.onGloballyPositioned { state.setRegion("bar", it.boundsInWindow()) },
 		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
-		color = Bar.surface,
+		color = Color.Transparent,
+		contentColor = Bar.textPrimary,
 		shadowElevation = 0.dp,
 	) {
+		val glass = if (isGetsu) {
+			Modifier.background(Brush.verticalGradient(listOf(Color(palette.top), Color(palette.bottom))))
+		} else {
+			Modifier
+		}
+		Box {
+		if (!isGetsu) ReaderFrostLayer(Bar.radius, colors.background.luminance() < .5f, Modifier.matchParentSize())
 		Row(
 			modifier = Modifier
 				.fillMaxSize()
+				.then(glass)
 				.padding(bottom = if (isGetsu) state.bottomInset else 0.dp)
 				.padding(horizontal = 10.dp),
 			horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -501,6 +542,7 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
 			layout.shownIn(ReaderBarSlot.BOTTOM_START).forEach { NovelControlButton(it, state, inBottomBar = true) }
 			if (layout.isSliderShown) {
 				CapsuleSlider(
+					rail = Color(palette.rail),
 					permille = state.progressPermille,
 					onSeek = { state.onSeekChapter(it) },
 					modifier = Modifier.weight(1f),
@@ -509,6 +551,7 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
 				Spacer(Modifier.weight(1f))
 			}
 			layout.shownIn(ReaderBarSlot.BOTTOM_END).forEach { NovelControlButton(it, state, inBottomBar = true) }
+		}
 		}
 	}
 }
@@ -640,13 +683,12 @@ private fun BarIconButton(
  * follows it instead of the reader's own progress, which lags behind.
  */
 @Composable
-private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun CapsuleSlider(rail: Color, permille: Int, onSeek: (Int) -> Unit, modifier: Modifier = Modifier) {
 	var drag by remember { mutableStateOf<Float?>(null) }
 	val seek by rememberUpdatedState(onSeek)
 	val fraction = (drag ?: (permille / 1000f)).coerceIn(0f, 1f)
-	val rail = Bar.surfaceVariant
-	val fill = if (isGetsu) Bar.accent else Bar.textPrimary
-	val dot = Bar.surface
+	val fill = Bar.accent
+	val dot = Bar.onAccent
 	// The capsule swells while a finger is on it, so touching it gives visible feedback
 	val swell = animateFloatAsState(if (drag != null) 1f else 0f, tween(160), label = "swell")
 	Canvas(
@@ -690,14 +732,14 @@ private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifi
 			drawRect(fill, Offset((x - w / 2).coerceIn(0f, size.width - w), center.y - 9.dp.toPx()), Size(w, 18.dp.toPx()))
 			return@Canvas
 		}
-		val railH = (16f + 6f * swell.value).dp.toPx()
+		val railH = (12f + 6f * swell.value).dp.toPx()
 		val top = (size.height - railH) / 2f
 		val radius = CornerRadius(railH / 2f, railH / 2f)
 		drawRoundRect(rail, Offset(0f, top), Size(size.width, railH), radius)
 		if (fraction > 0.002f) {
-			val fillW = (size.width * fraction).coerceAtLeast(railH)
+			val fillW = (size.width * fraction).coerceAtLeast(railH).coerceAtMost(size.width)
 			drawRoundRect(fill, Offset(0f, top), Size(fillW, railH), radius)
-			val dotR = 1.9.dp.toPx()
+			val dotR = 1.45.dp.toPx()
 			val pitch = 9.dp.toPx()
 			clipRect(left = 0f, top = top, right = fillW, bottom = top + railH) {
 				var x = 6.dp.toPx() + dotR
@@ -706,7 +748,7 @@ private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifi
 					x += pitch
 				}
 			}
-			val markW = 3.dp.toPx()
+			val markW = 3.dp.toPx().coerceAtMost(size.width)
 			val markX = (size.width * fraction - markW / 2f).coerceIn(0f, size.width - markW)
 			drawRoundRect(
 				fill.copy(alpha = 0.35f),
@@ -874,9 +916,14 @@ private fun NovelSettingsPanel(
 			.heightIn(max = 540.dp)
 			.onGloballyPositioned { state.setRegion("panel", it.boundsInWindow()) },
 		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
-		color = Bar.surface,
+		color = if (isGetsu) Bar.surface else Color.Transparent,
+		contentColor = Bar.textPrimary,
 		shadowElevation = 0.dp,
 	) {
+		Box {
+		if (!isGetsu) {
+			ReaderFrostLayer(Bar.radius, Bar.background.luminance() < .5f, Modifier.matchParentSize(), panel = true)
+		}
 		Column {
 			Box(
 				modifier = Modifier
@@ -925,6 +972,7 @@ private fun NovelSettingsPanel(
 			} else {
 				Spacer(Modifier.height(12.dp))
 			}
+		}
 		}
 	}
 	}
@@ -1655,10 +1703,10 @@ internal fun SliderRow(
 		val top = (size.height - railH) / 2f
 		val radius = CornerRadius(railH / 2f, railH / 2f)
 		drawRoundRect(rail, Offset(0f, top), Size(size.width, railH), radius)
-		val fillW = (size.width * fraction).coerceAtLeast(railH)
+		val fillW = (size.width * fraction).coerceAtLeast(railH).coerceAtMost(size.width)
 		drawRoundRect(fill, Offset(0f, top), Size(fillW, railH), radius)
 		drawCircle(endDot, 2.dp.toPx(), Offset(size.width - 10.dp.toPx(), size.height / 2f))
-		val markW = 3.dp.toPx()
+		val markW = 3.dp.toPx().coerceAtMost(size.width)
 		val markX = (size.width * fraction - markW / 2f).coerceIn(0f, size.width - markW)
 		drawRoundRect(
 			fill,

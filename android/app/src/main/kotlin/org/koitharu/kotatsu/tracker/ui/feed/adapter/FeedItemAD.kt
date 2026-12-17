@@ -31,11 +31,16 @@ fun feedItemAD(
 	{ inflater, parent -> ItemFeedBinding.inflate(inflater, parent, false) },
 ) {
 	val density = context.resources.displayMetrics.density
-	val cornerLarge = context.resources.getDimension(R.dimen.corner_large)
-	val cornerSmall = 4f * density
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val cornerLarge = if (getsu) 2f * density else 20f * density
+	val cornerSmall = if (getsu) 0f else 6f * density
 	val gapSeam = (3f * density).toInt()
 	val gapGroup = (12f * density).toInt()
-	val containerColor = context.getThemeColor(materialR.attr.colorSurfaceContainer, Color.DKGRAY)
+	val surface = context.getThemeColor(materialR.attr.colorSurfaceContainer, Color.DKGRAY)
+	val containerColor = surface
+	binding.textViewTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
+	binding.textViewTitle.setTypeface(binding.textViewTitle.typeface, android.graphics.Typeface.BOLD)
+	binding.buttonRead.iconSize = (30 * density).toInt()
 	val rippleColor = context.getThemeColor(android.R.attr.colorControlHighlight, Color.GRAY)
 
 	fun backgroundFor(position: FeedItem.GroupPosition): RippleDrawable {
@@ -58,7 +63,10 @@ fun feedItemAD(
 				}
 			}
 		}.build()
-		val fill = MaterialShapeDrawable(shape).apply { fillColor = ColorStateList.valueOf(containerColor) }
+		val fill = MaterialShapeDrawable(shape).apply {
+			fillColor = ColorStateList.valueOf(containerColor)
+			setStroke(density, androidx.core.graphics.ColorUtils.setAlphaComponent(context.getThemeColor(materialR.attr.colorOnSurface), 27))
+		}
 		val mask = MaterialShapeDrawable(shape).apply { fillColor = ColorStateList.valueOf(Color.WHITE) }
 		return RippleDrawable(ColorStateList.valueOf(rippleColor), fill, mask)
 	}

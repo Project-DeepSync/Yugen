@@ -11,15 +11,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.graphics.ColorUtils
-import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import com.google.android.material.R as materialR
 
 /**
  * The reader bar's progress control, drawn exactly like the novel reader's capsule: a rounded rail
- * that fills with the theme's text colour, dark dots inside the filled part and a thin marker at the
+ * that fills with the selected accent, dark dots inside the filled part and a thin marker at the
  * current position. The capsule swells while a finger is on it.
  *
  * It keeps the small part of the Material slider API the bar relied on (value, valueTo, stepSize,
@@ -114,10 +112,10 @@ class CapsuleSliderView @JvmOverloads constructor(
 	}
 
 	private fun applyColors() {
-		// The same colours the novel bar takes from the theme: Bar.surfaceVariant / textPrimary / surface
-		rail.color = context.getThemeColor(materialR.attr.colorSurfaceContainerHigh)
-		fill.color = context.getThemeColor(materialR.attr.colorOnSurface)
-		dots.color = context.getThemeColor(materialR.attr.colorSurfaceContainer)
+		val palette = ReaderDockPalette(context)
+		rail.color = palette.rail
+		fill.color = palette.accent
+		dots.color = palette.onAccent
 		halo.color = ColorUtils.setAlphaComponent(fill.color, (0.35f * 255).roundToInt())
 	}
 
@@ -140,7 +138,7 @@ class CapsuleSliderView @JvmOverloads constructor(
 		val width = trackWidth.toFloat()
 		if (width <= 0f) return
 		val centerY = paddingTop + (height - paddingTop - paddingBottom) / 2f
-		val railH = (16f + 6f * swell) * density
+		val railH = (12f + 6f * swell) * density
 		val top = centerY - railH / 2f
 		val radius = railH / 2f
 		val save = canvas.save()
@@ -148,17 +146,29 @@ class CapsuleSliderView @JvmOverloads constructor(
 			canvas.scale(-1f, 1f, this.width / 2f, centerY)
 		}
 		rail.alpha = if (isEnabled) 255 else 150
-		rect.set(left, top, left + width, top + railH)
-		canvas.drawRoundRect(rect, radius, radius, rail)
-
 		val range = valueTo - valueFrom
 		val fraction = if (isEnabled && range > 0f) ((value - valueFrom) / range).coerceIn(0f, 1f) else 0f
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+			val half = (2f + swell) * density
+			val position = left + width * fraction
+			canvas.drawRect(left, centerY - half, left + width, centerY + half, rail)
+			if (isEnabled) {
+				canvas.drawRect(left, centerY - half, position, centerY + half, fill)
+				val w = min(width, 4f * density)
+				val x = (position - w / 2f).coerceIn(left, left + width - w)
+				canvas.drawRect(x, centerY - 9 * density, x + w, centerY + 9 * density, fill)
+			}
+			canvas.restoreToCount(save)
+			return
+		}
+		rect.set(left, top, left + width, top + railH)
+		canvas.drawRoundRect(rect, radius, radius, rail)
 		if (fraction > 0.002f) {
-			val fillW = max(width * fraction, railH)
+			val fillW = min(width, max(width * fraction, railH))
 			rect.set(left, top, left + fillW, top + railH)
 			canvas.drawRoundRect(rect, radius, radius, fill)
 
-			val dotR = 1.9f * density
+			val dotR = 1.45f * density
 			val pitch = 9f * density
 			val clip = canvas.save()
 			canvas.clipRect(left, top, left + fillW, top + railH)
@@ -169,7 +179,7 @@ class CapsuleSliderView @JvmOverloads constructor(
 			}
 			canvas.restoreToCount(clip)
 
-			val markW = 3f * density
+			val markW = min(width, 3f * density)
 			val markX = (left + width * fraction - markW / 2f).coerceIn(left, left + width - markW)
 			rect.set(markX - 2f * density, centerY - 14f * density, markX + markW + 2f * density, centerY + 14f * density)
 			canvas.drawRoundRect(rect, 3.5f * density, 3.5f * density, halo)

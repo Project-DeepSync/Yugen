@@ -43,4 +43,7 @@
 	<string name="ds_group_personalisation">Personalisation</string>
 	<string name="ds_group_reading">Reading &amp; playback</string>
 	<string name="ds_group_general">General</string>
+	<string name="ds_reader_glass_group">Reader</string>
+	<string name="ds_reader_glass">Frosted glass in reader</string>
+	<string name="ds_reader_glass_summary">Blurred bar and quick settings. Off makes them plain black. Getsu keeps its own style.</string>
 </resources>

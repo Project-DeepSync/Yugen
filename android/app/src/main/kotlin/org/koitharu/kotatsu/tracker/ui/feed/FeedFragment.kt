@@ -46,6 +46,8 @@ import org.koitharu.kotatsu.tracker.ui.feed.adapter.FeedSwipeCallback
 import org.koitharu.kotatsu.tracker.ui.feed.model.FeedItem
 import javax.inject.Inject
 
+private const val SPINNER_TIMEOUT_MS = 8_000L
+
 @AndroidEntryPoint
 class FeedFragment :
 	BaseFragment<FragmentListBinding>(),
@@ -217,6 +219,8 @@ class FeedFragment :
 
 	override fun onRefresh() {
 		viewModel.update()
+		// A check already queued or running emits nothing new, so the pull spinner must not wait for one
+		hideSpinnerLater()
 	}
 
 	override fun onFilterOptionClick(option: ListFilterOption) = viewModel.toggleFilterOption(option)
@@ -235,8 +239,14 @@ class FeedFragment :
 		// already on the Feed page
 	}
 
+	private fun hideSpinnerLater() {
+		val layout = viewBinding?.swipeRefreshLayout ?: return
+		layout.postDelayed({ layout.isRefreshing = false }, SPINNER_TIMEOUT_MS)
+	}
+
 	private fun onIsTrackerRunningChanged(isRunning: Boolean) {
 		requireViewBinding().swipeRefreshLayout.isRefreshing = isRunning
+		if (isRunning) hideSpinnerLater()
 		requireActivity().invalidateMenu()
 	}
 

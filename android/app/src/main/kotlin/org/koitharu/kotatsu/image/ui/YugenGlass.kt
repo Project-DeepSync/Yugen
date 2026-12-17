@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.image.ui
 
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import android.graphics.*
 import android.graphics.drawable.ShapeDrawable
 import android.os.Build
@@ -8,11 +9,18 @@ import android.widget.ImageView
 import androidx.core.view.doOnLayout
 
 fun View.coverShade(stops: FloatArray, vararg opacity: Int) {
+    val surface = context.getThemeColor(com.google.android.material.R.attr.colorSurface)
+    // Keep the top scrim dark over artwork. Blend the lower fade into the actual page.
+    val colors = opacity.mapIndexed { index, alpha ->
+        val t = ((stops[index] - .52f) / .48f).coerceIn(0f, 1f)
+        val tint = androidx.core.graphics.ColorUtils.blendARGB(android.graphics.Color.BLACK, surface, t)
+        androidx.core.graphics.ColorUtils.setAlphaComponent(tint, alpha)
+    }.toIntArray()
     background = ShapeDrawable(android.graphics.drawable.shapes.RectShape()).apply {
         shaderFactory = object : ShapeDrawable.ShaderFactory() {
             override fun resize(width: Int, height: Int): Shader = LinearGradient(
                 0f, 0f, 0f, height.coerceAtLeast(1).toFloat(),
-                opacity.map { it shl 24 }.toIntArray(), stops, Shader.TileMode.CLAMP
+                colors, stops, Shader.TileMode.CLAMP
             )
         }
     }

@@ -20,6 +20,15 @@ fun listHeaderAD(
 ) = adapterDelegateViewBinding<ListHeader, ListModel, ItemHeaderBinding>(
 	{ inflater, parent -> ItemHeaderBinding.inflate(inflater, parent, false) },
 ) {
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	binding.textViewTitle.apply {
+		textSize = if (getsu) 14f else 18f
+		isAllCaps = getsu
+		letterSpacing = if (getsu) .055f else -.015f
+		setTypeface(typeface, android.graphics.Typeface.BOLD)
+		setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
+	}
+	binding.buttonMore.cornerRadius = ((if (getsu) 3 else 20) * context.resources.displayMetrics.density).toInt()
 	var badge: BadgeDrawable? = null
 	val defaultButtonMinHeight = binding.buttonMore.minHeight
 	val defaultButtonMinimumHeight = binding.buttonMore.minimumHeight

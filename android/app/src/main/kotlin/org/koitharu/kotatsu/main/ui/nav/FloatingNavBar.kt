@@ -169,7 +169,7 @@ private const val WALL_RELEASE_DURATION_MS = 480
 private const val TAP_MIN_DURATION_MS = 350
 private const val TAP_MAX_DURATION_MS = 400
 private const val TAP_PER_TILE_MS = 16f
-private const val TAP_LABEL_SWAP_PROGRESS = 0.36f
+private const val TAP_LABEL_SWAP_PROGRESS = 0.16f
 private const val DRAG_FOLLOW_RATE = 16f
 private const val WALL_FOLLOW_RATE = 14f
 private const val MAX_WALL_SQUISH_Y = 0.045f
@@ -1332,9 +1332,25 @@ internal fun NavIcon(
 	tint: () -> Color,
 	modifier: Modifier = Modifier,
 ) {
+	val emphasis = animateFloatAsState(
+		targetValue = if (selected) 1f else 0f,
+		animationSpec = spring(dampingRatio = .78f, stiffness = 380f),
+		label = "Tab icon emphasis",
+	)
 	val lastTint = remember { intArrayOf(0) }
 	AndroidView(
-		modifier = modifier,
+		modifier = modifier.graphicsLayer {
+			val amount = emphasis.value
+			val pulse = 4f * amount * (1f - amount)
+			scaleX = .96f + .08f * amount + .09f * pulse
+			scaleY = .96f + .08f * amount + .14f * pulse
+			translationY = -2.dp.toPx() * pulse
+			rotationZ = when (resId) {
+				R.drawable.ic_explore_selector -> -24f * pulse
+				R.drawable.ic_history_selector -> 15f * pulse
+				else -> 0f
+			}
+		},
 		factory = { ctx ->
 			ImageView(ctx).apply {
 				scaleType = ImageView.ScaleType.FIT_CENTER
@@ -1347,11 +1363,7 @@ internal fun NavIcon(
 			}
 		},
 		update = { iv ->
-			val targetResId = when {
-				resId == R.drawable.ic_explore_selector && selected -> R.drawable.ic_explore_checked
-				resId == R.drawable.ic_explore_selector -> R.drawable.ic_explore_normal
-				else -> resId
-			}
+			val targetResId = resId
 			val resourceChanged = iv.tag != targetResId
 			if (resourceChanged) {
 				iv.setImageResource(targetResId)

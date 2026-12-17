@@ -1950,6 +1950,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		set(value) = prefs.edit { putEnumValue(KEY_LIST_ANIM_STYLE, value) }
 
 	/** One switch for slow phones: no bar blur, list animations or startup animation. */
+	var isReaderFrostEnabled: Boolean
+		get() = prefs.getBoolean("reader_frosted_glass", true)
+		set(value) = prefs.edit { putBoolean("reader_frosted_glass", value) }
+
 	var isPerformanceMode: Boolean
 		get() = prefs.getBoolean(KEY_PERFORMANCE_MODE, false)
 		set(value) = prefs.edit { putBoolean(KEY_PERFORMANCE_MODE, value) }

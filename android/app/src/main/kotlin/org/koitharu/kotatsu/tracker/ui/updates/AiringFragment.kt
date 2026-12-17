@@ -4,6 +4,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -46,7 +51,7 @@ class AiringFragment : Fragment() {
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
 		ComposeView(requireContext()).apply {
-			setContent { DropSauceTheme { Surface(Modifier.fillMaxSize()) { Schedule() } } }
+			setContent { DropSauceTheme { Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { Schedule() } } }
 		}
 
 	@Composable
@@ -78,27 +83,35 @@ class AiringFragment : Fragment() {
 		}
 		val dayFormat = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
 		val time = android.text.format.DateFormat.getTimeFormat(requireContext())
-		Column(Modifier.navigationBarsPadding()) {
+		val colors = MaterialTheme.colorScheme
+		val tile = RoundedCornerShape(if (isGetsu) 2.dp else 20.dp)
+		Column(Modifier.navigationBarsPadding().padding(top = 8.dp)) {
 			LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				items(7) { i ->
-					FilterChip(selected = day == i, onClick = { day = i }, label = { Text(dayFormat.format(days[i].time)) })
+					FilterChip(shape = RoundedCornerShape(if (isGetsu) 3.dp else 22.dp),
+						colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primary,
+							selectedLabelColor = colors.onPrimary, containerColor = colors.surfaceContainer),
+						selected = day == i, onClick = { day = i }, label = { Text(dayFormat.format(days[i].time)) })
 				}
 			}
 			val list = items
 			when {
 				failed -> TextButton(onClick = { retry++ }, modifier = Modifier.padding(16.dp)) { Text(getString(R.string.try_again)) }
 				list == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+				list.isEmpty() -> Text(getString(R.string.nothing_found), Modifier.padding(20.dp), color = colors.onSurfaceVariant)
 				else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 					items(list) { a ->
 						Row(
-							Modifier.fillMaxWidth().clickable { router.openSearch(a.title) },
+							Modifier.fillMaxWidth().clip(tile).background(colors.surfaceContainer)
+								.border(1.dp, colors.onSurface.copy(alpha = .10f), tile)
+								.clickable { router.openSearch(a.title) }.padding(12.dp),
 							horizontalArrangement = Arrangement.spacedBy(12.dp),
 							verticalAlignment = Alignment.CenterVertically,
 						) {
-							Text(time.format(Date(a.at * 1000)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(68.dp))
-							AsyncImage(a.cover, null, Modifier.size(48.dp, 68.dp).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
+							Text(time.format(Date(a.at * 1000)), color = colors.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(68.dp))
+							AsyncImage(a.cover, null, Modifier.size(52.dp, 74.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
 							Column(Modifier.weight(1f)) {
-								Text(a.title, maxLines = 2, style = MaterialTheme.typography.titleSmall)
+								Text(a.title, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
 								Text("EP ${a.episode}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
 							}
 						}

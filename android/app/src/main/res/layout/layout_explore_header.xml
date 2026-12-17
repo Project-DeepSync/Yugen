@@ -9,7 +9,7 @@
 	android:id="@+id/layout_explore_header"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
-	android:background="?android:attr/colorBackground"
+	android:background="@android:color/transparent"
 	android:orientation="vertical">
 
 	<androidx.recyclerview.widget.RecyclerView
@@ -41,6 +41,8 @@
 				android:ellipsize="end"
 				android:singleLine="true"
 				android:text="@string/extensions"
+				android:textStyle="bold"
+				android:textSize="16sp"
 				android:textAppearance="?textAppearanceTitleSmall" />
 
 		</FrameLayout>
@@ -49,7 +51,7 @@
 			android:layout_width="0dp"
 			android:layout_height="48dp"
 			android:layout_weight="1"
-			android:background="@drawable/bg_explore_kind_rail">
+			android:background="@null">
 
 			<com.google.android.material.tabs.TabLayout
 				android:id="@+id/tabs_kind"
@@ -74,6 +76,9 @@
 				android:gravity="center"
 				android:textAppearance="?textAppearanceLabelLarge"
 				android:textColor="?attr/colorPrimary"
+				android:textStyle="bold"
+				android:textAllCaps="true"
+				android:textSize="12sp"
 				tools:text="Anime" />
 
 		</FrameLayout>

@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.tracker.work
 
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -141,7 +143,9 @@ class TrackWorker @AssistedInject constructor(
 							for (track in sourceTracks) {
 								send(
 									runCatchingCancellable {
-										checkNewChaptersUseCase.invoke(track)
+										// A source that never answers must not keep the whole check running forever
+										withTimeoutOrNull(CHECK_TIMEOUT_MS) { checkNewChaptersUseCase.invoke(track) }
+											?: throw IOException("Update check timed out")
 									}.getOrElse { error ->
 										MangaUpdates.Failure(
 											manga = track.manga,
@@ -386,6 +390,7 @@ class TrackWorker @AssistedInject constructor(
 		const val TAG = "tracking"
 		const val TAG_ONESHOT = TAG_ONESHOT_VALUE
 		const val MAX_PARALLELISM = 6
+		const val CHECK_TIMEOUT_MS = 90_000L
 		val BATCH_SIZE = if (BuildConfig.DEBUG) 20 else 46
 		const val SETTINGS_ACTION_CODE = 5
 	}

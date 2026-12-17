@@ -4,7 +4,10 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.ViewGroup
-import android.widget.TextView
+import android.content.res.ColorStateList
+import com.google.android.material.button.MaterialButton
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
@@ -17,7 +20,7 @@ import org.koitharu.kotatsu.core.ui.FragmentContainerActivity
 import org.koitharu.kotatsu.tracker.ui.feed.FeedFragment
 import org.koitharu.kotatsu.tracker.ui.feed.FeedViewModel
 
-/** The Feed page: opened by the Home bell, switching between Updates and Airing from the title dropdown. */
+/** The Feed page: opened by the Home bell, tap to switch destinations, hold to choose. */
 class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
 
 	private var airing = false
@@ -30,23 +33,41 @@ class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
 			it.isTitleEnabled = false
 			it.updateLayoutParams { height = ViewGroup.LayoutParams.WRAP_CONTENT }
 		}
-		val pill = TextView(this).apply {
-			setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
-			setPadding(24, 16, 24, 16)
-			text = label()
-			setOnClickListener { anchor ->
-				PopupMenu(context, anchor).apply {
-					menu.add(0, 0, 0, R.string.updates)
-					menu.add(0, 1, 1, R.string.airing)
-					setOnMenuItemClickListener { item ->
-						select(item.itemId == 1)
-						text = label()
-						true
-					}
-				}.show()
-			}
+		val toolbar = findViewById<Toolbar>(R.id.toolbar)
+		val pill = layoutInflater.inflate(R.layout.view_updates_switch, toolbar, false) as MaterialButton
+		val density = resources.displayMetrics.density
+		val accent = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+		val getsu = UiPackRuntime.isGetsu
+		val surface = getThemeColor(com.google.android.material.R.attr.colorSurface)
+		val dark = androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
+		val ink = surface
+		viewBinding.root.setBackgroundColor(ink)
+		appBar.setBackgroundColor(ink)
+		toolbar.setBackgroundColor(ink)
+		if (getsu || !dark) {
+			pill.cornerRadius = ((if (getsu) 4 else 24) * density).toInt()
+			pill.setTextColor(getThemeColor(com.google.android.material.R.attr.colorOnSurface))
+			pill.iconTint = ColorStateList.valueOf(accent)
+			pill.backgroundTintList = ColorStateList.valueOf(if (getsu) getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else 0x10252A38)
+			pill.strokeColor = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 100))
 		}
-		findViewById<Toolbar>(R.id.toolbar).addView(pill)
+		fun showSchedule(value: Boolean) {
+			select(value)
+			pill.setText(if (airing) R.string.updates else R.string.airing)
+		}
+		showSchedule(airing)
+		pill.setOnClickListener { showSchedule(!airing) }
+		pill.setOnLongClickListener {
+			PopupMenu(this, pill).apply {
+				menu.add(0, 0, 0, R.string.updates)
+				menu.add(0, 1, 1, R.string.airing)
+				menu.setGroupCheckable(0, true, true)
+				menu.findItem(if (airing) 1 else 0).isChecked = true
+				setOnMenuItemClickListener { item -> showSchedule(item.itemId == 1); true }
+			}.show()
+			true
+		}
+		toolbar.addView(pill)
 		addMenuProvider(object : MenuProvider {
 			override fun onCreateMenu(menu: Menu, menuInflater: android.view.MenuInflater) {
 				if (airing) return
@@ -73,7 +94,6 @@ class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
 		outState.putBoolean(KEY_AIRING, airing)
 	}
 
-	private fun label() = getString(if (airing) R.string.airing else R.string.updates) + "  \u25BE"
 
 	private fun select(value: Boolean) {
 		if (value == airing) return

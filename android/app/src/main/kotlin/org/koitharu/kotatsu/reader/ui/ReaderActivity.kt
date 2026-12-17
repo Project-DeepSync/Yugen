@@ -802,21 +802,59 @@ class ReaderActivity :
     private fun applyTranslucentReaderBars() {
         viewBinding.appbarTop.setBackgroundColor(getThemeColor(materialR.attr.colorSurface, TOP_READER_BAR_ALPHA))
         viewBinding.toolbar.background = null
-        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
-            viewBinding.toolbarDocked?.apply {
-                setBackgroundColor(0xFF0D0E13.toInt())
+        val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+        val palette = ReaderDockPalette(this)
+        if (!getsu) {
+            val dark = androidx.core.graphics.ColorUtils.calculateLuminance(getThemeColor(materialR.attr.colorSurface)) < .5
+            viewBinding.appbarTop.apply {
                 stateListAnimator = null
                 elevation = 0f
+                backgroundTintList = null
+                val glass = ReaderFrostDrawable(this, 0f, dark)
+                background = glass
+                viewTreeObserver.addOnScrollChangedListener { glass.invalidateSelf() }
+            }
+            if (!dark && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
+                tintIconsWhite(viewBinding.appbarTop)
+                viewBinding.toolbar.setTitleTextColor(android.graphics.Color.WHITE)
+                viewBinding.toolbar.setSubtitleTextColor(android.graphics.Color.WHITE)
+                viewBinding.toolbar.navigationIcon?.mutate()?.setTint(android.graphics.Color.WHITE)
+            }
+        }
+        viewBinding.toolbarDocked?.apply {
+            val d = resources.displayMetrics.density
+            stateListAnimator = null
+            elevation = 0f
+            backgroundTintList = null
+            if (getsu) {
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(palette.top, palette.bottom),
+                )
                 clipToOutline = false
                 updateLayoutParams<ViewGroup.MarginLayoutParams> {
                     width = ViewGroup.LayoutParams.MATCH_PARENT
                     setMargins(0, 0, 0, 0)
                 }
+            } else {
+                val dark = androidx.core.graphics.ColorUtils.calculateLuminance(getThemeColor(materialR.attr.colorSurface)) < .5
+                val glass = ReaderFrostDrawable(this, 28f * d, dark)
+                background = glass
+                // Redraw the blur as the pages scroll underneath
+                viewTreeObserver.addOnScrollChangedListener { glass.invalidateSelf() }
+                // Dark icons would vanish on the black bar of a light theme
+                if (!dark && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
+                    tintIconsWhite(this)
+                }
             }
-            return
         }
-        viewBinding.toolbarDocked?.background = viewBinding.toolbarDocked?.background?.mutate()?.apply {
-            alpha = 0xFF
+    }
+
+    private fun tintIconsWhite(view: View) {
+        if (view is com.google.android.material.button.MaterialButton) {
+            view.iconTint = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+        } else if (view is ViewGroup) {
+            for (i in 0 until view.childCount) tintIconsWhite(view.getChildAt(i))
         }
     }
 

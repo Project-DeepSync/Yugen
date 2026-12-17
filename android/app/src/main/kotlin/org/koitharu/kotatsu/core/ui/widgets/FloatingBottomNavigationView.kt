@@ -297,7 +297,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
 		return FloatingNavBarColors(
 			// Yugen lets the active cover show through the glass dock; Getsu keeps its hard obsidian surface.
-			container = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.argb(174, 24, 28, 40),
+			container = if (getsu) context.getThemeColor(materialR.attr.colorSurface) else android.graphics.Color.argb(174, 24, 28, 40),
 			selectedContainer = if (getsu) context.getThemeColor(materialR.attr.colorPrimaryContainer) else android.graphics.Color.argb(210, 255, 255, 255),
 			selectedContent = if (getsu) context.getThemeColor(materialR.attr.colorOnPrimaryContainer) else android.graphics.Color.rgb(12, 14, 20),
 			unselectedContent = if (getsu) android.graphics.Color.rgb(142, 149, 168) else android.graphics.Color.rgb(225, 228, 238),

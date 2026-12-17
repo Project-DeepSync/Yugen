@@ -263,6 +263,24 @@ class ChipsView @JvmOverloads constructor(
 		// container rather than the full vibrant accent, which had visibility issues); otherwise the
 		// style/model defaults are restored.
 		fun applyAccent() {
+			if (chipStyle == R.style.Widget_Kotatsu_Chip_Filter && model?.tint == 0 && chipAccentColor == null) {
+				val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+				val d = resources.displayMetrics.density
+				val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+				val ink = context.getThemeColor(if (isChecked) materialR.attr.colorOnPrimary else materialR.attr.colorOnSurface)
+				val fill = if (isChecked) accent else context.getThemeColor(materialR.attr.colorSurfaceContainer)
+				shapeAppearanceModel = shapeAppearanceModel.withCornerSize((if (getsu) 3 else 20) * d)
+				chipBackgroundColor = ColorStateList.valueOf(fill)
+				chipStrokeWidth = if (isChecked) 0f else d
+				chipStrokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(if (getsu) accent else ink, if (getsu) 65 else 32))
+				val tint = ColorStateList.valueOf(ink)
+				setTextColor(tint)
+				chipIconTint = tint
+				checkedIconTint = tint
+				closeIconTint = tint
+				textSize = 13f
+				return
+			}
 			val accent = chipAccentColor
 			if (accent != null && isChecked) {
 				val container = context.getThemeColor(materialR.attr.colorSurfaceContainerHighest, Color.GRAY)

@@ -40,8 +40,9 @@ class TypedListSpacingDecoration(
 			ListItemType.FEED,
 			ListItemType.EXPLORE_SOURCE_LIST,
 			ListItemType.MANGA_SCROBBLING,
-			ListItemType.MANGA_LIST,
 				-> outRect.set(0)
+
+			ListItemType.MANGA_LIST -> outRect.set(0, spacingSmall, 0, spacingSmall)
 
 			ListItemType.DOWNLOAD,
 			ListItemType.HINT_EMPTY,

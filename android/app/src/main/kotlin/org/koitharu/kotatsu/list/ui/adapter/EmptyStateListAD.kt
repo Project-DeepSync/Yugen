@@ -14,6 +14,10 @@ fun emptyStateListAD(
 	{ inflater, parent -> ItemEmptyStateBinding.inflate(inflater, parent, false) },
 ) {
 
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	binding.textPrimary.setTypeface(binding.textPrimary.typeface, android.graphics.Typeface.BOLD)
+	binding.textPrimary.textSize = 20f
+	binding.buttonRetry.cornerRadius = ((if (getsu) 3 else 24) * context.resources.displayMetrics.density).toInt()
 	if (listener != null) {
 		binding.buttonRetry.setOnClickListener { listener.onEmptyActionClick() }
 	}

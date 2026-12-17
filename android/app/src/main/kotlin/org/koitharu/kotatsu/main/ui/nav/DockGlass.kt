@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.main.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,13 +71,14 @@ private class FeedGlass(context: android.content.Context) : View(context), ViewT
 internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: String?, bottomPixels: Int,
     onSelect: (Int) -> Unit, onResume: () -> Unit, onDetails: () -> Unit) {
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
-    val ink = Color(0xFF070709)
-    val silver = Color(0xFFE8ECF4)
-    val line = Color(0x20E8ECF4)
+    val colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val ink = colors.surface
+    val silver = colors.onSurface
+    val line = colors.onSurface.copy(alpha = .13f)
     Column(Modifier.fillMaxWidth().background(ink)) {
         if (!resume.isNullOrBlank()) {
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(line))
-            Row(Modifier.fillMaxWidth().height(42.dp).background(Color(0xFF0D0E13))
+            Row(Modifier.fillMaxWidth().height(42.dp).background(colors.surfaceContainerLow)
                 .combinedClickable(onClick = onResume, onLongClick = onDetails).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("QUICK RESUME", color = accent, fontSize = 10.sp, fontFamily = FontFamily.Monospace,
@@ -93,7 +95,12 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
             items.forEachIndexed { index, item ->
                 if (index > 0) Spacer(Modifier.width(1.dp).fillMaxHeight().background(line))
                 val current = item.id == active
-                val tint = if (current) accent else Color(0xFF8E95A8)
+                val tint by androidx.compose.animation.animateColorAsState(
+                    if (current) accent else colors.onSurfaceVariant, label = "Getsu tab tint",
+                )
+                val progress by androidx.compose.animation.core.animateFloatAsState(
+                    if (current) 1f else 0f, label = "Getsu tab emphasis",
+                )
                 val label = when (item.id) {
                     R.id.nav_home -> "INDEX"
                     R.id.nav_favorites -> "SAVED"
@@ -101,7 +108,7 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(item.id) }
                     .semantics { selected = current; role = Role.Tab }, contentAlignment = Alignment.Center) {
-                    Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if (current) 2.dp else 1.dp).background(if (current) accent else line))
+                    Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().height((1f + progress).dp).background(androidx.compose.ui.graphics.lerp(line, accent, progress)))
                     Column(Modifier.padding(bottom = safeBottom), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         NavIcon(item.icon, current, { tint }, Modifier.size(20.dp))
                         Text(label, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp,

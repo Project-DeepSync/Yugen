@@ -105,6 +105,15 @@ class ExploreFragment :
 			callback = this,
 		)
 		val header = binding.header
+		header.textKind.apply {
+			val density = resources.displayMetrics.density
+			val inset = (6 * density).toInt()
+			val pill = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(context).apply {
+				cornerRadius = density * (if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 4 else 22)
+				setStroke(density.toInt().coerceAtLeast(1), androidx.core.graphics.ColorUtils.setAlphaComponent(currentTextColor, 46))
+			}
+			background = android.graphics.drawable.InsetDrawable(pill, inset, inset, inset, inset)
+		}
 		val headerAdapter = ExploreAdapter(
 			this,
 			this,
@@ -222,8 +231,20 @@ class ExploreFragment :
 
 	// ---- Explore: Sources / Explore: Metadata ----------------------------------------------------
 
+	internal val actionBounds = android.graphics.Rect()
+
 	private fun setupMetadataTab(binding: FragmentExploreBinding) {
 		binding.metadataCompose.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+		// Include the status bar inset and side gutters, then fade to the surface at the header edge.
+		binding.exploreHeader.addOnLayoutChangeListener { view, _, _, _, bottom, _, _, _, oldBottom ->
+			if (bottom > 0 && bottom != oldBottom) {
+				val gradient = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(view.context)
+				binding.layoutContent.background = android.graphics.drawable.LayerDrawable(arrayOf(gradient)).apply {
+					setLayerHeight(0, bottom)
+					setLayerGravity(0, android.view.Gravity.TOP or android.view.Gravity.FILL_HORIZONTAL)
+				}
+			}
+		}
 		binding.exploreHeader.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		val actions = ExploreMetaActions(
 			onSearch = metaViewModel::search,
@@ -284,7 +305,7 @@ class ExploreFragment :
 				val catalogueFilters by catalogueViewModel.filters.collectAsState()
 				ExploreHeader(
 					state = state, tab = tab, sources = sources, prefs = prefs,
-					catalogueFilters = catalogueFilters, actions = headerActions,
+					catalogueFilters = catalogueFilters, actions = headerActions, actionBounds = actionBounds,
 				)
 			}
 		}
