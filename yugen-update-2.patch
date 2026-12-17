@@ -1,0 +1,3659 @@
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt
+index 05da5a80aa0ab055fb91a6dffcdfc3018a21cc16..909084e29339cd339435f62b23516d8dda7321b8 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/AppSettings.kt
+@@ -1950,6 +1950,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
+ 		set(value) = prefs.edit { putEnumValue(KEY_LIST_ANIM_STYLE, value) }
+ 
+ 	/** One switch for slow phones: no bar blur, list animations or startup animation. */
++	var isReaderFrostEnabled: Boolean
++		get() = prefs.getBoolean("reader_frosted_glass", true)
++		set(value) = prefs.edit { putBoolean("reader_frosted_glass", value) }
++
+ 	var isPerformanceMode: Boolean
+ 		get() = prefs.getBoolean(KEY_PERFORMANCE_MODE, false)
+ 		set(value) = prefs.edit { putBoolean(KEY_PERFORMANCE_MODE, value) }
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/UiPackRuntime.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/UiPackRuntime.kt
+index 6b93310ec5e5d6255de700aed210957ccf451f88..6ad4dd9792cb2631d42bebdeb27c7d44876a1d4e 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/UiPackRuntime.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/prefs/UiPackRuntime.kt
+@@ -17,6 +17,9 @@ object UiPackRuntime {
+ 	@Volatile var performance: Boolean = false; private set
+ 	@Volatile var startupAnimation: Boolean = true; private set
+ 
++	/** Frosted glass on the reader bar and quick settings; off means plain black. */
++	@Volatile var readerFrost: Boolean = true; private set
++
+ 	val isGetsu get() = look == UiLook.GETSU
+ 
+ 	fun refresh(settings: AppSettings) {
+@@ -24,6 +27,7 @@ object UiPackRuntime {
+ 		font = settings.uiFont ?: settings.uiPack.defaultFont
+ 		navIconSet = settings.navIconSet
+ 		performance = settings.isPerformanceMode
++		readerFrost = settings.isReaderFrostEnabled
+ 		listAnimations = settings.isListAnimations && !performance
+ 		listAnimStyle = settings.listAnimStyle
+ 		startupAnimation = settings.isStartupAnimation && !performance
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/ChipsView.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/ChipsView.kt
+index c6048b79f0f514ccd64db9a5662c6aec0ed585cc..c61e01e105d2318ea5a0e4d38d6add29037de321 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/ChipsView.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/ChipsView.kt
+@@ -263,6 +263,24 @@ class ChipsView @JvmOverloads constructor(
+ 		// container rather than the full vibrant accent, which had visibility issues); otherwise the
+ 		// style/model defaults are restored.
+ 		fun applyAccent() {
++			if (chipStyle == R.style.Widget_Kotatsu_Chip_Filter && model?.tint == 0 && chipAccentColor == null) {
++				val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++				val d = resources.displayMetrics.density
++				val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
++				val ink = context.getThemeColor(if (isChecked) materialR.attr.colorOnPrimary else materialR.attr.colorOnSurface)
++				val fill = if (isChecked) accent else context.getThemeColor(materialR.attr.colorSurfaceContainer)
++				shapeAppearanceModel = shapeAppearanceModel.withCornerSize((if (getsu) 3 else 20) * d)
++				chipBackgroundColor = ColorStateList.valueOf(fill)
++				chipStrokeWidth = if (isChecked) 0f else d
++				chipStrokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(if (getsu) accent else ink, if (getsu) 65 else 32))
++				val tint = ColorStateList.valueOf(ink)
++				setTextColor(tint)
++				chipIconTint = tint
++				checkedIconTint = tint
++				closeIconTint = tint
++				textSize = 13f
++				return
++			}
+ 			val accent = chipAccentColor
+ 			if (accent != null && isChecked) {
+ 				val container = context.getThemeColor(materialR.attr.colorSurfaceContainerHighest, Color.GRAY)
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/FloatingBottomNavigationView.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/FloatingBottomNavigationView.kt
+index d7e42a30ba59eab86b743f1ca3fd8e334981e2b2..96ae12a55c1e2e0495f0f1328cea8e89d951be49 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/FloatingBottomNavigationView.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/FloatingBottomNavigationView.kt
+@@ -297,7 +297,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
+ 		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+ 		return FloatingNavBarColors(
+ 			// Yugen lets the active cover show through the glass dock; Getsu keeps its hard obsidian surface.
+-			container = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.argb(174, 24, 28, 40),
++			container = if (getsu) context.getThemeColor(materialR.attr.colorSurface) else android.graphics.Color.argb(174, 24, 28, 40),
+ 			selectedContainer = if (getsu) context.getThemeColor(materialR.attr.colorPrimaryContainer) else android.graphics.Color.argb(210, 255, 255, 255),
+ 			selectedContent = if (getsu) context.getThemeColor(materialR.attr.colorOnPrimaryContainer) else android.graphics.Color.rgb(12, 14, 20),
+ 			unselectedContent = if (getsu) android.graphics.Color.rgb(142, 149, 168) else android.graphics.Color.rgb(225, 228, 238),
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/LibraryHeader.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/LibraryHeader.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..07e7dae263a316db821b791704491e66b887eabe
+--- /dev/null
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/core/ui/widgets/LibraryHeader.kt
+@@ -0,0 +1,16 @@
++package org.koitharu.kotatsu.core.ui.widgets
++
++import android.content.Context
++import android.graphics.drawable.GradientDrawable
++import androidx.core.graphics.ColorUtils
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
++
++internal fun libraryHeaderGradient(context: Context): GradientDrawable {
++	val surface = context.getThemeColor(com.google.android.material.R.attr.colorSurface)
++	val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
++	val strength = if (ColorUtils.calculateLuminance(surface) < .5) .085f else .045f
++	return GradientDrawable(
++		GradientDrawable.Orientation.TOP_BOTTOM,
++		intArrayOf(ColorUtils.blendARGB(surface, accent, strength), surface),
++	)
++}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/ExploreFragment.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/ExploreFragment.kt
+index 4f3b89082807ece1e6b6c8f40880864c6338176c..5c9de716f912a1d0b50708a735b44e0f55922fa0 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/ExploreFragment.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/ExploreFragment.kt
+@@ -105,6 +105,15 @@ class ExploreFragment :
+ 			callback = this,
+ 		)
+ 		val header = binding.header
++		header.textKind.apply {
++			val density = resources.displayMetrics.density
++			val inset = (6 * density).toInt()
++			val pill = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(context).apply {
++				cornerRadius = density * (if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 4 else 22)
++				setStroke(density.toInt().coerceAtLeast(1), androidx.core.graphics.ColorUtils.setAlphaComponent(currentTextColor, 46))
++			}
++			background = android.graphics.drawable.InsetDrawable(pill, inset, inset, inset, inset)
++		}
+ 		val headerAdapter = ExploreAdapter(
+ 			this,
+ 			this,
+@@ -222,8 +231,20 @@ class ExploreFragment :
+ 
+ 	// ---- Explore: Sources / Explore: Metadata ----------------------------------------------------
+ 
++	internal val actionBounds = android.graphics.Rect()
++
+ 	private fun setupMetadataTab(binding: FragmentExploreBinding) {
+ 		binding.metadataCompose.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
++		// Include the status bar inset and side gutters, then fade to the surface at the header edge.
++		binding.exploreHeader.addOnLayoutChangeListener { view, _, _, _, bottom, _, _, _, oldBottom ->
++			if (bottom > 0 && bottom != oldBottom) {
++				val gradient = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(view.context)
++				binding.layoutContent.background = android.graphics.drawable.LayerDrawable(arrayOf(gradient)).apply {
++					setLayerHeight(0, bottom)
++					setLayerGravity(0, android.view.Gravity.TOP or android.view.Gravity.FILL_HORIZONTAL)
++				}
++			}
++		}
+ 		binding.exploreHeader.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+ 		val actions = ExploreMetaActions(
+ 			onSearch = metaViewModel::search,
+@@ -284,7 +305,7 @@ class ExploreFragment :
+ 				val catalogueFilters by catalogueViewModel.filters.collectAsState()
+ 				ExploreHeader(
+ 					state = state, tab = tab, sources = sources, prefs = prefs,
+-					catalogueFilters = catalogueFilters, actions = headerActions,
++					catalogueFilters = catalogueFilters, actions = headerActions, actionBounds = actionBounds,
+ 				)
+ 			}
+ 		}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/adapter/ExploreAdapterDelegates.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/adapter/ExploreAdapterDelegates.kt
+index 0f28f6bbd857c81be76ce1b6fd3c2e17b275d133..ebe44518db832d160adae84642f786278da69bf6 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/adapter/ExploreAdapterDelegates.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/adapter/ExploreAdapterDelegates.kt
+@@ -25,6 +25,8 @@ import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
+ import org.koitharu.kotatsu.core.util.ext.drawableStart
+ import org.koitharu.kotatsu.core.util.ext.setTooltipCompat
+ import org.koitharu.kotatsu.databinding.ItemExploreButtonsBinding
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
++import com.google.android.material.R as paletteR
+ import org.koitharu.kotatsu.databinding.ItemExploreSourceGridBinding
+ import org.koitharu.kotatsu.databinding.ItemExploreSourceListBinding
+ import org.koitharu.kotatsu.databinding.ItemMangaCarouselBinding
+@@ -48,10 +50,15 @@ fun exploreButtonsAD(
+ 	{ layoutInflater, parent -> ItemExploreButtonsBinding.inflate(layoutInflater, parent, false) },
+ ) {
+ 
+-	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+-        listOf(binding.buttonBookmarks, binding.buttonDownloads, binding.buttonLocal).forEach { it.cornerRadius = 0 }
+-    }
+-    binding.buttonBookmarks.setOnClickListener(clickListener)
++	val density = context.resources.displayMetrics.density
++	binding.root.setPadding(0, (10 * density).toInt(), 0, (8 * density).toInt())
++	listOf(binding.buttonBookmarks, binding.buttonDownloads, binding.buttonLocal).forEach {
++		it.styleSourceControl()
++		it.cornerRadius = ((if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 4 else 18) * density).toInt()
++		it.iconSize = (22 * density).toInt()
++		it.setTypeface(it.typeface, android.graphics.Typeface.BOLD)
++	}
++	binding.buttonBookmarks.setOnClickListener(clickListener)
+ 	binding.buttonDownloads.setOnClickListener(clickListener)
+ 	binding.buttonLocal.setOnClickListener(clickListener)
+ }
+@@ -164,8 +171,14 @@ fun exploreSourceListItemAD(
+ 	AdapterDelegateClickListenerAdapter(this, listener).attach(itemView)
+ 	binding.buttonWebsite.setOnClickListener { actionListener.onSourceWebsiteClick(item) }
+ 	binding.buttonSettings.setOnClickListener { actionListener.onSourceSettingsClick(item) }
+-	val outerCornerSize = context.resources.getDimensionPixelSize(R.dimen.extension_action_button_size) / 2f
+-	val innerCornerSize = 8f * context.resources.displayMetrics.density
++	binding.buttonWebsite.styleSourceControl()
++	binding.buttonSettings.styleSourceControl()
++	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++	val density = context.resources.displayMetrics.density
++	val outerCornerSize = if (getsu) 4f * density else context.resources.getDimensionPixelSize(R.dimen.extension_action_button_size) / 2f
++	val innerCornerSize = (if (getsu) 2f else 6f) * density
++	binding.textViewTitle.setTypeface(binding.textViewTitle.typeface, android.graphics.Typeface.BOLD)
++	binding.textViewSubtitle.setTextColor(context.getThemeColor(paletteR.attr.colorOnSurfaceVariant))
+ 	val iconPinned = ContextCompat.getDrawable(context, R.drawable.ic_pin_small)
+ 	var updateBadge: BadgeDrawable? = null
+ 
+@@ -231,3 +244,17 @@ fun exploreSourceGridItemAD(
+ 
+ internal fun sourceIconInsetPx(iconSizePx: Int, isNovel: Boolean): Int =
+ 	if (isNovel) iconSizePx / 10 else 0
++
++private fun com.google.android.material.button.MaterialButton.styleSourceControl() {
++	val surface = context.getThemeColor(paletteR.attr.colorSurface)
++	val ink = context.getThemeColor(paletteR.attr.colorOnSurface)
++	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++	val glass = !getsu && androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
++	val tint = if (getsu) context.getThemeColor(androidx.appcompat.R.attr.colorPrimary) else ink
++	val fill = if (glass) 0x80202634.toInt() else context.getThemeColor(paletteR.attr.colorSurfaceContainer)
++	backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
++	strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
++	strokeColor = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, if (getsu) 76 else 38))
++	iconTint = android.content.res.ColorStateList.valueOf(tint)
++	setTextColor(ink)
++}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/meta/ExploreChrome.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/meta/ExploreChrome.kt
+index 09ad92f928c5b931a9991a7b4ac2bc54715d3803..c2b3e8f85867b4e18bb14da7c7baa6ea2897b7a4 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/meta/ExploreChrome.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/explore/ui/meta/ExploreChrome.kt
+@@ -1,6 +1,12 @@
+ package org.koitharu.kotatsu.explore.ui.meta
+ 
+ import androidx.compose.foundation.background
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.graphics.luminance
++import androidx.compose.ui.graphics.nativeCanvas
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.foundation.border
++import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+@@ -13,12 +19,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.DropdownMenu
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.ui.viewinterop.AndroidView
++import org.koitharu.kotatsu.core.ui.image.FaviconView
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.FilterChip
+ import androidx.compose.material3.HorizontalDivider
+@@ -37,6 +44,8 @@ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
++import androidx.compose.ui.layout.onGloballyPositioned
++import androidx.compose.ui.layout.boundsInRoot
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+@@ -96,50 +105,58 @@ fun ExploreHeader(
+ 	prefs: ExploreQuickPrefs,
+ 	catalogueFilters: org.koitharu.kotatsu.explore.ui.catalogue.CatalogueFilters,
+ 	actions: ExploreHeaderActions,
++	actionBounds: android.graphics.Rect,
+ ) {
+ 	var showFilters by remember { mutableStateOf(false) }
+ 	var showCatalogueFilters by remember { mutableStateOf(false) }
+ 	var showQuickPrefs by remember { mutableStateOf(false) }
+ 	Column(
+ 		// 6dp on top mirrors Home's header row, so the two tabs' headers sit at the same height
+-		modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
++		modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+ 		verticalArrangement = Arrangement.spacedBy(12.dp),
+ 	) {
+ 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+-			FeedPill(state.feed, tab, sources, actions)
+-			Spacer(Modifier.weight(1f))
+-			HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
+-			if (tab == 1 && state.isAvailable) {
+-				Box {
+-					HeaderIcon(R.drawable.ic_filter_funnel, "Filters") { showFilters = true }
+-					if (state.filters.activeCount() > 0) {
+-						Box(
+-							Modifier
+-								.align(Alignment.TopEnd)
+-								.padding(top = 8.dp, end = 8.dp)
+-								.size(9.dp)
+-								.clip(CircleShape)
+-								.background(MaterialTheme.colorScheme.primary),
+-						)
++			Box(Modifier.weight(1f)) { FeedPill(state.feed, tab, sources, actions) }
++			Row(
++				Modifier.height(44.dp).onGloballyPositioned {
++					val box = it.boundsInRoot()
++					actionBounds.set(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
++				}.headerPill().padding(horizontal = 5.dp),
++				verticalAlignment = Alignment.CenterVertically,
++			) {
++				HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
++				if (tab == 1 && state.isAvailable) {
++					Box {
++						HeaderIcon(R.drawable.ic_filter_funnel, "Filters") { showFilters = true }
++						if (state.filters.activeCount() > 0) {
++							Box(
++								Modifier
++									.align(Alignment.TopEnd)
++									.padding(top = 8.dp, end = 8.dp)
++									.size(9.dp)
++									.clip(CircleShape)
++									.background(MaterialTheme.colorScheme.primary),
++							)
++						}
+ 					}
+ 				}
+-			}
+-			if (tab == 2) {
+-				Box {
+-					HeaderIcon(R.drawable.ic_filter_funnel, "Catalogue filters") { showCatalogueFilters = true }
+-					if (catalogueFilters.isActive) {
+-						Box(
+-							Modifier
+-								.align(Alignment.TopEnd)
+-								.padding(top = 8.dp, end = 8.dp)
+-								.size(9.dp)
+-								.clip(CircleShape)
+-								.background(MaterialTheme.colorScheme.primary),
+-						)
++				if (tab == 2) {
++					Box {
++						HeaderIcon(R.drawable.ic_filter_funnel, "Catalogue filters") { showCatalogueFilters = true }
++						if (catalogueFilters.isActive) {
++							Box(
++								Modifier
++									.align(Alignment.TopEnd)
++									.padding(top = 8.dp, end = 8.dp)
++									.size(9.dp)
++									.clip(CircleShape)
++									.background(MaterialTheme.colorScheme.primary),
++							)
++						}
+ 					}
+ 				}
++				HeaderIcon(R.drawable.ic_tune, "Quick preferences") { showQuickPrefs = true }
+ 			}
+-			HeaderIcon(R.drawable.ic_tune, "Quick preferences") { showQuickPrefs = true }
+ 		}
+ 	}
+ 	if (showFilters) {
+@@ -182,32 +199,50 @@ fun ExploreHeader(
+ 	}
+ }
+ 
++@Composable
++private fun Modifier.headerPill(): Modifier {
++	val colors = MaterialTheme.colorScheme
++	val shape = RoundedCornerShape(if (isGetsu) 4.dp else 24.dp)
++	if (isGetsu || colors.surface.luminance() >= .5f) {
++		val stroke = if (isGetsu) colors.primary.copy(alpha = .3f) else colors.onSurface.copy(alpha = .15f)
++		return clip(shape).background(colors.surfaceContainer).border(1.dp, stroke, shape)
++	}
++	val context = LocalContext.current
++	val pill = remember(context) { context.getDrawable(R.drawable.bg_yugen_frost_pill)?.mutate() }
++	return clip(shape).drawBehind {
++		pill?.setBounds(0, 0, size.width.toInt(), size.height.toInt())
++		pill?.draw(drawContext.canvas.nativeCanvas)
++	}
++}
++
+ @Composable
+ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
+-	IconButton(onClick = onClick) {
++	IconButton(onClick = onClick, modifier = Modifier.size(42.dp)) {
+ 		Icon(
+ 			painter = painterResource(icon),
+ 			contentDescription = description,
+-			tint = MaterialTheme.colorScheme.onSurface,
+-			modifier = Modifier.size(22.dp),
++			tint = if (isGetsu) MaterialTheme.colorScheme.primary else if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color.White else MaterialTheme.colorScheme.onSurface,
++			modifier = Modifier.size(21.dp),
+ 		)
+ 	}
+ }
+ 
+ // ---- feed pill + menu ---------------------------------------------------------------------------------
+ 
++@OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+ private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions) {
+ 	var expanded by remember { mutableStateOf(false) }
+ 	Box {
+ 		Surface(
+ 			onClick = { expanded = true },
+-			shape = CircleShape,
+-			// No fill: the pill reads as part of the page, like the "ANIME" pill on Home
++			modifier = Modifier.headerPill(),
++			shape = RoundedCornerShape(if (isGetsu) 4.dp else 24.dp),
+ 			color = Color.Transparent,
++			contentColor = MaterialTheme.colorScheme.onSurface,
+ 		) {
+ 			Row(
+-				Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
++				Modifier.height(42.dp).padding(start = 14.dp, end = 12.dp),
+ 				verticalAlignment = Alignment.CenterVertically,
+ 				horizontalArrangement = Arrangement.spacedBy(8.dp),
+ 			) {
+@@ -219,46 +254,60 @@ private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEnt
+ 				)
+ 				Text(
+ 					text = (when (tab) { 1 -> feed.label; 2 -> "Catalogue"; else -> "Sources" }).uppercase(),
++					modifier = Modifier.weight(1f, fill = false),
++					maxLines = 1,
++					overflow = TextOverflow.Ellipsis,
++					fontSize = 12.sp,
+ 					style = MaterialTheme.typography.labelLarge,
+ 					fontWeight = FontWeight.ExtraBold,
+-					letterSpacing = 1.sp,
++					letterSpacing = 0.5.sp,
+ 					color = MaterialTheme.colorScheme.onSurface,
+ 				)
+ 				Icon(
+ 					painter = painterResource(R.drawable.ic_expand_more),
+ 					contentDescription = null,
++					tint = MaterialTheme.colorScheme.onSurface,
+ 					modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
+ 				)
+ 			}
+ 		}
+-		DropdownMenu(
+-			expanded = expanded,
+-			onDismissRequest = { expanded = false },
+-			shape = RoundedCornerShape(24.dp),
+-			modifier = Modifier.width(300.dp),
+-		) {
+-			MenuHeader("Tracker feeds")
+-			ExploreFeed.entries.forEach { option ->
+-				val selected = tab == 1 && option == feed
+-				FeedRow(
+-					icon = FEED_ICONS.getValue(option),
+-					title = option.label,
+-					subtitle = option.subtitle,
+-					selected = selected,
+-					onClick = {
+-						expanded = false
+-						actions.onSelectFeed(option)
+-					},
+-				)
+-			}
+-			if (sources.isNotEmpty()) {
+-				HorizontalDivider(Modifier.padding(vertical = 8.dp))
+-				MenuHeader("Installed sources (${sources.size})")
+-				Column(Modifier.height((sources.size.coerceAtMost(5) * 56).dp).verticalScroll(rememberScrollState())) {
+-					sources.forEach { entry ->
+-						SourceRow(entry) {
+-							expanded = false
+-							actions.onOpenSource(entry)
++		if (expanded) {
++			val colors = MaterialTheme.colorScheme
++			ModalBottomSheet(
++				onDismissRequest = { expanded = false },
++				sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
++				shape = if (isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
++				containerColor = colors.surface,
++				contentColor = colors.onSurface,
++			) {
++				LazyColumn(
++					Modifier.fillMaxWidth().padding(horizontal = 16.dp),
++					contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
++				) {
++					item {
++						Text("Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
++							modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
++						MenuHeader("Tracker feeds")
++					}
++					items(ExploreFeed.entries.size) { index ->
++						val option = ExploreFeed.entries[index]
++						PickerRow(index, ExploreFeed.entries.size) {
++							FeedRow(FEED_ICONS.getValue(option), option.label, option.subtitle, tab == 1 && option == feed) {
++								expanded = false
++								actions.onSelectFeed(option)
++							}
++						}
++					}
++					if (sources.isNotEmpty()) {
++						item { MenuHeader("Installed sources (${sources.size})") }
++						items(sources.size) { index ->
++							val entry = sources[index]
++							PickerRow(index, sources.size) {
++								SourceRow(entry) {
++									expanded = false
++									actions.onOpenSource(entry)
++								}
++							}
+ 						}
+ 					}
+ 				}
+@@ -267,6 +316,18 @@ private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEnt
+ 	}
+ }
+ 
++@Composable
++private fun PickerRow(index: Int, count: Int, content: @Composable () -> Unit) {
++	val radius = if (isGetsu) 0.dp else 22.dp
++	val top = if (index == 0) radius else 0.dp
++	val bottom = if (index == count - 1) radius else 0.dp
++	val ink = MaterialTheme.colorScheme.onSurface
++	Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)).background(ink.copy(alpha = .05f))) {
++		if (index > 0) HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = ink.copy(alpha = .07f))
++		content()
++	}
++}
++
+ @Composable
+ private fun MenuHeader(text: String) {
+ 	Text(
+@@ -275,7 +336,7 @@ private fun MenuHeader(text: String) {
+ 		fontWeight = FontWeight.Bold,
+ 		letterSpacing = 1.sp,
+ 		color = MaterialTheme.colorScheme.onSurfaceVariant,
+-		modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
++		modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp),
+ 	)
+ }
+ 
+@@ -284,16 +345,14 @@ private fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolea
+ 	Row(
+ 		Modifier
+ 			.fillMaxWidth()
+-			.padding(horizontal = 8.dp, vertical = 2.dp)
+-			.clip(RoundedCornerShape(12.dp))
+-			.background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
++			.background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .06f) else Color.Transparent)
+ 			.clickable(onClick = onClick)
+-			.padding(horizontal = 8.dp, vertical = 8.dp),
++			.padding(horizontal = 16.dp, vertical = 12.dp),
+ 		verticalAlignment = Alignment.CenterVertically,
+-		horizontalArrangement = Arrangement.spacedBy(12.dp),
++		horizontalArrangement = Arrangement.spacedBy(14.dp),
+ 	) {
+ 		Box(
+-			Modifier.size(32.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
++			Modifier.size(40.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)),
+ 			contentAlignment = Alignment.Center,
+ 		) {
+ 			Icon(
+@@ -309,7 +368,7 @@ private fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolea
+ 				subtitle,
+ 				style = MaterialTheme.typography.bodySmall,
+ 				color = MaterialTheme.colorScheme.onSurfaceVariant,
+-				maxLines = 1,
++				maxLines = 2,
+ 				overflow = TextOverflow.Ellipsis,
+ 			)
+ 		}
+@@ -324,25 +383,23 @@ private fun SourceRow(entry: ExploreSourceEntry, onClick: () -> Unit) {
+ 	Row(
+ 		Modifier
+ 			.fillMaxWidth()
+-			.height(56.dp)
+-			.padding(horizontal = 8.dp, vertical = 2.dp)
+-			.clip(RoundedCornerShape(12.dp))
++			.height(60.dp)
+ 			.clickable(onClick = onClick)
+-			.padding(horizontal = 8.dp),
++			.padding(horizontal = 16.dp),
+ 		verticalAlignment = Alignment.CenterVertically,
+-		horizontalArrangement = Arrangement.spacedBy(12.dp),
++		horizontalArrangement = Arrangement.spacedBy(14.dp),
+ 	) {
+-		Box(
+-			Modifier.size(32.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+-			contentAlignment = Alignment.Center,
+-		) {
+-			Text(
+-				entry.title.firstOrNull()?.uppercase().orEmpty(),
+-				style = MaterialTheme.typography.labelLarge,
+-				fontWeight = FontWeight.Black,
+-				color = MaterialTheme.colorScheme.onPrimaryContainer,
+-			)
+-		}
++		AndroidView(
++			factory = { FaviconView(it) },
++			modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))
++				.background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)).padding(5.dp),
++			update = { icon ->
++				if (icon.tag != entry.source) {
++					icon.tag = entry.source
++					icon.setImageAsync(entry.source)
++				}
++			},
++		)
+ 		Text(
+ 			entry.title,
+ 			style = MaterialTheme.typography.titleSmall,
+@@ -383,7 +440,7 @@ private fun QuickPrefsSheet(
+ 	ModalBottomSheet(
+ 		onDismissRequest = onDismiss,
+ 		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+-		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
++		shape = if (isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+ 		containerColor = MaterialTheme.colorScheme.surface,
+ 	) {
+ 		Column(
+@@ -406,6 +463,7 @@ private fun QuickPrefsSheet(
+                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+ 					prefs.providers.forEach { provider ->
+ 						FilterChip(
++							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 							selected = provider == prefs.provider,
+ 							onClick = { actions.onProvider(provider) },
+ 							label = { Text(providerName(provider)) },
+@@ -417,6 +475,7 @@ private fun QuickPrefsSheet(
+ 			PrefLabel("Explore shows")
+ 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+ 				FilterChip(
++					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 					selected = tab == 0,
+ 					onClick = {
+ 						actions.onSelectTab(0)
+@@ -426,6 +485,7 @@ private fun QuickPrefsSheet(
+ 					leadingIcon = { Icon(painterResource(R.drawable.ic_explore_normal), null, Modifier.size(18.dp)) },
+ 				)
+ 				FilterChip(
++					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 					selected = tab == 1,
+ 					onClick = {
+ 						actions.onSelectTab(1)
+@@ -435,6 +495,7 @@ private fun QuickPrefsSheet(
+ 					leadingIcon = { Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp)) },
+ 				)
+ 				FilterChip(
++					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 					selected = tab == 2,
+ 					onClick = {
+ 						actions.onSelectTab(2)
+@@ -454,6 +515,7 @@ private fun QuickPrefsSheet(
+ 				PrefLabel("Catalogue sources")
+ 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+ 					FilterChip(
++						shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 						selected = prefs.catalogueSources.isEmpty(),
+ 						onClick = { actions.onCatalogueSources(emptySet()) },
+ 						label = { Text("Auto") },
+@@ -461,6 +523,7 @@ private fun QuickPrefsSheet(
+ 					sources.forEach { entry ->
+ 						val name = entry.source.name
+ 						FilterChip(
++							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 							selected = name in prefs.catalogueSources,
+ 							onClick = {
+ 								val next = if (name in prefs.catalogueSources) prefs.catalogueSources - name else prefs.catalogueSources + name
+@@ -483,6 +546,7 @@ private fun QuickPrefsSheet(
+ 						"off" to "Off",
+ 					).forEach { (value, label) ->
+ 						FilterChip(
++							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 							selected = prefs.catalogueAutoplay == value,
+ 							onClick = { actions.onCatalogueAutoplay(value) },
+ 							label = { Text(label) },
+@@ -499,12 +563,14 @@ private fun QuickPrefsSheet(
+ 			PrefLabel("Layout")
+ 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+ 				FilterChip(
++					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 					selected = !isListView,
+ 					onClick = { actions.onSetListView(false) },
+ 					label = { Text("Grid") },
+ 					leadingIcon = { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(18.dp)) },
+ 				)
+ 				FilterChip(
++					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+ 					selected = isListView,
+ 					onClick = { actions.onSetListView(true) },
+ 					label = { Text("List") },
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/favourites/ui/container/FavouritesContainerFragment.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/favourites/ui/container/FavouritesContainerFragment.kt
+index d51e224ba83db5d69fe58bc922c0ca63c74e6372..72edbf1d66e3a45ce978d483aadf7ff4deb0fed9 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/favourites/ui/container/FavouritesContainerFragment.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/favourites/ui/container/FavouritesContainerFragment.kt
+@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat
+ import androidx.core.view.children
+ import androidx.core.view.isGone
+ import androidx.core.view.isVisible
++import androidx.core.view.doOnPreDraw
+ import androidx.core.view.updatePadding
+ import androidx.fragment.app.Fragment
+ import androidx.fragment.app.viewModels
+@@ -66,11 +67,20 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
+ 			binding.pager,
+ 			FavouritesTabConfigurationStrategy(pagerAdapter, viewModel, router),
+ 		).attach()
+-		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+-            binding.tabs.setBackgroundColor(0xFF070709.toInt())
+-            binding.tabs.setSelectedTabIndicatorColor(requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+-            binding.tabs.setTabTextColors(0xFF9399A9.toInt(), requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+-        }
++		binding.tabs.apply {
++			val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
++			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++			val d = resources.displayMetrics.density
++			setBackgroundColor(android.graphics.Color.TRANSPARENT)
++			setSelectedTabIndicator(android.graphics.drawable.GradientDrawable().apply {
++				setColor(accent)
++				cornerRadius = if (getsu) 0f else 2 * d
++				setSize(-1, (3 * d).toInt())
++			})
++			setSelectedTabIndicatorColor(accent)
++			isTabIndicatorFullWidth = false
++			setTabTextColors(context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant), accent)
++		}
+         binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
+ 		binding.pager.addOnLayoutChangeListener(alignTabsToCovers)
+ 		binding.stubEmpty.setOnInflateListener(this)
+@@ -84,7 +94,57 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
+ 		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.pager))
+ 	}
+ 
++	private var entryAnimation: android.animation.ValueAnimator? = null
++
++	// The category strip lives in the activity app bar, outside the pager. Move them as one unit.
++	internal fun animateLibraryEntry(direction: Int) {
++		val binding = viewBinding ?: return
++		finishLibraryEntry()
++		val distance = direction * 20f * resources.displayMetrics.density
++		fun render(t: Float) {
++			binding.tabs.alpha = t
++			binding.tabs.translationX = distance * (1f - t)
++			binding.root.alpha = t
++			binding.root.translationX = distance * (1f - t)
++		}
++		val animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
++			duration = 315L
++			interpolator = android.view.animation.PathInterpolator(.23f, 0f, .17f, 1f)
++			addUpdateListener { render(it.animatedFraction) }
++			addListener(object : android.animation.AnimatorListenerAdapter() {
++				override fun onAnimationEnd(animation: android.animation.Animator) {
++					render(1f)
++					entryAnimation = null
++				}
++			})
++		}
++		entryAnimation = animator
++		val deadline = android.os.SystemClock.uptimeMillis() + 160L
++		fun revealWhenReady() {
++			if (entryAnimation !== animator) return
++			binding.root.doOnPreDraw {
++				if (entryAnimation !== animator) return@doOnPreDraw
++				render(0f)
++				// Allow the first category to bind, but never hold up empty or slow libraries.
++				if (!binding.pager.isVisible || (recyclerView?.childCount ?: 0) > 0 ||
++					android.os.SystemClock.uptimeMillis() >= deadline) {
++					animator.start()
++				} else {
++					binding.root.postOnAnimation { revealWhenReady() }
++				}
++			}
++			binding.root.postInvalidateOnAnimation()
++		}
++		revealWhenReady()
++	}
++
++	private fun finishLibraryEntry() {
++		entryAnimation?.end()
++		entryAnimation = null
++	}
++
+ 	override fun onDestroyView() {
++		finishLibraryEntry()
+ 		detachTabsFromAppBar()
+ 		actionModeDelegate.removeListener(this)
+ 		super.onDestroyView()
+@@ -94,6 +154,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
+ 
+ 	override fun onHiddenChanged(hidden: Boolean) {
+ 		super.onHiddenChanged(hidden)
++		if (hidden) finishLibraryEntry()
+ 		if (!hidden) {
+ 			// This tab is kept alive across bottom-nav switches, so its category lists would retain
+ 			// their previous scroll. Reset every instantiated category page (the visible one plus any
+@@ -163,7 +224,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
+ 		// The pager, not the page: pages slide sideways mid-swipe, the pager doesn't.
+ 		val coverStraightX = binding.pager.locationOnScreenX() + list.paddingLeft +
+ 			res.getDimensionPixelOffset(R.dimen.grid_spacing_outer) +
+-			res.getDimensionPixelOffset(R.dimen.cover_corner_large)
++			(8 * res.displayMetrics.density).toInt()
+ 		// ponytail: clamped at 0; a label narrower than the tab's min width can't reach further left.
+ 		val padding = (coverStraightX - tabs.locationOnScreenX() - tabs.paddingLeft -
+ 			(firstTab.left - strip.paddingLeft) - label.left).coerceAtLeast(0)
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/HomeFragment.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/HomeFragment.kt
+index f7018b7d9dea5547e1fc34abbf7a46b82e707b69..019bf99450a2def51344cb8910d73b773c6d2ff2 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/HomeFragment.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/HomeFragment.kt
+@@ -451,7 +451,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
+ 
+ 	private fun applyHomeVisualTheme(binding: FragmentHomeBinding, c: HomeConfig) {
+ 		val getsu = c.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+-		val bg = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.BLACK
++		val bg = requireContext().getThemeColor(com.google.android.material.R.attr.colorSurface)
+ 		binding.root.setBackgroundColor(bg)
+ 		binding.scrollView.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
+ 		binding.swipeRefreshLayout.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
+@@ -465,11 +465,11 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
+ 		binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
+ 			requireContext(), if (getsu) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
+ 		)
+-		binding.header.headerMode.setTextColor(if (getsu) android.graphics.Color.rgb(232, 236, 244) else android.graphics.Color.WHITE)
++		binding.header.headerMode.setTextColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface) else android.graphics.Color.WHITE)
+ 		binding.header.headerMode.icon = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_expand_more)
+ 		binding.header.headerMode.iconTint = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
+ 		binding.header.headerMode.backgroundTintList = android.content.res.ColorStateList.valueOf(
+-			if (getsu) android.graphics.Color.rgb(13, 14, 19) else android.graphics.Color.argb(102, 37, 42, 56),
++			if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.argb(102, 37, 42, 56),
+ 		)
+ 		binding.header.headerMode.strokeColor = android.content.res.ColorStateList.valueOf(
+ 			if (getsu) androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 100) else android.graphics.Color.argb(85, 255, 255, 255),
+@@ -479,7 +479,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
+ 		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach { button ->
+ 			button.iconTint = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
+ 			button.backgroundTintList = android.content.res.ColorStateList.valueOf(
+-				if (getsu) android.graphics.Color.rgb(13, 14, 19) else android.graphics.Color.TRANSPARENT,
++				if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.TRANSPARENT,
+ 			)
+ 			button.cornerRadius = (resources.displayMetrics.density * if (getsu) 3f else 20f).toInt()
+ 		}
+@@ -487,7 +487,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
+ 			card.radius = resources.displayMetrics.density * if (getsu) 3f else 22f
+ 			card.strokeWidth = if (getsu) resources.displayMetrics.density.toInt() else 0
+ 			card.setStrokeColor(android.content.res.ColorStateList.valueOf(if (getsu) android.graphics.Color.rgb(48, 50, 58) else android.graphics.Color.TRANSPARENT))
+-			card.setCardBackgroundColor(if (getsu) android.graphics.Color.rgb(13, 14, 19) else android.graphics.Color.TRANSPARENT)
++			card.setCardBackgroundColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.TRANSPARENT)
+ 		}
+ 		binding.heroAlt.cardRoot.apply {
+ 			radius = if (getsu) resources.displayMetrics.density * 4f else resources.displayMetrics.density * 28f
+@@ -560,7 +560,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
+ 		val n = heroItems.size
+ 		if (n == 0) return
+ 		val main = heroItems[heroIndex % n]
+-		(activity as? MainActivity)?.updateYugenCover(main.coverUrl)
++		if (!isHidden) (activity as? MainActivity)?.updateYugenCover(main.coverUrl)
+ 		val badge = main.badge ?: getString(R.string.home_trending_badge, (heroIndex % n) + 1)
+ 		val genre = main.genres.firstOrNull()?.uppercase().orEmpty()
+ 		if (config.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU) {
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/YugenPreferencesSheet.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/YugenPreferencesSheet.kt
+index 44f23b211ccb4ccbb9d11e78d16c3764b870b23d..8318f99eedbc8a8714c8f21915263d56fb971bd5 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/YugenPreferencesSheet.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/home/ui/YugenPreferencesSheet.kt
+@@ -18,9 +18,9 @@ import org.koitharu.kotatsu.core.util.ext.getThemeColor
+ import org.koitharu.kotatsu.home.ui.model.StreamingKind
+ 
+ /**
+- * Yugen preferences: opened by tapping the YUGEN wordmark on Home. Holds what used to sit in Home's
+- * three-dots menu (filters, metadata) plus Incognito mode and the Home layout (banner and carousels).
+- */
++* Yugen preferences: opened by tapping the YUGEN wordmark on Home. Holds what used to sit in Home's
++* three-dots menu (filters, metadata) plus Incognito mode and the Home layout (banner and carousels).
++*/
+ object YugenPreferencesSheet {
+ 
+ 	class State(
+@@ -43,43 +43,212 @@ object YugenPreferencesSheet {
+ 		onMetadata: () -> Unit,
+ 		onLayout: () -> Unit,
+ 	) {
++		val title = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) "GETSU PREFERENCES" else context.getString(R.string.ds_yugen_prefs)
++		with(Sheet(context, title)) {
++			// Incognito mode: flips right here, the sheet stays open
++			val incognitoSwitch = MaterialSwitch(context).apply {
++				isChecked = state.incognito
++				setOnCheckedChangeListener { _, on -> onIncognito(on) }
++			}
++			card(
++				icon = R.drawable.ic_incognito,
++				title = context.getString(R.string.incognito_mode),
++				subtitle = context.getString(R.string.ds_prefs_incognito_desc),
++				trailing = incognitoSwitch,
++				onClick = { incognitoSwitch.toggle() },
++			)
++
++			card(
++				icon = R.drawable.ic_home_filter,
++				title = context.getString(R.string.ds_prefs_filters),
++				subtitle = context.getString(R.string.ds_prefs_filters_desc),
++				trailing = if (state.filterCount > 0) {
++					ui.text(context.getString(R.string.ds_prefs_filters_active, state.filterCount), 12f, ui.onSurface, bold = true).apply {
++						setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
++						background = GradientDrawable().apply {
++							cornerRadius = if (getsu) 0f else ui.dp(8).toFloat()
++							setColor(ColorUtils.setAlphaComponent(ui.onSurface, 30))
++						}
++					}
++				} else {
++					null
++				},
++				onClick = { dialog.dismiss(); onFilters() },
++			)
++
++			card(
++				icon = R.drawable.ic_manga_source,
++				title = context.getString(R.string.ds_prefs_metadata),
++				subtitle = context.getString(R.string.ds_prefs_metadata_active, state.metadataName),
++				trailing = ui.text(context.getString(R.string.ds_prefs_configure) + "  \u203A", 13f, ui.onSurfaceVariant),
++				onClick = { dialog.dismiss(); onMetadata() },
++			)
++
++			// Streaming default: picked right here (Off / Anime / TV & Movies), the sheet stays open
++			val streamingAccent = ui.primary
++			var streamingPicked = state.streamingDefault
++			fun streamingSummary(kind: StreamingKind?): String = if (kind == null) {
++				context.getString(R.string.ds_prefs_streaming_split)
++			} else {
++				context.getString(kind.titleRes)
++			}
++			val streamingTitle = ui.titleBlock(
++				context.getString(R.string.ds_streaming_default),
++				streamingSummary(streamingPicked),
++				ui.onSurfaceVariant,
++			)
++			val streamingSubtitle = streamingTitle.getChildAt(1) as TextView
++			val streamingOptions: List<StreamingKind?> = listOf(null) + StreamingKind.entries
++			val streamingSegments = ArrayList<TextView>()
++			fun paintStreamingSegments() {
++				streamingSegments.forEachIndexed { index, view ->
++					val selected = streamingOptions[index] == streamingPicked
++					view.isSelected = selected
++					view.background = GradientDrawable().apply {
++						cornerRadius = if (getsu) 0f else ui.dp(14).toFloat()
++						setColor(if (selected) streamingAccent else ColorUtils.setAlphaComponent(ui.onSurface, 24))
++					}
++					view.setTextColor(if (selected) context.getThemeColor(materialR.attr.colorOnPrimary) else ui.onSurface)
++				}
++			}
++			val streamingRow = LinearLayout(context).apply {
++				orientation = LinearLayout.HORIZONTAL
++				streamingOptions.forEachIndexed { index, kind ->
++					val label = if (kind == null) {
++						context.getString(R.string.ds_streaming_default_off)
++					} else {
++						context.getString(kind.titleRes)
++					}
++					val view = ui.text(label, 14f, ui.onSurface, bold = true).apply {
++						gravity = Gravity.CENTER
++						setPadding(ui.dp(8), ui.dp(10), ui.dp(8), ui.dp(10))
++						isClickable = true
++						isFocusable = true
++						setOnClickListener {
++							if (streamingPicked != kind) {
++								streamingPicked = kind
++								paintStreamingSegments()
++								streamingSubtitle.text = streamingSummary(kind)
++								onStreamingDefault(kind)
++							}
++						}
++					}
++					streamingSegments += view
++					addView(view, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = ui.dp(6) })
++				}
++			}
++			paintStreamingSegments()
++			val streamingTile = ImageView(context).apply {
++				setImageResource(R.drawable.ic_streaming)
++				setColorFilter(ui.onSurfaceVariant)
++				setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
++				background = GradientDrawable().apply {
++					cornerRadius = if (getsu) 0f else ui.dp(12).toFloat()
++					setColor(ColorUtils.setAlphaComponent(ui.onSurface, 20))
++				}
++				layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginEnd = ui.dp(14) }
++			}
++			column.addView(
++				LinearLayout(context).apply {
++					orientation = LinearLayout.VERTICAL
++					setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(14))
++					background = groupBackground()
++					addView(
++						LinearLayout(context).apply {
++							orientation = LinearLayout.HORIZONTAL
++							gravity = Gravity.CENTER_VERTICAL
++							addView(streamingTile)
++							addView(streamingTitle)
++						},
++						LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) },
++					)
++					addView(streamingRow, LinearLayout.LayoutParams(-1, -2))
++				},
++				LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) },
++			)
++
++			card(
++				icon = R.drawable.ic_appearance,
++				title = context.getString(R.string.ds_prefs_layout),
++				subtitle = state.layoutSummary,
++				trailing = ui.text("\u203A", 20f, ui.onSurfaceVariant),
++				onClick = { dialog.dismiss(); onLayout() },
++			)
++
++			open()
++		}
++	}
++
++	fun showOptions(
++		context: Context,
++		menu: android.view.Menu,
++		onSelected: (android.view.MenuItem) -> Boolean,
++		onDismiss: () -> Unit,
++	) {
++		with(Sheet(context, context.getString(R.string.options))) {
++			for (index in 0 until menu.size()) {
++				val item = menu.getItem(index)
++				if (!item.isVisible) continue
++				card(
++					icon = R.drawable.ic_more_horiz,
++					drawable = item.icon,
++					title = item.title.toString(),
++					subtitle = null,
++					enabled = item.isEnabled,
++					trailing = ui.text(if (item.isChecked) "✓" else "›", 20f, ui.onSurfaceVariant),
++				) {
++					onSelected(item)
++					dialog.dismiss()
++				}
++			}
++			dialog.setOnDismissListener { onDismiss() }
++			open()
++		}
++	}
++
++	private class Sheet(val context: Context, heading: String) {
+ 		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+-        val ui = HomeSheetUi(context)
++		val ui = HomeSheetUi(context)
+ 		val dialog = BottomSheetDialog(context)
+-        val surface = ColorUtils.blendARGB(context.getThemeColor(materialR.attr.colorSurface), ui.onSurface, .045f)
+-        fun groupBackground() = GradientDrawable().apply {
+-            cornerRadius = if (getsu) 0f else ui.dp(22).toFloat()
+-            setColor(surface)
+-            setStroke(1, ColorUtils.setAlphaComponent(ui.onSurface, 25))
+-        }
++		val surface = ColorUtils.blendARGB(context.getThemeColor(materialR.attr.colorSurface), ui.onSurface, .045f)
++		fun groupBackground() = GradientDrawable().apply {
++			cornerRadius = if (getsu) 0f else ui.dp(22).toFloat()
++			setColor(surface)
++			setStroke(1, ColorUtils.setAlphaComponent(ui.onSurface, 25))
++		}
+ 		val column = LinearLayout(context).apply {
+ 			orientation = LinearLayout.VERTICAL
+ 			setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(28))
+ 		}
+-		column.addView(
+-			ui.text(if (getsu) "GETSU PREFERENCES" else context.getString(R.string.ds_yugen_prefs), 23f, ui.onSurface, bold = true).apply {
+-				letterSpacing = 0f
+-				setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12))
+-			},
+-		)
++		private val group = LinearLayout(context).apply {
++			orientation = LinearLayout.VERTICAL
++			background = groupBackground()
++			clipToOutline = true
++		}
+ 
+-		val group = LinearLayout(context).apply {
+-            orientation = LinearLayout.VERTICAL
+-            background = groupBackground()
+-            clipToOutline = true
+-        }
+-        column.addView(group, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
+-        fun card(
++		init {
++			column.addView(
++				ui.text(heading, 23f, ui.onSurface, bold = true).apply {
++					letterSpacing = 0f
++					setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12))
++				},
++			)
++			column.addView(group, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
++		}
++
++		fun card(
+ 			@DrawableRes icon: Int,
+ 			accent: Int = ui.onSurfaceVariant,
+ 			title: String,
+-			subtitle: String,
++			subtitle: String?,
+ 			subtitleColor: Int = ui.onSurfaceVariant,
+ 			trailing: android.view.View?,
++			drawable: android.graphics.drawable.Drawable? = null,
++			enabled: Boolean = true,
+ 			onClick: () -> Unit,
+ 		) {
+ 			val tile = ImageView(context).apply {
+-				setImageResource(icon)
++				if (drawable == null) setImageResource(icon) else setImageDrawable(drawable.mutate())
+ 				setColorFilter(accent)
+ 				setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+ 				background = GradientDrawable().apply {
+@@ -93,159 +262,33 @@ object YugenPreferencesSheet {
+ 				gravity = Gravity.CENTER_VERTICAL
+ 				setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(12))
+ 				val highlight = android.util.TypedValue()
+-                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, highlight, true)
+-                setBackgroundResource(highlight.resourceId)
+-                addView(tile)
++				context.theme.resolveAttribute(android.R.attr.selectableItemBackground, highlight, true)
++				setBackgroundResource(highlight.resourceId)
++				addView(tile)
+ 				addView(ui.titleBlock(title, subtitle, subtitleColor))
+ 				if (trailing != null) addView(trailing)
+ 				isClickable = true
+ 				isFocusable = true
+ 				setOnClickListener { onClick() }
++				isEnabled = enabled
++				alpha = if (enabled) 1f else .45f
+ 			}
+ 			if (group.childCount > 0) group.addView(android.view.View(context).apply {
+-                setBackgroundColor(ColorUtils.setAlphaComponent(ui.onSurface, 18))
+-            }, LinearLayout.LayoutParams(-1, 1).apply { marginStart = ui.dp(70); marginEnd = ui.dp(16) })
+-            group.addView(row, LinearLayout.LayoutParams(-1, -2))
++				setBackgroundColor(ColorUtils.setAlphaComponent(ui.onSurface, 18))
++			}, LinearLayout.LayoutParams(-1, 1).apply { marginStart = ui.dp(70); marginEnd = ui.dp(16) })
++			group.addView(row, LinearLayout.LayoutParams(-1, -2))
+ 		}
+ 
+-		// Incognito mode: flips right here, the sheet stays open
+-		val incognitoSwitch = MaterialSwitch(context).apply {
+-			isChecked = state.incognito
+-			setOnCheckedChangeListener { _, on -> onIncognito(on) }
++		fun open() {
++			dialog.setContentView(androidx.core.widget.NestedScrollView(context).apply {
++				addView(column)
++			}, ViewGroup.LayoutParams(-1, -2))
++			dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
++			dialog.show()
++			if (getsu) dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)
++				?.setBackgroundColor(context.getThemeColor(materialR.attr.colorSurface))
++			dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)?.backgroundTintList =
++				android.content.res.ColorStateList.valueOf(context.getThemeColor(materialR.attr.colorSurface))
+ 		}
+-		card(
+-			icon = R.drawable.ic_incognito,
+-			title = context.getString(R.string.incognito_mode),
+-			subtitle = context.getString(R.string.ds_prefs_incognito_desc),
+-			trailing = incognitoSwitch,
+-			onClick = { incognitoSwitch.toggle() },
+-		)
+-
+-		card(
+-			icon = R.drawable.ic_home_filter,
+-			title = context.getString(R.string.ds_prefs_filters),
+-			subtitle = context.getString(R.string.ds_prefs_filters_desc),
+-			trailing = if (state.filterCount > 0) {
+-				ui.text(context.getString(R.string.ds_prefs_filters_active, state.filterCount), 12f, ui.onSurface, bold = true).apply {
+-					setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+-					background = GradientDrawable().apply {
+-						cornerRadius = if (getsu) 0f else ui.dp(8).toFloat()
+-						setColor(ColorUtils.setAlphaComponent(ui.onSurface, 30))
+-					}
+-				}
+-			} else {
+-				null
+-			},
+-			onClick = { dialog.dismiss(); onFilters() },
+-		)
+-
+-		card(
+-			icon = R.drawable.ic_manga_source,
+-			title = context.getString(R.string.ds_prefs_metadata),
+-			subtitle = context.getString(R.string.ds_prefs_metadata_active, state.metadataName),
+-			trailing = ui.text(context.getString(R.string.ds_prefs_configure) + "  \u203A", 13f, ui.onSurfaceVariant),
+-			onClick = { dialog.dismiss(); onMetadata() },
+-		)
+-
+-		// Streaming default: picked right here (Off / Anime / TV & Movies), the sheet stays open
+-		val streamingAccent = ui.primary
+-		var streamingPicked = state.streamingDefault
+-		fun streamingSummary(kind: StreamingKind?): String = if (kind == null) {
+-			context.getString(R.string.ds_prefs_streaming_split)
+-		} else {
+-			context.getString(kind.titleRes)
+-		}
+-		val streamingTitle = ui.titleBlock(
+-			context.getString(R.string.ds_streaming_default),
+-			streamingSummary(streamingPicked),
+-            ui.onSurfaceVariant,
+-		)
+-		val streamingSubtitle = streamingTitle.getChildAt(1) as TextView
+-		val streamingOptions: List<StreamingKind?> = listOf(null) + StreamingKind.entries
+-		val streamingSegments = ArrayList<TextView>()
+-		fun paintStreamingSegments() {
+-			streamingSegments.forEachIndexed { index, view ->
+-				val selected = streamingOptions[index] == streamingPicked
+-				view.isSelected = selected
+-                view.background = GradientDrawable().apply {
+-					cornerRadius = if (getsu) 0f else ui.dp(14).toFloat()
+-					setColor(if (selected) streamingAccent else ColorUtils.setAlphaComponent(ui.onSurface, 24))
+-				}
+-				view.setTextColor(if (selected) context.getThemeColor(materialR.attr.colorOnPrimary) else ui.onSurface)
+-			}
+-		}
+-		val streamingRow = LinearLayout(context).apply {
+-			orientation = LinearLayout.HORIZONTAL
+-			streamingOptions.forEachIndexed { index, kind ->
+-				val label = if (kind == null) {
+-					context.getString(R.string.ds_streaming_default_off)
+-				} else {
+-					context.getString(kind.titleRes)
+-				}
+-				val view = ui.text(label, 14f, ui.onSurface, bold = true).apply {
+-					gravity = Gravity.CENTER
+-					setPadding(ui.dp(8), ui.dp(10), ui.dp(8), ui.dp(10))
+-					isClickable = true
+-					isFocusable = true
+-					setOnClickListener {
+-						if (streamingPicked != kind) {
+-							streamingPicked = kind
+-							paintStreamingSegments()
+-							streamingSubtitle.text = streamingSummary(kind)
+-							onStreamingDefault(kind)
+-						}
+-					}
+-				}
+-				streamingSegments += view
+-				addView(view, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = ui.dp(6) })
+-			}
+-		}
+-		paintStreamingSegments()
+-		val streamingTile = ImageView(context).apply {
+-			setImageResource(R.drawable.ic_streaming)
+-			setColorFilter(ui.onSurfaceVariant)
+-			setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
+-			background = GradientDrawable().apply {
+-				cornerRadius = if (getsu) 0f else ui.dp(12).toFloat()
+-				setColor(ColorUtils.setAlphaComponent(ui.onSurface, 20))
+-			}
+-			layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginEnd = ui.dp(14) }
+-		}
+-		column.addView(
+-			LinearLayout(context).apply {
+-				orientation = LinearLayout.VERTICAL
+-				setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(14))
+-				background = groupBackground()
+-                addView(
+-					LinearLayout(context).apply {
+-						orientation = LinearLayout.HORIZONTAL
+-						gravity = Gravity.CENTER_VERTICAL
+-						addView(streamingTile)
+-						addView(streamingTitle)
+-					},
+-					LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) },
+-				)
+-				addView(streamingRow, LinearLayout.LayoutParams(-1, -2))
+-			},
+-			LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) },
+-		)
+-
+-		card(
+-			icon = R.drawable.ic_appearance,
+-			title = context.getString(R.string.ds_prefs_layout),
+-			subtitle = state.layoutSummary,
+-			trailing = ui.text("\u203A", 20f, ui.onSurfaceVariant),
+-			onClick = { dialog.dismiss(); onLayout() },
+-		)
+-
+-		dialog.setContentView(androidx.core.widget.NestedScrollView(context).apply {
+-            addView(column)
+-        }, ViewGroup.LayoutParams(-1, -2))
+-		dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+-		dialog.show()
+-        if (getsu) dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)
+-            ?.setBackgroundColor(0xFF070709.toInt())
+-        dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)?.backgroundTintList =
+-            android.content.res.ColorStateList.valueOf(context.getThemeColor(materialR.attr.colorSurface))
+ 	}
+ }
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/image/ui/YugenGlass.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/image/ui/YugenGlass.kt
+index ebfd4770ddd7e70ee22a62c83a07aff2ffccb5cb..41e8008b15cad49de0a347dc48b1f365e8b946f6 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/image/ui/YugenGlass.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/image/ui/YugenGlass.kt
+@@ -1,5 +1,6 @@
+ package org.koitharu.kotatsu.image.ui
+ 
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
+ import android.graphics.*
+ import android.graphics.drawable.ShapeDrawable
+ import android.os.Build
+@@ -8,11 +9,18 @@ import android.widget.ImageView
+ import androidx.core.view.doOnLayout
+ 
+ fun View.coverShade(stops: FloatArray, vararg opacity: Int) {
++    val surface = context.getThemeColor(com.google.android.material.R.attr.colorSurface)
++    // Keep the top scrim dark over artwork. Blend the lower fade into the actual page.
++    val colors = opacity.mapIndexed { index, alpha ->
++        val t = ((stops[index] - .52f) / .48f).coerceIn(0f, 1f)
++        val tint = androidx.core.graphics.ColorUtils.blendARGB(android.graphics.Color.BLACK, surface, t)
++        androidx.core.graphics.ColorUtils.setAlphaComponent(tint, alpha)
++    }.toIntArray()
+     background = ShapeDrawable(android.graphics.drawable.shapes.RectShape()).apply {
+         shaderFactory = object : ShapeDrawable.ShaderFactory() {
+             override fun resize(width: Int, height: Int): Shader = LinearGradient(
+                 0f, 0f, 0f, height.coerceAtLeast(1).toFloat(),
+-                opacity.map { it shl 24 }.toIntArray(), stops, Shader.TileMode.CLAMP
++                colors, stops, Shader.TileMode.CLAMP
+             )
+         }
+     }
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/EmptyStateListAD.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/EmptyStateListAD.kt
+index 60d25611ed0bf3168d567af318d9f285a4dded92..221a92ef446be6db889e605bedc034b543470650 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/EmptyStateListAD.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/EmptyStateListAD.kt
+@@ -14,6 +14,10 @@ fun emptyStateListAD(
+ 	{ inflater, parent -> ItemEmptyStateBinding.inflate(inflater, parent, false) },
+ ) {
+ 
++	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++	binding.textPrimary.setTypeface(binding.textPrimary.typeface, android.graphics.Typeface.BOLD)
++	binding.textPrimary.textSize = 20f
++	binding.buttonRetry.cornerRadius = ((if (getsu) 3 else 24) * context.resources.displayMetrics.density).toInt()
+ 	if (listener != null) {
+ 		binding.buttonRetry.setOnClickListener { listener.onEmptyActionClick() }
+ 	}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/LibraryRowStyle.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/LibraryRowStyle.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9418ac721fb1dfc78a1427117282862b468992c2
+--- /dev/null
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/LibraryRowStyle.kt
+@@ -0,0 +1,40 @@
++package org.koitharu.kotatsu.list.ui.adapter
++
++import android.content.res.ColorStateList
++import android.graphics.Typeface
++import android.graphics.drawable.GradientDrawable
++import android.graphics.drawable.RippleDrawable
++import android.view.View
++import android.widget.TextView
++import androidx.core.graphics.ColorUtils
++import com.google.android.material.R as materialR
++import org.koitharu.kotatsu.core.prefs.UiPackRuntime
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
++
++internal fun View.styleLibraryRow(title: TextView, detailed: Boolean) {
++	val d = resources.displayMetrics.density
++	val getsu = UiPackRuntime.isGetsu
++	val surface = context.getThemeColor(materialR.attr.colorSurface)
++	val raised = context.getThemeColor(materialR.attr.colorSurfaceContainer)
++	val foreground = context.getThemeColor(materialR.attr.colorOnSurface)
++	val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
++	val panel = GradientDrawable(
++		GradientDrawable.Orientation.LEFT_RIGHT,
++		intArrayOf(ColorUtils.blendARGB(raised, accent, .05f), ColorUtils.blendARGB(surface, raised, .7f)),
++	).apply {
++		cornerRadius = d * when {
++			getsu -> 2f
++			detailed -> 20f
++			else -> 16f
++		}
++		setStroke(d.toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(foreground, 24))
++	}
++	background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 48)), panel, null)
++	if (detailed) {
++		val inset = (10 * d).toInt()
++		setPadding(inset, inset, inset, inset)
++	}
++	title.setTypeface(title.typeface, Typeface.BOLD)
++	title.setTextColor(foreground)
++	title.letterSpacing = if (getsu) .015f else -.01f
++}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/ListHeaderAD.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/ListHeaderAD.kt
+index a5abbb48b86b7ef1be5ecaae9ec4c7f209133f7c..741495888a704f35eebec11840c5be501b7fdc23 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/ListHeaderAD.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/ListHeaderAD.kt
+@@ -20,6 +20,15 @@ fun listHeaderAD(
+ ) = adapterDelegateViewBinding<ListHeader, ListModel, ItemHeaderBinding>(
+ 	{ inflater, parent -> ItemHeaderBinding.inflate(inflater, parent, false) },
+ ) {
++	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++	binding.textViewTitle.apply {
++		textSize = if (getsu) 14f else 18f
++		isAllCaps = getsu
++		letterSpacing = if (getsu) .055f else -.015f
++		setTypeface(typeface, android.graphics.Typeface.BOLD)
++		setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
++	}
++	binding.buttonMore.cornerRadius = ((if (getsu) 3 else 20) * context.resources.displayMetrics.density).toInt()
+ 	var badge: BadgeDrawable? = null
+ 	val defaultButtonMinHeight = binding.buttonMore.minHeight
+ 	val defaultButtonMinimumHeight = binding.buttonMore.minimumHeight
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaGridItemAD.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaGridItemAD.kt
+index 0c32edae89dd7bad9b677b5d694ea23aa829bee8..7fbd2a337004ff30e5777696fd469e29530693bc 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaGridItemAD.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaGridItemAD.kt
+@@ -49,12 +49,18 @@ fun mangaGridItemAD(
+ 	val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
+ 	// Title scrim: a short, fairly dark fade of a dark shade of the theme accent, just tall enough
+ 	// for two lines of title, with its bottom corners matching the cover's rounding.
+-	val darkAccent = ColorUtils.blendARGB(context.getThemeColor(appcompatR.attr.colorPrimary), Color.BLACK, 0.78f)
++	binding.textViewTitleOverlay.apply {
++		setTextColor(Color.WHITE)
++		setTypeface(typeface, android.graphics.Typeface.BOLD)
++		setShadowLayer(3f * density, 0f, density, 0x66000000)
++	}
++	val darkAccent = ColorUtils.blendARGB(context.getThemeColor(appcompatR.attr.colorPrimary), Color.BLACK, .93f)
+ 	binding.viewScrim.background = GradientDrawable(
+ 		GradientDrawable.Orientation.BOTTOM_TOP,
+ 		intArrayOf(
+ 			ColorUtils.setAlphaComponent(darkAccent, 0xF2),
+-			ColorUtils.setAlphaComponent(darkAccent, 0xC0),
++			ColorUtils.setAlphaComponent(darkAccent, 0xAE),
++			ColorUtils.setAlphaComponent(darkAccent, 0x38),
+ 			ColorUtils.setAlphaComponent(darkAccent, 0x00),
+ 		),
+ 	).apply {
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListDetailedItemAD.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListDetailedItemAD.kt
+index d0eca40cd8663ae84ceeb3ecf6435e49248251f4..7ca98b4f88df976d313a173fb78d3624d2565392 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListDetailedItemAD.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListDetailedItemAD.kt
+@@ -19,6 +19,7 @@ fun mangaListDetailedItemAD(
+ 	{ inflater, parent -> ItemMangaListDetailsBinding.inflate(inflater, parent, false) },
+ ) {
+ 
++	itemView.styleLibraryRow(binding.textViewTitle, detailed = true)
+ 	AdapterDelegateClickListenerAdapter(this, clickListener)
+ 		.attach(itemView)
+ 	if (titleClickListener != null) {
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListItemAD.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListItemAD.kt
+index f1fffb363952a000c51f116b15f7c0d96c1adb2e..cc18c4c5fac073a72833dd2ddbaca897afd6edea 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListItemAD.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/MangaListItemAD.kt
+@@ -18,6 +18,7 @@ fun mangaListItemAD(
+ 	{ inflater, parent -> ItemMangaListBinding.inflate(inflater, parent, false) },
+ ) {
+ 
++	itemView.styleLibraryRow(binding.textViewTitle, detailed = false)
+ 	AdapterDelegateClickListenerAdapter(this, clickListener).attach(itemView)
+ 	if (titleClickListener != null) {
+ 		binding.textViewTitle.attachTitleClickToRead(itemView) { view ->
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/TypedListSpacingDecoration.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/TypedListSpacingDecoration.kt
+index 3baf8a6c14384a6d3ce590c48e217a9e21484f39..46fb44caf2360860dd63fe24af841d8636c664a9 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/TypedListSpacingDecoration.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/list/ui/adapter/TypedListSpacingDecoration.kt
+@@ -40,9 +40,10 @@ class TypedListSpacingDecoration(
+ 			ListItemType.FEED,
+ 			ListItemType.EXPLORE_SOURCE_LIST,
+ 			ListItemType.MANGA_SCROBBLING,
+-			ListItemType.MANGA_LIST,
+ 				-> outRect.set(0)
+ 
++			ListItemType.MANGA_LIST -> outRect.set(0, spacingSmall, 0, spacingSmall)
++
+ 			ListItemType.DOWNLOAD,
+ 			ListItemType.HINT_EMPTY,
+ 			ListItemType.MANGA_LIST_DETAILED,
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainActivity.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainActivity.kt
+index c9b1de69198e7f6e610aabf7b23d2357fa1bb7dd..a9bdf7af8649fe8015cb16084c804631a45c36b2 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainActivity.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainActivity.kt
+@@ -72,7 +72,6 @@ import org.koitharu.kotatsu.core.util.ext.observe
+ import org.koitharu.kotatsu.home.ui.HomeFragment
+ import org.koitharu.kotatsu.core.util.ext.observeEvent
+ import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+-import org.koitharu.kotatsu.core.util.ext.setOptionalIconsVisibleCompat
+ import org.koitharu.kotatsu.core.util.ext.start
+ import org.koitharu.kotatsu.databinding.ActivityMainBinding
+ import org.koitharu.kotatsu.details.service.MangaPrefetchService
+@@ -147,21 +146,106 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
+ 			UiPackSplash.show(this, settings)
+ 		}
+ 		setSupportActionBar(viewBinding.searchBar)
+-        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+-            viewBinding.searchBar.background = android.graphics.drawable.GradientDrawable().apply {
+-                setColor(0xFF101116.toInt())
+-                setStroke(resources.displayMetrics.density.toInt(), 0x334F5664)
+-            }
+-            viewBinding.searchBar.elevation = 0f
+-        }
+-		// Place the search icon inline, right before the hint, and centre the whole group.
+-		viewBinding.searchBar.textView.apply {
+-			gravity = android.view.Gravity.CENTER
++		val getsuHeader = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++		val density = resources.displayMetrics.density
++		val surface = getThemeColor(com.google.android.material.R.attr.colorSurface)
++		val onSurface = getThemeColor(com.google.android.material.R.attr.colorOnSurface)
++		val accent = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
++		val headerFill = getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer)
++		val border = androidx.core.graphics.ColorUtils.setAlphaComponent(if (getsuHeader) accent else onSurface, if (getsuHeader) 76 else 38)
++		val radius = ((if (getsuHeader) 4 else 24) * density).toInt()
++		val actions = viewBinding.libraryActions
++		val dark = androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
++		val glass = !getsuHeader && dark
++		viewBinding.appbar.background = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(this)
++		val controlsTint = when {
++			getsuHeader -> accent
++			glass -> android.graphics.Color.WHITE
++			else -> onSurface
++		}
++		actions?.background = if (glass) androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_yugen_frost_pill)
++			else android.graphics.drawable.GradientDrawable().apply {
++				setColor(headerFill)
++				cornerRadius = radius.toFloat()
++				setStroke(density.toInt().coerceAtLeast(1), border)
++			}
++		// The expanded search toolbar is shared by Home, Explore and the library tabs.
++		val field = if (glass) {
++			requireNotNull(androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_yugen_frost_pill))
++		} else {
++			android.graphics.drawable.GradientDrawable().apply {
++				setColor(headerFill)
++				cornerRadius = radius.toFloat()
++				setStroke(density.toInt().coerceAtLeast(1), border)
++			}
++		}
++		val gutter = (16 * density).toInt()
++		val inset = (5 * density).toInt()
++		viewBinding.searchView.toolbar.apply {
++			background = android.graphics.drawable.InsetDrawable(field, gutter, inset, gutter, inset)
++			navigationIcon?.mutate()?.setTint(controlsTint)
++		}
++		viewBinding.searchView.editText.apply {
++			setHint(R.string.search)
++			textSize = 16f
++			setTextColor(onSurface)
++			setHintTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onSurface, 180))
++			val icon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_search)?.mutate()
++			val size = (19 * density).toInt()
++			icon?.setBounds(0, 0, size, size)
++			icon?.setTint(controlsTint)
++			setCompoundDrawablesRelative(icon, null, null, null)
++			compoundDrawablePadding = (10 * density).toInt()
++		}
++		viewBinding.layoutSearch.setPaddingRelative((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
++		if (actions != null) {
++			viewBinding.searchBar.apply {
++				backgroundTintList = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
++				stateListAnimator = null
++				elevation = 0f
++				textView.visibility = View.INVISIBLE
++			}
++			viewBinding.librarySearchIcon?.imageTintList = ColorStateList.valueOf(controlsTint)
++		} else viewBinding.searchBar.apply {
++			background = android.graphics.drawable.GradientDrawable(
++				android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
++				intArrayOf(headerFill, androidx.core.graphics.ColorUtils.blendARGB(headerFill, surface, .48f)),
++			).apply {
++				cornerRadius = radius.toFloat()
++				setStroke(density.toInt().coerceAtLeast(1), border)
++			}
++			elevation = 0f
++			updateLayoutParams { height = (44 * density).toInt() }
++		}
++		listOfNotNull(viewBinding.buttonSettings, viewBinding.buttonOverflow, viewBinding.libraryDownloads).forEach { button ->
++			button.cornerRadius = radius
++			button.iconSize = (21 * density).toInt()
++			button.iconTint = ColorStateList.valueOf(controlsTint)
++			button.backgroundTintList = ColorStateList.valueOf(if (actions == null) headerFill else android.graphics.Color.TRANSPARENT)
++			button.strokeColor = ColorStateList.valueOf(border)
++			button.strokeWidth = if (actions == null) density.toInt().coerceAtLeast(1) else 0
++		}
++		if (actions != null) viewBinding.buttonOverflow.apply {
++			iconSize = (22 * density).toInt()
++			setIconResource(if (getsuHeader) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo)
++			viewBinding.libraryBrand?.setBackgroundResource(
++				if (getsuHeader || !glass) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
++			)
++			if (!dark && !getsuHeader) {
++				viewBinding.libraryBrand?.background = android.graphics.drawable.GradientDrawable().apply {
++					shape = android.graphics.drawable.GradientDrawable.OVAL
++					setColor(headerFill)
++					setStroke(density.toInt().coerceAtLeast(1), border)
++				}
++			}
++		} else viewBinding.searchBar.textView.apply {
++			gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
++			textSize = 14f
+ 			includeFontPadding = false
+ 			setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+ 			// Tint here rather than in ic_search.xml: that drawable is shared with the epub reader's
+ 			// search field, which is not a top-bar control and must keep its own colour.
+-			val topBarIconTint = ColorStateList.valueOf(context.getThemeColor(R.attr.colorTopBarIcon))
++			val topBarIconTint = ColorStateList.valueOf(controlsTint)
+ 			TextViewCompat.setCompoundDrawableTintList(this, topBarIconTint)
+ 			// The hint sits directly beside that icon, so it takes the same colour rather than the
+ 			// search bar style's default, which would leave the pair mismatched.
+@@ -195,6 +279,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
+ 		settings.observe(AppSettings.KEY_STREAMING_DEFAULT).observe(this) {
+ 			viewBinding.bottomNav?.setStreamingDefault(settings.streamingDefault)
+ 		}
++		viewBinding.libraryDownloads?.setOnClickListener {
++			router.openDownloads()
++		}
+ 		viewBinding.buttonOverflow.setOnClickListener(this::showMainOverflowMenu)
+ 		viewBinding.buttonSettings.setOnClickListener {
+ 			router.openSettings()
+@@ -281,8 +368,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
+ 
+ 	private fun applyHomeVisualTheme() {
+ 		val getsu = settings.homeVisualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+-		val background = if (getsu) android.graphics.Color.rgb(7, 7, 9) else android.graphics.Color.BLACK
+-		viewBinding.container.setBackgroundColor(background)
++		val pageSurface = getThemeColor(com.google.android.material.R.attr.colorSurface)
++		viewBinding.container.setBackgroundColor(pageSurface)
+ 		if (getsu) {
+ 			viewBinding.bottomNav?.dockCover?.value = null
+ 			viewBinding.fab?.backgroundTintList = android.content.res.ColorStateList.valueOf(getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+@@ -294,13 +381,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
+ 			viewBinding.fab?.setTextColor(android.graphics.Color.WHITE)
+ 		}
+ 		if (getsu) {
+-			window.statusBarColor = background
+-			window.navigationBarColor = background
++			window.statusBarColor = pageSurface
++			window.navigationBarColor = pageSurface
+ 		}
+ 		viewBinding.bottomNav?.refreshVisualTheme()
+ 		viewBinding.bottomNav?.apply {
+ 			if (getsu) {
+-				setBackgroundColor(android.graphics.Color.rgb(7, 7, 9))
++				setBackgroundColor(pageSurface)
+ 				elevation = 0f
+ 				itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(getThemeColor(androidx.appcompat.R.attr.colorPrimary), 70))
+ 			} else {
+@@ -406,22 +493,20 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
+ 		if (!menu.hasVisibleItems()) {
+ 			return
+ 		}
+-		menu.setOptionalIconsVisibleCompat(true)
+-		popup.setForceShowIcon(true)
+-		popup.setOnMenuItemClickListener { item ->
+-			providers.any { it.onMenuItemSelected(item) }
+-		}
+-		popup.setOnDismissListener {
+-			providers.forEach { it.onMenuClosed(menu) }
+-		}
+-		popup.show()
++		org.koitharu.kotatsu.home.ui.YugenPreferencesSheet.showOptions(
++			context = anchor.context,
++			menu = menu,
++			onSelected = { item -> providers.any { it.onMenuItemSelected(item) } },
++			onDismiss = { providers.forEach { it.onMenuClosed(menu) } },
++		)
+ 	}
+ 
+ 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
+ 		val typeMask = WindowInsetsCompat.Type.systemBars()
+ 		val barsInsets = insets.getInsets(typeMask)
+ 		navSystemBarBottom = barsInsets.bottom
+-		val searchBarDefaultMargin = resources.getDimensionPixelOffset(R.dimen.search_bar_margin_horizontal)
++		val searchBarDefaultMargin = if (viewBinding.libraryActions != null) (10 * resources.displayMetrics.density).toInt()
++			else resources.getDimensionPixelOffset(R.dimen.search_bar_margin_horizontal)
+ 		viewBinding.layoutSearch.updateLayoutParams<MarginLayoutParams> {
+ 			marginEnd = searchBarDefaultMargin + barsInsets.end(v)
+ 			marginStart = if (viewBinding.navRail != null) {
+@@ -582,6 +667,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
+ 	private fun adjustAppbar(topFragment: Fragment) {
+ 		// Explore draws its own single-row header (feed pill, search, filters, preferences), so the
+ 		// global gear / search field / overflow row is hidden there instead of stacking a second row.
++		viewBinding.libraryDownloads?.isVisible = topFragment is FavouritesContainerFragment
+ 		viewBinding.layoutSearch.isVisible = topFragment !is ExploreFragment
+ 		syncAppBarVisibility(topFragment)
+ 		if (topFragment is FavouritesContainerFragment) {
+@@ -719,7 +805,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
+ 			AppSettings.KEY_HOME_CATALOGUE,
+ 			AppSettings.KEY_HOME_METADATA,
+ 		).observe(this) {
+-			viewBinding.searchBar.setHint(searchScopeBar.hint())
++			viewBinding.searchBar.setHint(R.string.search)
++			viewBinding.searchBar.contentDescription = searchScopeBar.hint()
+ 		}
+ 
+ 		viewBinding.searchView.observeState()
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainNavigationDelegate.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainNavigationDelegate.kt
+index c8dffcf2727132824a688b9f38d572074cbed9c1..0804ef8819c8d39e8953e74f875087b86c0a73c8 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainNavigationDelegate.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/MainNavigationDelegate.kt
+@@ -63,6 +63,7 @@ class MainNavigationDelegate(
+ 	NavigationBarView.OnItemSelectedListener,
+ 	NavigationBarView.OnItemReselectedListener, View.OnClickListener {
+ 
++	private val headerMotion = TabHeaderMotion()
+ 	private val listeners = LinkedList<OnFragmentChangedListener>()
+ 	val navRailHeader = (navBar as? NavigationRailView)?.headerView?.let {
+ 		NavigationRailFabBinding.bind(it)
+@@ -261,27 +262,19 @@ class MainNavigationDelegate(
+ 		val current = primaryFragment
+ 		val transaction = fragmentManager.beginTransaction()
+ 			.setReorderingAllowed(true)
+-		// Favourites puts its category tabs into the activity's app bar, which makes the app bar taller
+-		// and pushes the fragment container down by the tab strip's height. With a crossfade the still
+-		// visible outgoing screen slides along with it, which reads as a flicker, so swap instantly here.
+-		// Explore does the same by hiding the global search row (see MainActivity.adjustAppbar): the app bar
+-		// changes height on the way in and out, which shoved the fading screens around mid-transition.
+-		val changesAppbar = fragmentClass == FavouritesContainerFragment::class.java ||
+-			current is FavouritesContainerFragment ||
+-			fragmentClass == ExploreFragment::class.java ||
+-			current is ExploreFragment
+-		if (!changesAppbar) {
+-			val slide = resolveTabTransition(current, itemId)
+-			if (slide != TabTransition.NONE) {
+-				transaction.setCustomAnimations(slide.enterAnimator, slide.exitAnimator)
+-			} else {
+-				transaction.setCustomAnimations(
+-					R.anim.m3_fade_through_enter,
+-					R.anim.m3_fade_through_exit,
+-					R.anim.m3_fade_through_pop_enter,
+-					R.anim.m3_fade_through_pop_exit,
+-				)
+-			}
++		val slide = resolveTabTransition(current, itemId)
++		val moveHeader = headerMotion.prepare(current, when (slide) {
++			TabTransition.LEFT -> 1
++			TabTransition.RIGHT -> -1
++			else -> 0
++		})
++		if (slide != TabTransition.NONE) {
++			// Home is full bleed. Keeping it in the resized list container during the exit
++			// would draw a cropped banner behind the incoming covers.
++			transaction.setCustomAnimations(
++				if (fragmentClass == FavouritesContainerFragment::class.java && navBar !is NavigationRailView) 0 else slide.enterAnimator,
++				if (current is HomeFragment) 0 else slide.exitAnimator,
++			)
+ 		}
+ 		if (current != null) {
+ 			transaction.hide(current)
+@@ -316,6 +309,14 @@ class MainNavigationDelegate(
+ 			// frame is drawn (and while the fade-in is still near-transparent), so there's no visible jump.
+ 			shown.resetContentToTop()
+ 			onFragmentChanged(shown, fromUser = true)
++			moveHeader?.invoke(shown)
++			if (shown is FavouritesContainerFragment && !shown.isHidden) {
++				when (slide) {
++					TabTransition.LEFT -> shown.animateLibraryEntry(1)
++					TabTransition.RIGHT -> shown.animateLibraryEntry(-1)
++					else -> Unit
++				}
++			}
+ 		}
+ 		transaction.commit()
+ 		return true
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/TabHeaderMotion.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/TabHeaderMotion.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..ebef320bb7de1f8dbb10b6f0326c239dcc91f911
+--- /dev/null
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/TabHeaderMotion.kt
+@@ -0,0 +1,241 @@
++package org.koitharu.kotatsu.main.ui
++
++import android.animation.Animator
++import android.animation.AnimatorListenerAdapter
++import android.animation.ValueAnimator
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Paint
++import android.graphics.Rect
++import android.graphics.drawable.Drawable
++import android.graphics.RectF
++import android.graphics.Color
++import android.graphics.drawable.GradientDrawable
++import androidx.core.content.ContextCompat
++import androidx.core.graphics.ColorUtils
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
++import android.view.View
++import android.view.ViewGroup
++import android.view.animation.PathInterpolator
++import androidx.core.view.doOnPreDraw
++import androidx.fragment.app.Fragment
++import org.koitharu.kotatsu.R
++import org.koitharu.kotatsu.explore.ui.ExploreFragment
++import org.koitharu.kotatsu.home.ui.HomeFragment
++
++/** Only the small control rows travel above the changing app bar. Page artwork stays on the GPU. */
++internal class TabHeaderMotion {
++	private var running: ValueAnimator? = null
++	private var generation = 0
++
++	fun prepare(current: Fragment?, direction: Int): ((Fragment) -> Unit)? {
++		val token = ++generation
++		running?.cancel()
++		if (direction == 0) return null
++		val page = current?.view ?: return null
++		val container = page.parent as? ViewGroup ?: return null
++		val host = container.parent as? ViewGroup ?: return null
++		val oldTop = container.top
++		val before = capture(host, current)
++		return { incoming ->
++			host.doOnPreDraw {
++				if (generation != token || incoming.isHidden || !incoming.isAdded) return@doOnPreDraw
++				// Keep the outgoing list at its original window position when the shared bar changes height.
++				if (current.isHidden && page.parent === container) {
++					page.translationY = (oldTop - container.top).toFloat()
++				}
++				val after = capture(host, incoming) ?: return@doOnPreDraw
++				if (before == null) return@doOnPreDraw
++				val appBar = host.findViewById<View>(R.id.appbar) ?: return@doOnPreDraw
++				val revealBar = appBar.isShown && container.top > oldTop
++				if (revealBar) {
++					appBar.alpha = 0f
++				}
++				val layer = HeaderLayer(host, before, after, direction)
++				layer.layout(0, 0, host.width, host.height)
++				host.overlay.add(layer)
++				before.row.alpha = 0f
++				after.row.alpha = 0f
++				running = ValueAnimator.ofFloat(0f, 1f).apply {
++					duration = 365L
++					interpolator = PathInterpolator(.26f, 0f, .14f, 1f)
++					addUpdateListener {
++						if (revealBar) appBar.alpha = (it.animatedFraction * 1.25f).coerceAtMost(1f)
++						layer.progress = it.animatedFraction
++						layer.invalidate()
++					}
++					addListener(object : AnimatorListenerAdapter() {
++						override fun onAnimationEnd(animation: Animator) {
++							if (revealBar) {
++								appBar.alpha = 1f
++							}
++							host.overlay.remove(layer)
++							before.row.alpha = 1f
++							after.row.alpha = 1f
++							running = null
++						}
++					})
++					start()
++				}
++			}
++		}
++	}
++
++	private class Frame(
++		val row: View, val image: Bitmap, val x: Int, val y: Int, val actions: Rect,
++		val icons: List<Int>, val brandEnd: Int,
++	)
++
++	private fun capture(host: ViewGroup, fragment: Fragment): Frame? {
++		val row: View = when (fragment) {
++			is HomeFragment -> fragment.view?.findViewById(R.id.header_row)
++			is ExploreFragment -> fragment.view?.findViewById(R.id.exploreHeader)
++			else -> host.findViewById(R.id.layout_search)
++		} ?: return null
++		if (!row.isShown || row.width <= 0 || row.height <= 0 || row.layoutDirection == View.LAYOUT_DIRECTION_RTL) return null
++		val position = Rect(0, 0, row.width, row.height)
++		host.offsetDescendantRectToMyCoords(row, position)
++		if (position.top < 0 || position.bottom > host.height) return null
++		val bounds: Rect
++		val count: Int
++		if (fragment is ExploreFragment) {
++			bounds = Rect(fragment.actionBounds)
++			count = if (bounds.width() > 114 * row.resources.displayMetrics.density) 3 else 2
++		} else {
++			val group = row.findViewById<ViewGroup>(if (fragment is HomeFragment) R.id.header_actions else R.id.library_actions) ?: return null
++			bounds = Rect(0, 0, group.width, group.height)
++			(row as ViewGroup).offsetDescendantRectToMyCoords(group, bounds)
++			count = (0 until group.childCount).count { group.getChildAt(it).visibility == View.VISIBLE }
++		}
++		if (bounds.isEmpty || bounds.left <= 0 || bounds.right > row.width || count !in 2..3) return null
++		// First to last, as on screen
++		val icons = when (fragment) {
++			is HomeFragment -> listOf(R.drawable.ic_search, R.drawable.ic_notification, R.drawable.ic_settings)
++			is ExploreFragment -> listOfNotNull(
++				R.drawable.ic_search, R.drawable.ic_filter_funnel.takeIf { count == 3 }, R.drawable.ic_tune,
++			)
++			else -> listOfNotNull(R.drawable.ic_search, R.drawable.ic_download.takeIf { count == 3 }, R.drawable.ic_settings)
++		}
++		val image = Bitmap.createBitmap(row.width, row.height, Bitmap.Config.ARGB_8888)
++		try {
++			row.draw(Canvas(image))
++		} catch (_: IllegalArgumentException) {
++			// A plugin can supply a hardware-only icon. Fall back to the page transition.
++			return null
++		}
++		val brand = when (fragment) {
++			is HomeFragment -> row.findViewById<View>(R.id.header_brand)
++			is ExploreFragment -> null
++			else -> row.findViewById<View>(R.id.library_brand)
++		}
++		return Frame(row, image, position.left, position.top, bounds, icons, brand?.right ?: 0)
++	}
++
++	/**
++	 * The two rows cross-fade with their action pills cut out; the pill and its icons are drawn here as one
++	 * shape that changes width, so it cannot split however many actions each tab has.
++	 */
++	private class HeaderLayer(host: ViewGroup, val from: Frame, val to: Frame, direction: Int) : View(host.context) {
++		var progress = 0f
++		private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
++		private val src = Rect()
++		private val dst = RectF()
++		private val density = resources.displayMetrics.density
++		private val sharedBrand = from.brandEnd > 0 && to.brandEnd > 0
++		private val travel = direction * 18f * density
++		private fun mix(a: Int, b: Int) = a + (b - a) * progress
++
++		private val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++		private val dark = ColorUtils.calculateLuminance(
++			context.getThemeColor(com.google.android.material.R.attr.colorSurface),
++		) < .5
++		private val tint = when {
++			getsu -> context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
++			dark -> Color.WHITE
++			else -> context.getThemeColor(com.google.android.material.R.attr.colorOnSurface)
++		}
++		private val pill: Drawable = (if (!getsu && dark) ContextCompat.getDrawable(context, R.drawable.bg_yugen_frost_pill)?.mutate() else null)
++			?: GradientDrawable().apply {
++				setColor(context.getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer))
++				cornerRadius = (if (getsu) 4 else 24) * density
++				setStroke(density.toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(tint, 48))
++			}
++		private val icons = (from.icons + to.icons).distinct().associateWith {
++			ContextCompat.getDrawable(context, it)!!.mutate().apply { setTint(tint) }
++		}
++
++		override fun onDraw(canvas: Canvas) {
++			drawRow(canvas, from, 1f - progress, -progress)
++			drawRow(canvas, to, progress, 1f - progress)
++			drawActions(canvas)
++		}
++
++		private fun drawRow(canvas: Canvas, frame: Frame, weight: Float, offset: Float) {
++			val top = mix(from.y + from.actions.top, to.y + to.actions.top)
++			val bottom = mix(from.y + from.actions.bottom, to.y + to.actions.bottom)
++			val left = frame.x + travel * offset
++			val y = (top + bottom - frame.image.height) / 2f
++			val save = canvas.save()
++			canvas.translate(left, y)
++			canvas.clipOutRect(frame.actions)
++			// The logo is shared by Home and library tabs. Move a single copy between their centres.
++			val start = if (sharedBrand) frame.brandEnd else 0
++			paint.alpha = (255 * weight).toInt()
++			src.set(start, 0, frame.image.width, frame.image.height)
++			dst.set(start.toFloat(), 0f, frame.image.width.toFloat(), frame.image.height.toFloat())
++			canvas.drawBitmap(frame.image, src, dst, paint)
++			canvas.restoreToCount(save)
++			if (sharedBrand && frame === to) {
++				paint.alpha = 255
++				val end = mix(from.x + from.brandEnd, to.x + to.brandEnd)
++				src.set(0, 0, frame.brandEnd, frame.image.height)
++				dst.set(end - frame.brandEnd, y, end, y + frame.image.height)
++				canvas.drawBitmap(frame.image, src, dst, paint)
++			}
++		}
++
++		private fun centre(frame: Frame, index: Int): Float {
++			val inset = 5f * density
++			val slot = (frame.actions.width() - inset * 2) / frame.icons.size
++			return frame.x + frame.actions.left + inset + slot * (index + .5f)
++		}
++
++		private fun drawActions(canvas: Canvas) {
++			val top = mix(from.y + from.actions.top, to.y + to.actions.top)
++			val bottom = mix(from.y + from.actions.bottom, to.y + to.actions.bottom)
++			val left = mix(from.x + from.actions.left, to.x + to.actions.left)
++			val right = mix(from.x + from.actions.right, to.x + to.actions.right)
++			pill.setBounds(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
++			pill.draw(canvas)
++			val cy = (top + bottom) / 2f
++			fun icon(res: Int, cx: Float, weight: Float) {
++				val drawable = icons.getValue(res)
++				val half = 10.5f * density
++				drawable.alpha = (255 * weight).toInt().coerceIn(0, 255)
++				drawable.setBounds((cx - half).toInt(), (cy - half).toInt(), (cx + half).toInt(), (cy + half).toInt())
++				drawable.draw(canvas)
++			}
++			fun x(a: Float, b: Float) = a + (b - a) * progress
++			// Search leads on every tab
++			icon(to.icons.first(), x(centre(from, 0), centre(to, 0)), 1f)
++			val lastFrom = from.icons.last()
++			val lastTo = to.icons.last()
++			val last = x(centre(from, from.icons.lastIndex), centre(to, to.icons.lastIndex))
++			if (lastFrom == lastTo) {
++				icon(lastTo, last, 1f)
++			} else {
++				icon(lastFrom, last, 1f - progress)
++				icon(lastTo, last, progress)
++			}
++			val middleFrom = from.icons.getOrNull(1).takeIf { from.icons.size == 3 }
++			val middleTo = to.icons.getOrNull(1).takeIf { to.icons.size == 3 }
++			val middle = (left + right) / 2f
++			if (middleFrom == middleTo) {
++				middleTo?.let { icon(it, middle, 1f) }
++			} else {
++				middleFrom?.let { icon(it, middle, 1f - progress) }
++				middleTo?.let { icon(it, middle, progress) }
++			}
++		}
++	}
++}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/ComposeThemeBridge.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/ComposeThemeBridge.kt
+index a1a3ff763b21352de57eeeac77e1f17211379c62..f0d4872fa51a2170aca5a2ceac25954eb20c26f4 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/ComposeThemeBridge.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/ComposeThemeBridge.kt
+@@ -28,23 +28,7 @@ fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme
+ 		return Color(argb)
+ 	}
+ 
+-	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+-        val ink = Color(0xFF070709)
+-        val silver = Color(0xFFE8ECF4)
+-        val muted = Color(0xFFA0A7B9)
+-        return darkColorScheme(
+-            primary = c(appcompatR.attr.colorPrimary, silver),
+-            onPrimary = c(materialR.attr.colorOnPrimary, ink),
+-            primaryContainer = c(materialR.attr.colorPrimaryContainer, muted),
+-            onPrimaryContainer = c(materialR.attr.colorOnPrimaryContainer, silver), secondary = silver, onSecondary = ink,
+-            secondaryContainer = Color(0xFF22242F), onSecondaryContainer = silver,
+-            tertiary = Color(0xFFF5C451), onTertiary = ink, background = ink, onBackground = silver,
+-            surface = ink, onSurface = silver, onSurfaceVariant = muted, surfaceVariant = Color(0xFF191B24),
+-            surfaceContainerLowest = ink, surfaceContainerLow = Color(0xFF0A0B0F),
+-            surfaceContainer = Color(0xFF0D0E13), surfaceContainerHigh = Color(0xFF14161D),
+-            surfaceContainerHighest = Color(0xFF22242C), outline = Color(0xFF565966), outlineVariant = Color(0xFF30323C))
+-    }
+-    val base = if (isDark) darkColorScheme() else lightColorScheme()
++	val base = if (isDark) darkColorScheme() else lightColorScheme()
+ 	return base.copy(
+ 		primary = c(appcompatR.attr.colorPrimary, base.primary),
+ 		onPrimary = c(materialR.attr.colorOnPrimary, base.onPrimary),
+@@ -56,7 +40,15 @@ fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme
+ 		onSecondaryContainer = c(materialR.attr.colorOnSecondaryContainer, base.onSecondaryContainer),
+ 		tertiary = c(materialR.attr.colorTertiary, base.tertiary),
+ 		onTertiary = c(materialR.attr.colorOnTertiary, base.onTertiary),
++		background = c(materialR.attr.colorSurface, base.background),
++		onBackground = c(materialR.attr.colorOnSurface, base.onBackground),
+ 		surface = c(materialR.attr.colorSurface, base.surface),
++		surfaceVariant = c(materialR.attr.colorSurfaceVariant, base.surfaceVariant),
++		surfaceContainerLowest = c(materialR.attr.colorSurfaceContainerLowest, base.surfaceContainerLowest),
++		surfaceContainerLow = c(materialR.attr.colorSurfaceContainerLow, base.surfaceContainerLow),
++		surfaceBright = c(materialR.attr.colorSurfaceBright, base.surfaceBright),
++		surfaceDim = c(materialR.attr.colorSurfaceDim, base.surfaceDim),
++		surfaceTint = c(appcompatR.attr.colorPrimary, base.surfaceTint),
+ 		onSurface = c(materialR.attr.colorOnSurface, base.onSurface),
+ 		surfaceContainer = c(materialR.attr.colorSurfaceContainer, base.surfaceContainer),
+ 		surfaceContainerHigh = c(materialR.attr.colorSurfaceContainerHigh, base.surfaceContainerHigh),
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/DockGlass.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/DockGlass.kt
+index e2bf631593b25f02b328c15bdec38d5cd96aa5b9..0b4b1816af1a23fc9077d3718bdd2954d86126aa 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/DockGlass.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/DockGlass.kt
+@@ -1,6 +1,7 @@
+ package org.koitharu.kotatsu.main.ui.nav
+ 
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.clickable
+@@ -70,13 +71,14 @@ private class FeedGlass(context: android.content.Context) : View(context), ViewT
+ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: String?, bottomPixels: Int,
+     onSelect: (Int) -> Unit, onResume: () -> Unit, onDetails: () -> Unit) {
+     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+-    val ink = Color(0xFF070709)
+-    val silver = Color(0xFFE8ECF4)
+-    val line = Color(0x20E8ECF4)
++    val colors = androidx.compose.material3.MaterialTheme.colorScheme
++    val ink = colors.surface
++    val silver = colors.onSurface
++    val line = colors.onSurface.copy(alpha = .13f)
+     Column(Modifier.fillMaxWidth().background(ink)) {
+         if (!resume.isNullOrBlank()) {
+             Spacer(Modifier.fillMaxWidth().height(1.dp).background(line))
+-            Row(Modifier.fillMaxWidth().height(42.dp).background(Color(0xFF0D0E13))
++            Row(Modifier.fillMaxWidth().height(42.dp).background(colors.surfaceContainerLow)
+                 .combinedClickable(onClick = onResume, onLongClick = onDetails).padding(horizontal = 14.dp),
+                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                 Text("QUICK RESUME", color = accent, fontSize = 10.sp, fontFamily = FontFamily.Monospace,
+@@ -93,7 +95,12 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
+             items.forEachIndexed { index, item ->
+                 if (index > 0) Spacer(Modifier.width(1.dp).fillMaxHeight().background(line))
+                 val current = item.id == active
+-                val tint = if (current) accent else Color(0xFF8E95A8)
++                val tint by androidx.compose.animation.animateColorAsState(
++                    if (current) accent else colors.onSurfaceVariant, label = "Getsu tab tint",
++                )
++                val progress by androidx.compose.animation.core.animateFloatAsState(
++                    if (current) 1f else 0f, label = "Getsu tab emphasis",
++                )
+                 val label = when (item.id) {
+                     R.id.nav_home -> "INDEX"
+                     R.id.nav_favorites -> "SAVED"
+@@ -101,7 +108,7 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
+                 }
+                 Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(item.id) }
+                     .semantics { selected = current; role = Role.Tab }, contentAlignment = Alignment.Center) {
+-                    Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if (current) 2.dp else 1.dp).background(if (current) accent else line))
++                    Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().height((1f + progress).dp).background(androidx.compose.ui.graphics.lerp(line, accent, progress)))
+                     Column(Modifier.padding(bottom = safeBottom), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                         NavIcon(item.icon, current, { tint }, Modifier.size(20.dp))
+                         Text(label, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp,
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/FloatingNavBar.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/FloatingNavBar.kt
+index 61a666cb85a33cf78d6dac21b3d5528803ac0834..6f7db58caa4cd8705d807f08cae6f22e181e8a11 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/FloatingNavBar.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/main/ui/nav/FloatingNavBar.kt
+@@ -169,7 +169,7 @@ private const val WALL_RELEASE_DURATION_MS = 480
+ private const val TAP_MIN_DURATION_MS = 350
+ private const val TAP_MAX_DURATION_MS = 400
+ private const val TAP_PER_TILE_MS = 16f
+-private const val TAP_LABEL_SWAP_PROGRESS = 0.36f
++private const val TAP_LABEL_SWAP_PROGRESS = 0.16f
+ private const val DRAG_FOLLOW_RATE = 16f
+ private const val WALL_FOLLOW_RATE = 14f
+ private const val MAX_WALL_SQUISH_Y = 0.045f
+@@ -1332,9 +1332,25 @@ internal fun NavIcon(
+ 	tint: () -> Color,
+ 	modifier: Modifier = Modifier,
+ ) {
++	val emphasis = animateFloatAsState(
++		targetValue = if (selected) 1f else 0f,
++		animationSpec = spring(dampingRatio = .78f, stiffness = 380f),
++		label = "Tab icon emphasis",
++	)
+ 	val lastTint = remember { intArrayOf(0) }
+ 	AndroidView(
+-		modifier = modifier,
++		modifier = modifier.graphicsLayer {
++			val amount = emphasis.value
++			val pulse = 4f * amount * (1f - amount)
++			scaleX = .96f + .08f * amount + .09f * pulse
++			scaleY = .96f + .08f * amount + .14f * pulse
++			translationY = -2.dp.toPx() * pulse
++			rotationZ = when (resId) {
++				R.drawable.ic_explore_selector -> -24f * pulse
++				R.drawable.ic_history_selector -> 15f * pulse
++				else -> 0f
++			}
++		},
+ 		factory = { ctx ->
+ 			ImageView(ctx).apply {
+ 				scaleType = ImageView.ScaleType.FIT_CENTER
+@@ -1347,11 +1363,7 @@ internal fun NavIcon(
+ 			}
+ 		},
+ 		update = { iv ->
+-			val targetResId = when {
+-				resId == R.drawable.ic_explore_selector && selected -> R.drawable.ic_explore_checked
+-				resId == R.drawable.ic_explore_selector -> R.drawable.ic_explore_normal
+-				else -> resId
+-			}
++			val targetResId = resId
+ 			val resourceChanged = iv.tag != targetResId
+ 			if (resourceChanged) {
+ 				iv.setImageResource(targetResId)
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/CapsuleSliderView.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/CapsuleSliderView.kt
+index 21b781842262a87de4c7f3dee36fa7424456cc62..1604f1d429c1d10a31f94fe0f0e6a42462b06b87 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/CapsuleSliderView.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/CapsuleSliderView.kt
+@@ -11,15 +11,13 @@ import android.view.MotionEvent
+ import android.view.View
+ import android.view.accessibility.AccessibilityNodeInfo
+ import androidx.core.graphics.ColorUtils
+-import org.koitharu.kotatsu.core.util.ext.getThemeColor
+ import kotlin.math.max
+ import kotlin.math.min
+ import kotlin.math.roundToInt
+-import com.google.android.material.R as materialR
+ 
+ /**
+  * The reader bar's progress control, drawn exactly like the novel reader's capsule: a rounded rail
+- * that fills with the theme's text colour, dark dots inside the filled part and a thin marker at the
++ * that fills with the selected accent, dark dots inside the filled part and a thin marker at the
+  * current position. The capsule swells while a finger is on it.
+  *
+  * It keeps the small part of the Material slider API the bar relied on (value, valueTo, stepSize,
+@@ -114,10 +112,10 @@ class CapsuleSliderView @JvmOverloads constructor(
+ 	}
+ 
+ 	private fun applyColors() {
+-		// The same colours the novel bar takes from the theme: Bar.surfaceVariant / textPrimary / surface
+-		rail.color = context.getThemeColor(materialR.attr.colorSurfaceContainerHigh)
+-		fill.color = context.getThemeColor(materialR.attr.colorOnSurface)
+-		dots.color = context.getThemeColor(materialR.attr.colorSurfaceContainer)
++		val palette = ReaderDockPalette(context)
++		rail.color = palette.rail
++		fill.color = palette.accent
++		dots.color = palette.onAccent
+ 		halo.color = ColorUtils.setAlphaComponent(fill.color, (0.35f * 255).roundToInt())
+ 	}
+ 
+@@ -140,7 +138,7 @@ class CapsuleSliderView @JvmOverloads constructor(
+ 		val width = trackWidth.toFloat()
+ 		if (width <= 0f) return
+ 		val centerY = paddingTop + (height - paddingTop - paddingBottom) / 2f
+-		val railH = (16f + 6f * swell) * density
++		val railH = (12f + 6f * swell) * density
+ 		val top = centerY - railH / 2f
+ 		val radius = railH / 2f
+ 		val save = canvas.save()
+@@ -148,17 +146,29 @@ class CapsuleSliderView @JvmOverloads constructor(
+ 			canvas.scale(-1f, 1f, this.width / 2f, centerY)
+ 		}
+ 		rail.alpha = if (isEnabled) 255 else 150
+-		rect.set(left, top, left + width, top + railH)
+-		canvas.drawRoundRect(rect, radius, radius, rail)
+-
+ 		val range = valueTo - valueFrom
+ 		val fraction = if (isEnabled && range > 0f) ((value - valueFrom) / range).coerceIn(0f, 1f) else 0f
++		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
++			val half = (2f + swell) * density
++			val position = left + width * fraction
++			canvas.drawRect(left, centerY - half, left + width, centerY + half, rail)
++			if (isEnabled) {
++				canvas.drawRect(left, centerY - half, position, centerY + half, fill)
++				val w = min(width, 4f * density)
++				val x = (position - w / 2f).coerceIn(left, left + width - w)
++				canvas.drawRect(x, centerY - 9 * density, x + w, centerY + 9 * density, fill)
++			}
++			canvas.restoreToCount(save)
++			return
++		}
++		rect.set(left, top, left + width, top + railH)
++		canvas.drawRoundRect(rect, radius, radius, rail)
+ 		if (fraction > 0.002f) {
+-			val fillW = max(width * fraction, railH)
++			val fillW = min(width, max(width * fraction, railH))
+ 			rect.set(left, top, left + fillW, top + railH)
+ 			canvas.drawRoundRect(rect, radius, radius, fill)
+ 
+-			val dotR = 1.9f * density
++			val dotR = 1.45f * density
+ 			val pitch = 9f * density
+ 			val clip = canvas.save()
+ 			canvas.clipRect(left, top, left + fillW, top + railH)
+@@ -169,7 +179,7 @@ class CapsuleSliderView @JvmOverloads constructor(
+ 			}
+ 			canvas.restoreToCount(clip)
+ 
+-			val markW = 3f * density
++			val markW = min(width, 3f * density)
+ 			val markX = (left + width * fraction - markW / 2f).coerceIn(left, left + width - markW)
+ 			rect.set(markX - 2f * density, centerY - 14f * density, markX + markW + 2f * density, centerY + 14f * density)
+ 			canvas.drawRoundRect(rect, 3.5f * density, 3.5f * density, halo)
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderActivity.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderActivity.kt
+index 16aadf7f170bf5b5bcbc51b5afaeac3ce64d6f7a..f558b76fc70ed56c42ff513009469d3d65b1d48a 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderActivity.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderActivity.kt
+@@ -802,21 +802,59 @@ class ReaderActivity :
+     private fun applyTranslucentReaderBars() {
+         viewBinding.appbarTop.setBackgroundColor(getThemeColor(materialR.attr.colorSurface, TOP_READER_BAR_ALPHA))
+         viewBinding.toolbar.background = null
+-        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+-            viewBinding.toolbarDocked?.apply {
+-                setBackgroundColor(0xFF0D0E13.toInt())
++        val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++        val palette = ReaderDockPalette(this)
++        if (!getsu) {
++            val dark = androidx.core.graphics.ColorUtils.calculateLuminance(getThemeColor(materialR.attr.colorSurface)) < .5
++            viewBinding.appbarTop.apply {
+                 stateListAnimator = null
+                 elevation = 0f
++                backgroundTintList = null
++                val glass = ReaderFrostDrawable(this, 0f, dark)
++                background = glass
++                viewTreeObserver.addOnScrollChangedListener { glass.invalidateSelf() }
++            }
++            if (!dark && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
++                tintIconsWhite(viewBinding.appbarTop)
++                viewBinding.toolbar.setTitleTextColor(android.graphics.Color.WHITE)
++                viewBinding.toolbar.setSubtitleTextColor(android.graphics.Color.WHITE)
++                viewBinding.toolbar.navigationIcon?.mutate()?.setTint(android.graphics.Color.WHITE)
++            }
++        }
++        viewBinding.toolbarDocked?.apply {
++            val d = resources.displayMetrics.density
++            stateListAnimator = null
++            elevation = 0f
++            backgroundTintList = null
++            if (getsu) {
++                background = android.graphics.drawable.GradientDrawable(
++                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
++                    intArrayOf(palette.top, palette.bottom),
++                )
+                 clipToOutline = false
+                 updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                     width = ViewGroup.LayoutParams.MATCH_PARENT
+                     setMargins(0, 0, 0, 0)
+                 }
++            } else {
++                val dark = androidx.core.graphics.ColorUtils.calculateLuminance(getThemeColor(materialR.attr.colorSurface)) < .5
++                val glass = ReaderFrostDrawable(this, 28f * d, dark)
++                background = glass
++                // Redraw the blur as the pages scroll underneath
++                viewTreeObserver.addOnScrollChangedListener { glass.invalidateSelf() }
++                // Dark icons would vanish on the black bar of a light theme
++                if (!dark && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
++                    tintIconsWhite(this)
++                }
+             }
+-            return
+         }
+-        viewBinding.toolbarDocked?.background = viewBinding.toolbarDocked?.background?.mutate()?.apply {
+-            alpha = 0xFF
++    }
++
++    private fun tintIconsWhite(view: View) {
++        if (view is com.google.android.material.button.MaterialButton) {
++            view.iconTint = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
++        } else if (view is ViewGroup) {
++            for (i in 0 until view.childCount) tintIconsWhite(view.getChildAt(i))
+         }
+     }
+ 
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderDockPalette.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderDockPalette.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a7fa6e5752c46776dcefb4fd57cfd4067843d9df
+--- /dev/null
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderDockPalette.kt
+@@ -0,0 +1,31 @@
++package org.koitharu.kotatsu.reader.ui
++
++import android.content.Context
++import androidx.core.graphics.ColorUtils
++import com.google.android.material.R as materialR
++import org.koitharu.kotatsu.core.prefs.UiPackRuntime
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
++
++/** Shared by the native manga controls and the Compose novel bar. Keep text legible over page art. */
++internal class ReaderDockPalette(surface: Int, ink: Int, val accent: Int, val onAccent: Int) {
++	constructor(context: Context) : this(
++		context.getThemeColor(materialR.attr.colorSurface),
++		context.getThemeColor(materialR.attr.colorOnSurface),
++		context.getThemeColor(androidx.appcompat.R.attr.colorPrimary),
++		context.getThemeColor(materialR.attr.colorOnPrimary),
++	)
++
++	private val getsu = UiPackRuntime.isGetsu
++	private val base = if (!getsu && ColorUtils.calculateLuminance(surface) < .5) {
++		ColorUtils.blendARGB(surface, 0xFF101623.toInt(), .64f)
++	} else surface
++	val top = ColorUtils.blendARGB(base, accent, if (getsu) .045f else .085f)
++	val bottom = ColorUtils.blendARGB(base, accent, .018f)
++	val edge = ColorUtils.setAlphaComponent(if (getsu) accent else ink, if (getsu) 76 else 42)
++	val rail = when {
++		getsu -> ColorUtils.blendARGB(base, accent, .22f)
++		// A neutral track: tinting it with the accent is what made the bar look blue
++		!UiPackRuntime.readerFrost -> 0xFF333333.toInt()
++		else -> ColorUtils.blendARGB(surface, ink, .2f)
++	}
++}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderFrost.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderFrost.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..0775ea996dc508fe1492fd5f1bef4c70be4cad47
+--- /dev/null
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/ReaderFrost.kt
+@@ -0,0 +1,201 @@
++package org.koitharu.kotatsu.reader.ui
++
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.PixelFormat
++import android.graphics.RenderEffect
++import android.graphics.RenderNode
++import android.graphics.Shader
++import android.graphics.drawable.Drawable
++import android.os.Build
++import android.graphics.drawable.ColorDrawable
++import android.view.ViewGroup
++import androidx.compose.ui.viewinterop.AndroidView
++import androidx.compose.ui.layout.positionInWindow
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
++import android.view.View
++import android.view.ViewTreeObserver
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
++import androidx.compose.ui.graphics.nativeCanvas
++import androidx.compose.ui.layout.onGloballyPositioned
++import androidx.compose.ui.layout.positionInRoot
++import androidx.compose.ui.platform.LocalView
++import androidx.compose.ui.unit.Dp
++import org.koitharu.kotatsu.R
++import org.koitharu.kotatsu.core.prefs.UiPackRuntime
++
++/**
++ * The reader's bar and quick settings surface: the page behind, blurred like the home dock, under a neutral
++ * (never blue) tint. With frosted glass switched off in Plugins it is plain black with no outline.
++ * Getsu has its own surfaces and does not use this.
++ */
++internal class ReaderFrost(private val host: View) {
++
++	private val node = if (Build.VERSION.SDK_INT >= 31) RenderNode("readerFrost") else null
++	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++	private val clip = Path()
++	private val hostPosition = IntArray(2)
++	private val pagePosition = IntArray(2)
++
++	/** [x], [y] are relative to [host]. [panel] asks for a denser tint, so that settings text stays readable. */
++	fun draw(canvas: Canvas, x: Float, y: Float, width: Float, height: Float, radius: Float, dark: Boolean, panel: Boolean) {
++		if (width < 1f || height < 1f) return
++		clip.rewind()
++		clip.addRoundRect(x, y, x + width, y + height, radius, radius, Path.Direction.CW)
++		val save = canvas.save()
++		canvas.clipPath(clip)
++		if (!UiPackRuntime.readerFrost) {
++			canvas.drawColor(Color.BLACK)
++		} else {
++			val blurred = drawPage(canvas, x, y, width, height)
++			val alpha = when {
++				!blurred -> 235
++				panel -> 215
++				else -> 150
++			}
++			canvas.drawColor(if (dark) Color.argb(alpha, 18, 18, 18) else Color.argb(alpha, 246, 246, 246))
++			paint.style = Paint.Style.STROKE
++			paint.strokeWidth = host.resources.displayMetrics.density
++			paint.color = if (dark) Color.argb(36, 255, 255, 255) else Color.argb(28, 0, 0, 0)
++			canvas.drawPath(clip, paint)
++		}
++		canvas.restoreToCount(save)
++	}
++
++	private fun drawPage(canvas: Canvas, x: Float, y: Float, width: Float, height: Float): Boolean {
++		if (Build.VERSION.SDK_INT < 31 || UiPackRuntime.performance || !canvas.isHardwareAccelerated) return false
++		val node = node ?: return false
++		val page = host.rootView.findViewById<View>(R.id.container) ?: return false
++		host.getLocationInWindow(hostPosition)
++		page.getLocationInWindow(pagePosition)
++		val blur = 14f * host.resources.displayMetrics.density
++		node.setPosition(0, 0, width.toInt(), height.toInt())
++		node.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
++		val recording = node.beginRecording()
++		try {
++			recording.drawColor(pageColor(page))
++			recording.translate(pagePosition[0] - hostPosition[0] - x, pagePosition[1] - hostPosition[1] - y)
++			page.draw(recording)
++		} finally {
++			node.endRecording()
++		}
++		canvas.translate(x, y)
++		canvas.drawRenderNode(node)
++		canvas.translate(-x, -y)
++		return true
++	}
++
++	/** The deepest solid background down the page's first children: in novels, the reading theme's paper. */
++	private fun pageColor(page: View): Int {
++		var view: View? = page
++		var color = page.context.getThemeColor(android.R.attr.colorBackground, Color.BLACK)
++		while (view != null) {
++			(view.background as? ColorDrawable)?.color?.let { if (Color.alpha(it) == 255) color = it }
++			view = (view as? ViewGroup)?.getChildAt(0)
++		}
++		return color
++	}
++}
++
++/** The same surface as a View background, for the manga dock. */
++internal class ReaderFrostDrawable(
++	private val host: View,
++	private val radius: Float,
++	private val dark: Boolean,
++	private val panel: Boolean = false,
++) : Drawable() {
++
++	private val frost = ReaderFrost(host)
++	private val position = IntArray(2)
++	private var lastX = Int.MIN_VALUE
++	private var lastY = Int.MIN_VALUE
++
++	init {
++		// Sliding bars only move their layer, so the recorded blur has to be redrawn as the position changes
++		val follow = ViewTreeObserver.OnPreDrawListener {
++			host.getLocationInWindow(position)
++			if (position[0] != lastX || position[1] != lastY) {
++				lastX = position[0]
++				lastY = position[1]
++				invalidateSelf()
++			}
++			true
++		}
++		host.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
++			override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnPreDrawListener(follow)
++			override fun onViewDetachedFromWindow(v: View) = v.viewTreeObserver.removeOnPreDrawListener(follow)
++		})
++		if (host.isAttachedToWindow) host.viewTreeObserver.addOnPreDrawListener(follow)
++	}
++
++	override fun draw(canvas: Canvas) = frost.draw(
++		canvas, bounds.left.toFloat(), bounds.top.toFloat(), bounds.width().toFloat(), bounds.height().toFloat(),
++		radius, dark, panel,
++	)
++
++	override fun setAlpha(alpha: Int) = Unit
++	override fun setColorFilter(colorFilter: ColorFilter?) = Unit
++
++	@Deprecated("Deprecated in Java")
++	override fun getOpacity() = PixelFormat.TRANSLUCENT
++}
++
++/** The same surface behind Compose content: a plain View, drawn exactly as the manga dock draws it. */
++@Composable
++internal fun ReaderFrostLayer(radius: Dp, dark: Boolean, modifier: Modifier, panel: Boolean = false) {
++	var position by remember { mutableStateOf(Offset.Zero) }
++	AndroidView(
++		modifier = modifier.onGloballyPositioned { position = it.positionInWindow() },
++		factory = { context ->
++			val radiusPx = radius.value * context.resources.displayMetrics.density
++			View(context).also { view ->
++				val glass = ReaderFrostDrawable(view, radiusPx, dark, panel)
++				view.background = glass
++				val listener = ViewTreeObserver.OnScrollChangedListener { glass.invalidateSelf() }
++				view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
++					override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnScrollChangedListener(listener)
++					override fun onViewDetachedFromWindow(v: View) = v.viewTreeObserver.removeOnScrollChangedListener(listener)
++				})
++			}
++		},
++		update = {
++			position // read, so that the blur follows the panel while it slides in
++			it.background?.invalidateSelf()
++		},
++	)
++}
++
++/** The same surface for the manga quick settings panel. */
++@Composable
++internal fun Modifier.readerFrost(radius: Dp, dark: Boolean, panel: Boolean = false): Modifier {
++	val view = LocalView.current
++	val frost = remember(view) { ReaderFrost(view) }
++	var position by remember { mutableStateOf(Offset.Zero) }
++	var frame by remember { mutableIntStateOf(0) }
++	DisposableEffect(view) {
++		// Redraw as the pages scroll underneath
++		val listener = ViewTreeObserver.OnScrollChangedListener { frame++ }
++		view.viewTreeObserver.addOnScrollChangedListener(listener)
++		onDispose { view.viewTreeObserver.removeOnScrollChangedListener(listener) }
++	}
++	return onGloballyPositioned { position = it.positionInRoot() }
++		.drawBehind {
++			frame // read, so that a scroll draws this again
++			drawIntoCanvas {
++				frost.draw(it.nativeCanvas, position.x, position.y, size.width, size.height, radius.toPx(), dark, panel)
++			}
++		}
++}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/config/MangaQuickSettings.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/config/MangaQuickSettings.kt
+index 312e6ffb9b185d61ae06ead975415ee13d61a587..79fc8f31e2e7b429a806ddab74ab618656500f03 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/config/MangaQuickSettings.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/config/MangaQuickSettings.kt
+@@ -7,6 +7,8 @@ import androidx.compose.animation.core.Animatable
+ import androidx.compose.animation.core.FastOutSlowInEasing
+ import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.background
++import org.koitharu.kotatsu.reader.ui.readerFrost
++import androidx.compose.ui.graphics.luminance
+ import androidx.compose.foundation.BorderStroke
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.gestures.detectTapGestures
+@@ -126,22 +128,37 @@ internal fun MangaQuickSettings(
+         enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
+         exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(150)),
+     ) {
++        val frost = org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost
++        val theme = MaterialTheme.colorScheme
++        val dark = theme.surface.luminance() < .5f
++        // The plain black panel needs the dark palette even in a light theme
++        val colors = if (!isGetsu && !frost && !dark) {
++            androidx.compose.material3.darkColorScheme(primary = theme.inversePrimary, surface = Color.Black)
++        } else {
++            theme
++        }
++        val glass = if (isGetsu) Modifier else Modifier.readerFrost(28.dp, dark, panel = true)
++        MaterialTheme(colorScheme = colors) {
+         Surface(
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .heightIn(max = maxHeight)
++                .then(glass)
+                 // Registers the panel as a touch target so taps and drags on its empty areas
+                 // are consumed here instead of falling through to the reader pages behind it.
+                 .pointerInput(Unit) { detectTapGestures { } },
+             shape = RoundedCornerShape(if (isGetsu) 0.dp else 28.dp),
+-            color = MaterialTheme.colorScheme.surface,
++            color = if (isGetsu) MaterialTheme.colorScheme.surface else Color.Transparent,
++            contentColor = MaterialTheme.colorScheme.onSurface,
+             // No shadow: the overlay view is exactly as big as the panel, so a shadow gets cut
+             // off at the view bounds and leaves sharp rectangular corners around the rounded shape.
+             shadowElevation = 0.dp,
+-            border = BorderStroke(1.dp, if (isGetsu) MaterialTheme.colorScheme.primary.copy(alpha = .4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
++            // The frosted surface draws its own edge, and the black one has none
++            border = if (isGetsu) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .4f)) else null,
+         ) {
+             MangaQuickSettingsContent(mode, settings, viewModel, orientationHelper, callback, router, onDismiss)
+         }
++        }
+     }
+ }
+ 
+@@ -490,7 +507,11 @@ private fun MangaPillTabBar(
+             shape = if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape,
+             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.95f),
+             shadowElevation = if (isGetsu) 0.dp else 6.dp,
+-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
++            border = if (!isGetsu && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
++                null
++            } else {
++                androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
++            },
+             modifier = Modifier
+                 .widthIn(max = if (tabs.size > 2) 336.dp else 280.dp)
+                 .fillMaxWidth()
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/epub/NovelReaderChrome.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/epub/NovelReaderChrome.kt
+index 425d78a5a015266d9f6058b41ccade0fbb5109f2..840373c12e5e762dac9d0e1eaf71cb9190018a0e 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/epub/NovelReaderChrome.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/reader/ui/epub/NovelReaderChrome.kt
+@@ -79,6 +79,10 @@ import androidx.compose.ui.geometry.Size
+ import androidx.compose.ui.graphics.drawscope.clipRect
+ import androidx.compose.ui.geometry.Rect
+ import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.luminance
++import androidx.compose.ui.graphics.toArgb
++import org.koitharu.kotatsu.reader.ui.ReaderDockPalette
++import org.koitharu.kotatsu.reader.ui.ReaderFrostLayer
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.layout.onGloballyPositioned
+ import androidx.compose.ui.layout.boundsInWindow
+@@ -188,7 +192,7 @@ class NovelChromeState {
+ }
+ 
+ @Immutable
+-internal class ChromeColors(
++internal data class ChromeColors(
+ 	val background: Color,
+ 	val surface: Color,
+ 	val surfaceVariant: Color,
+@@ -337,9 +341,12 @@ private fun NovelTopBar(state: NovelChromeState, layout: NovelBarLayout) {
+ 		modifier = Modifier
+ 			.fillMaxWidth()
+ 			.onGloballyPositioned { state.setRegion("top", it.boundsInWindow()) },
+-		color = Bar.background,
++		color = if (isGetsu) Bar.background else Color.Transparent,
++		contentColor = Bar.textPrimary,
+ 		shadowElevation = 0.dp,
+ 	) {
++		Box {
++		if (!isGetsu) ReaderFrostLayer(0.dp, Bar.background.luminance() < .5f, Modifier.matchParentSize())
+ 		Column {
+ 			Row(
+ 				modifier = Modifier
+@@ -407,6 +414,7 @@ private fun NovelTopBar(state: NovelChromeState, layout: NovelBarLayout) {
+ 				trackColor = Bar.border.copy(alpha = 0.3f),
+ 			)
+ 		}
++		}
+ 	}
+ }
+ 
+@@ -439,16 +447,18 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
+ 				exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(150)),
+ 			) {
+ 				Column {
+-					NovelSettingsPanel(
+-						state = state,
+-						settings = settings,
+-						onTtsEnabledChange = { ttsEnabled = it },
+-						onDismiss = { state.settingsOpen = false },
+-					)
++					ReaderSurfaceColors {
++						NovelSettingsPanel(
++							state = state,
++							settings = settings,
++							onTtsEnabledChange = { ttsEnabled = it },
++							onDismiss = { state.settingsOpen = false },
++						)
++					}
+ 					Spacer(Modifier.height(8.dp))
+ 				}
+ 			}
+-			NovelBottomBarSurface(state, layout)
++			ReaderSurfaceColors { NovelBottomBarSurface(state, layout) }
+ 		}
+ 		// Round white Listen button floating above the bar; hidden while the settings panel is open
+ 		if (ttsEnabled && !showSettings) {
+@@ -477,9 +487,31 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
+ 	}
+ }
+ 
++/** On the plain black surface (frosted glass off), a light theme needs light text and controls. */
++@Composable
++private fun ReaderSurfaceColors(content: @Composable () -> Unit) {
++	val colors = Bar
++	val black = !isGetsu && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost
++	val shown = if (black && colors.background.luminance() >= .5f) {
++		colors.copy(
++			background = Color.Black, surface = Color.Black,
++			surfaceVariant = Color(0xFF1C1C1C), surfaceElevated = Color(0xFF2A2A2A),
++			textPrimary = Color.White, textSecondary = Color(0xFFD0D0D0),
++			textMuted = Color(0xFFB0B0B0), textDisabled = Color(0xFF808080), border = Color(0xFF333333),
++		)
++	} else {
++		colors
++	}
++	CompositionLocalProvider(LocalChromeColors provides shown, content = content)
++}
++
+ /** The floating bottom bar itself: the user's left buttons, the chapter slider (if on), then the right buttons. */
+ @Composable
+ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayout) {
++	val colors = Bar
++	val palette = remember(colors) {
++		ReaderDockPalette(colors.background.toArgb(), colors.textPrimary.toArgb(), colors.accent.toArgb(), colors.onAccent.toArgb())
++	}
+ 	DisposableEffect(Unit) { onDispose { state.setRegion("bar", null) } }
+ 	Surface(
+ 		modifier = Modifier
+@@ -487,12 +519,21 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
+ 			.height(BottomBarHeight + if (isGetsu) state.bottomInset else 0.dp)
+ 			.onGloballyPositioned { state.setRegion("bar", it.boundsInWindow()) },
+ 		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
+-		color = Bar.surface,
++		color = Color.Transparent,
++		contentColor = Bar.textPrimary,
+ 		shadowElevation = 0.dp,
+ 	) {
++		val glass = if (isGetsu) {
++			Modifier.background(Brush.verticalGradient(listOf(Color(palette.top), Color(palette.bottom))))
++		} else {
++			Modifier
++		}
++		Box {
++		if (!isGetsu) ReaderFrostLayer(Bar.radius, colors.background.luminance() < .5f, Modifier.matchParentSize())
+ 		Row(
+ 			modifier = Modifier
+ 				.fillMaxSize()
++				.then(glass)
+ 				.padding(bottom = if (isGetsu) state.bottomInset else 0.dp)
+ 				.padding(horizontal = 10.dp),
+ 			horizontalArrangement = Arrangement.spacedBy(4.dp),
+@@ -501,6 +542,7 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
+ 			layout.shownIn(ReaderBarSlot.BOTTOM_START).forEach { NovelControlButton(it, state, inBottomBar = true) }
+ 			if (layout.isSliderShown) {
+ 				CapsuleSlider(
++					rail = Color(palette.rail),
+ 					permille = state.progressPermille,
+ 					onSeek = { state.onSeekChapter(it) },
+ 					modifier = Modifier.weight(1f),
+@@ -510,6 +552,7 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
+ 			}
+ 			layout.shownIn(ReaderBarSlot.BOTTOM_END).forEach { NovelControlButton(it, state, inBottomBar = true) }
+ 		}
++		}
+ 	}
+ }
+ 
+@@ -640,13 +683,12 @@ private fun BarIconButton(
+  * follows it instead of the reader's own progress, which lags behind.
+  */
+ @Composable
+-private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifier = Modifier) {
++private fun CapsuleSlider(rail: Color, permille: Int, onSeek: (Int) -> Unit, modifier: Modifier = Modifier) {
+ 	var drag by remember { mutableStateOf<Float?>(null) }
+ 	val seek by rememberUpdatedState(onSeek)
+ 	val fraction = (drag ?: (permille / 1000f)).coerceIn(0f, 1f)
+-	val rail = Bar.surfaceVariant
+-	val fill = if (isGetsu) Bar.accent else Bar.textPrimary
+-	val dot = Bar.surface
++	val fill = Bar.accent
++	val dot = Bar.onAccent
+ 	// The capsule swells while a finger is on it, so touching it gives visible feedback
+ 	val swell = animateFloatAsState(if (drag != null) 1f else 0f, tween(160), label = "swell")
+ 	Canvas(
+@@ -690,14 +732,14 @@ private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifi
+ 			drawRect(fill, Offset((x - w / 2).coerceIn(0f, size.width - w), center.y - 9.dp.toPx()), Size(w, 18.dp.toPx()))
+ 			return@Canvas
+ 		}
+-		val railH = (16f + 6f * swell.value).dp.toPx()
++		val railH = (12f + 6f * swell.value).dp.toPx()
+ 		val top = (size.height - railH) / 2f
+ 		val radius = CornerRadius(railH / 2f, railH / 2f)
+ 		drawRoundRect(rail, Offset(0f, top), Size(size.width, railH), radius)
+ 		if (fraction > 0.002f) {
+-			val fillW = (size.width * fraction).coerceAtLeast(railH)
++			val fillW = (size.width * fraction).coerceAtLeast(railH).coerceAtMost(size.width)
+ 			drawRoundRect(fill, Offset(0f, top), Size(fillW, railH), radius)
+-			val dotR = 1.9.dp.toPx()
++			val dotR = 1.45.dp.toPx()
+ 			val pitch = 9.dp.toPx()
+ 			clipRect(left = 0f, top = top, right = fillW, bottom = top + railH) {
+ 				var x = 6.dp.toPx() + dotR
+@@ -706,7 +748,7 @@ private fun CapsuleSlider(permille: Int, onSeek: (Int) -> Unit, modifier: Modifi
+ 					x += pitch
+ 				}
+ 			}
+-			val markW = 3.dp.toPx()
++			val markW = 3.dp.toPx().coerceAtMost(size.width)
+ 			val markX = (size.width * fraction - markW / 2f).coerceIn(0f, size.width - markW)
+ 			drawRoundRect(
+ 				fill.copy(alpha = 0.35f),
+@@ -874,9 +916,14 @@ private fun NovelSettingsPanel(
+ 			.heightIn(max = 540.dp)
+ 			.onGloballyPositioned { state.setRegion("panel", it.boundsInWindow()) },
+ 		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
+-		color = Bar.surface,
++		color = if (isGetsu) Bar.surface else Color.Transparent,
++		contentColor = Bar.textPrimary,
+ 		shadowElevation = 0.dp,
+ 	) {
++		Box {
++		if (!isGetsu) {
++			ReaderFrostLayer(Bar.radius, Bar.background.luminance() < .5f, Modifier.matchParentSize(), panel = true)
++		}
+ 		Column {
+ 			Box(
+ 				modifier = Modifier
+@@ -926,6 +973,7 @@ private fun NovelSettingsPanel(
+ 				Spacer(Modifier.height(12.dp))
+ 			}
+ 		}
++		}
+ 	}
+ 	}
+ }
+@@ -1655,10 +1703,10 @@ internal fun SliderRow(
+ 		val top = (size.height - railH) / 2f
+ 		val radius = CornerRadius(railH / 2f, railH / 2f)
+ 		drawRoundRect(rail, Offset(0f, top), Size(size.width, railH), radius)
+-		val fillW = (size.width * fraction).coerceAtLeast(railH)
++		val fillW = (size.width * fraction).coerceAtLeast(railH).coerceAtMost(size.width)
+ 		drawRoundRect(fill, Offset(0f, top), Size(fillW, railH), radius)
+ 		drawCircle(endDot, 2.dp.toPx(), Offset(size.width - 10.dp.toPx(), size.height / 2f))
+-		val markW = 3.dp.toPx()
++		val markW = 3.dp.toPx().coerceAtMost(size.width)
+ 		val markX = (size.width * fraction - markW / 2f).coerceIn(0f, size.width - markW)
+ 		drawRoundRect(
+ 			fill,
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/scrobbling/common/ui/LibraryCardAdapter.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/scrobbling/common/ui/LibraryCardAdapter.kt
+index bf822c41928e786e5dc10fc1a86d6e7a25ae4ff5..def3f155de04c7a8e9541ca8faf639118fb0cf3c 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/scrobbling/common/ui/LibraryCardAdapter.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/scrobbling/common/ui/LibraryCardAdapter.kt
+@@ -130,13 +130,13 @@ internal fun org.koitharu.kotatsu.databinding.DialogLibraryBinding.applyLibraryP
+     searchCard.radius = if (getsu) 2f * density else 26f * density
+     searchCard.cardElevation = 0f
+     if (getsu) {
+-        root.setBackgroundColor(0xFF070709.toInt())
+-        searchCard.setCardBackgroundColor(0xFF101116.toInt())
++        root.setBackgroundColor(root.context.getThemeColor(com.google.android.material.R.attr.colorSurface))
++        searchCard.setCardBackgroundColor(root.context.getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer))
+         editSearch.typeface = android.graphics.Typeface.MONOSPACE
+-        editSearch.setTextColor(0xFFE8ECF4.toInt())
+-        editSearch.setHintTextColor(0xFF9399A9.toInt())
++        editSearch.setTextColor(root.context.getThemeColor(com.google.android.material.R.attr.colorOnSurface))
++        editSearch.setHintTextColor(root.context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
+         tabs.setSelectedTabIndicatorColor(root.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+-        tabs.setTabTextColors(0xFF9399A9.toInt(), root.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
++        tabs.setTabTextColors(root.context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant), root.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+     } else if (root.resources.configuration.uiMode and 48 == 32) {
+         searchCard.setCardBackgroundColor(0x99252A38.toInt())
+         searchCard.strokeColor = 0x55FFFFFF
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/settings/plugins/PluginsSettingsFragment.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/settings/plugins/PluginsSettingsFragment.kt
+index 4fd4399d1ff7e14a969015b7909c195df8783d55..be2456f3f7aed1a85431f89c27868d13f8539334 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/settings/plugins/PluginsSettingsFragment.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/settings/plugins/PluginsSettingsFragment.kt
+@@ -102,6 +102,7 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
+ 	var listAnim by remember { mutableStateOf(settings.isListAnimations) }
+ 	var listStyle by remember { mutableStateOf(settings.listAnimStyle) }
+ 	var perf by remember { mutableStateOf(settings.isPerformanceMode) }
++	var readerFrost by remember { mutableStateOf(settings.isReaderFrostEnabled) }
+ 	val accent = CategoryPalette.forKey("appearance")
+ 
+ 	SettingsScaffold {
+@@ -117,6 +118,15 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
+ 		when (tab) {
+ 			0 -> {
+ 				item { Hint(R.string.ds_pack_ui_intro) }
++				item {
++					SettingsGroup(title = stringResource(R.string.ds_reader_glass_group)) {
++						item { pos ->
++							ToggleRow(R.string.ds_reader_glass, R.string.ds_reader_glass_summary, readerFrost, pack != UiPack.GETSU, pos.shape) {
++								readerFrost = it; settings.isReaderFrostEnabled = it; UiPackRuntime.refresh(settings)
++							}
++						}
++					}
++				}
+ 				item {
+ 					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_ui)) {
+ 						UiPack.entries.forEach { p ->
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt
+index 09f57c789a535dc522d8f2464b01e32fa7b01e98..a7a8c8e4c537b0bb38c301ee9e081197232c6ef0 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/FeedFragment.kt
+@@ -46,6 +46,8 @@ import org.koitharu.kotatsu.tracker.ui.feed.adapter.FeedSwipeCallback
+ import org.koitharu.kotatsu.tracker.ui.feed.model.FeedItem
+ import javax.inject.Inject
+ 
++private const val SPINNER_TIMEOUT_MS = 8_000L
++
+ @AndroidEntryPoint
+ class FeedFragment :
+ 	BaseFragment<FragmentListBinding>(),
+@@ -217,6 +219,8 @@ class FeedFragment :
+ 
+ 	override fun onRefresh() {
+ 		viewModel.update()
++		// A check already queued or running emits nothing new, so the pull spinner must not wait for one
++		hideSpinnerLater()
+ 	}
+ 
+ 	override fun onFilterOptionClick(option: ListFilterOption) = viewModel.toggleFilterOption(option)
+@@ -235,8 +239,14 @@ class FeedFragment :
+ 		// already on the Feed page
+ 	}
+ 
++	private fun hideSpinnerLater() {
++		val layout = viewBinding?.swipeRefreshLayout ?: return
++		layout.postDelayed({ layout.isRefreshing = false }, SPINNER_TIMEOUT_MS)
++	}
++
+ 	private fun onIsTrackerRunningChanged(isRunning: Boolean) {
+ 		requireViewBinding().swipeRefreshLayout.isRefreshing = isRunning
++		if (isRunning) hideSpinnerLater()
+ 		requireActivity().invalidateMenu()
+ 	}
+ 
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/adapter/FeedItemAD.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/adapter/FeedItemAD.kt
+index ece2e54a97c60e51913eac37097231383aeab389..080e6ea1c5cebae9e00d25992cb3cc4bcad15f5c 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/adapter/FeedItemAD.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/feed/adapter/FeedItemAD.kt
+@@ -31,11 +31,16 @@ fun feedItemAD(
+ 	{ inflater, parent -> ItemFeedBinding.inflate(inflater, parent, false) },
+ ) {
+ 	val density = context.resources.displayMetrics.density
+-	val cornerLarge = context.resources.getDimension(R.dimen.corner_large)
+-	val cornerSmall = 4f * density
++	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
++	val cornerLarge = if (getsu) 2f * density else 20f * density
++	val cornerSmall = if (getsu) 0f else 6f * density
+ 	val gapSeam = (3f * density).toInt()
+ 	val gapGroup = (12f * density).toInt()
+-	val containerColor = context.getThemeColor(materialR.attr.colorSurfaceContainer, Color.DKGRAY)
++	val surface = context.getThemeColor(materialR.attr.colorSurfaceContainer, Color.DKGRAY)
++	val containerColor = surface
++	binding.textViewTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
++	binding.textViewTitle.setTypeface(binding.textViewTitle.typeface, android.graphics.Typeface.BOLD)
++	binding.buttonRead.iconSize = (30 * density).toInt()
+ 	val rippleColor = context.getThemeColor(android.R.attr.colorControlHighlight, Color.GRAY)
+ 
+ 	fun backgroundFor(position: FeedItem.GroupPosition): RippleDrawable {
+@@ -58,7 +63,10 @@ fun feedItemAD(
+ 				}
+ 			}
+ 		}.build()
+-		val fill = MaterialShapeDrawable(shape).apply { fillColor = ColorStateList.valueOf(containerColor) }
++		val fill = MaterialShapeDrawable(shape).apply {
++			fillColor = ColorStateList.valueOf(containerColor)
++			setStroke(density, androidx.core.graphics.ColorUtils.setAlphaComponent(context.getThemeColor(materialR.attr.colorOnSurface), 27))
++		}
+ 		val mask = MaterialShapeDrawable(shape).apply { fillColor = ColorStateList.valueOf(Color.WHITE) }
+ 		return RippleDrawable(ColorStateList.valueOf(rippleColor), fill, mask)
+ 	}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/AiringFragment.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/AiringFragment.kt
+index 36f6b4871268f455964598a4453ccf216aee4d20..b6ca273a4cc00a8f874fcadbf48ed4e9b11bcf79 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/AiringFragment.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/AiringFragment.kt
+@@ -4,6 +4,11 @@ import android.os.Bundle
+ import android.view.LayoutInflater
+ import android.view.ViewGroup
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.text.style.TextOverflow
++import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.foundation.lazy.*
+@@ -46,7 +51,7 @@ class AiringFragment : Fragment() {
+ 
+ 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
+ 		ComposeView(requireContext()).apply {
+-			setContent { DropSauceTheme { Surface(Modifier.fillMaxSize()) { Schedule() } } }
++			setContent { DropSauceTheme { Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { Schedule() } } }
+ 		}
+ 
+ 	@Composable
+@@ -78,27 +83,35 @@ class AiringFragment : Fragment() {
+ 		}
+ 		val dayFormat = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
+ 		val time = android.text.format.DateFormat.getTimeFormat(requireContext())
+-		Column(Modifier.navigationBarsPadding()) {
++		val colors = MaterialTheme.colorScheme
++		val tile = RoundedCornerShape(if (isGetsu) 2.dp else 20.dp)
++		Column(Modifier.navigationBarsPadding().padding(top = 8.dp)) {
+ 			LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+ 				items(7) { i ->
+-					FilterChip(selected = day == i, onClick = { day = i }, label = { Text(dayFormat.format(days[i].time)) })
++					FilterChip(shape = RoundedCornerShape(if (isGetsu) 3.dp else 22.dp),
++						colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primary,
++							selectedLabelColor = colors.onPrimary, containerColor = colors.surfaceContainer),
++						selected = day == i, onClick = { day = i }, label = { Text(dayFormat.format(days[i].time)) })
+ 				}
+ 			}
+ 			val list = items
+ 			when {
+ 				failed -> TextButton(onClick = { retry++ }, modifier = Modifier.padding(16.dp)) { Text(getString(R.string.try_again)) }
+ 				list == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
++				list.isEmpty() -> Text(getString(R.string.nothing_found), Modifier.padding(20.dp), color = colors.onSurfaceVariant)
+ 				else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+ 					items(list) { a ->
+ 						Row(
+-							Modifier.fillMaxWidth().clickable { router.openSearch(a.title) },
++							Modifier.fillMaxWidth().clip(tile).background(colors.surfaceContainer)
++								.border(1.dp, colors.onSurface.copy(alpha = .10f), tile)
++								.clickable { router.openSearch(a.title) }.padding(12.dp),
+ 							horizontalArrangement = Arrangement.spacedBy(12.dp),
+ 							verticalAlignment = Alignment.CenterVertically,
+ 						) {
+-							Text(time.format(Date(a.at * 1000)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(68.dp))
+-							AsyncImage(a.cover, null, Modifier.size(48.dp, 68.dp).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
++							Text(time.format(Date(a.at * 1000)), color = colors.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(68.dp))
++							AsyncImage(a.cover, null, Modifier.size(52.dp, 74.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
+ 							Column(Modifier.weight(1f)) {
+-								Text(a.title, maxLines = 2, style = MaterialTheme.typography.titleSmall)
++								Text(a.title, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+ 								Text("EP ${a.episode}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+ 							}
+ 						}
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt
+index 5e03a2223ad5d2813304a91398ad7f709b5fc603..14a1b30b3fd70fc0e00d732568e4b6ae5caacce7 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/ui/updates/UpdatesActivity.kt
+@@ -4,7 +4,10 @@ import android.os.Bundle
+ import android.view.Menu
+ import android.view.MenuItem
+ import android.view.ViewGroup
+-import android.widget.TextView
++import android.content.res.ColorStateList
++import com.google.android.material.button.MaterialButton
++import org.koitharu.kotatsu.core.prefs.UiPackRuntime
++import org.koitharu.kotatsu.core.util.ext.getThemeColor
+ import androidx.appcompat.widget.PopupMenu
+ import androidx.appcompat.widget.SearchView
+ import androidx.appcompat.widget.Toolbar
+@@ -17,7 +20,7 @@ import org.koitharu.kotatsu.core.ui.FragmentContainerActivity
+ import org.koitharu.kotatsu.tracker.ui.feed.FeedFragment
+ import org.koitharu.kotatsu.tracker.ui.feed.FeedViewModel
+ 
+-/** The Feed page: opened by the Home bell, switching between Updates and Airing from the title dropdown. */
++/** The Feed page: opened by the Home bell, tap to switch destinations, hold to choose. */
+ class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
+ 
+ 	private var airing = false
+@@ -30,23 +33,41 @@ class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
+ 			it.isTitleEnabled = false
+ 			it.updateLayoutParams { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+ 		}
+-		val pill = TextView(this).apply {
+-			setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
+-			setPadding(24, 16, 24, 16)
+-			text = label()
+-			setOnClickListener { anchor ->
+-				PopupMenu(context, anchor).apply {
+-					menu.add(0, 0, 0, R.string.updates)
+-					menu.add(0, 1, 1, R.string.airing)
+-					setOnMenuItemClickListener { item ->
+-						select(item.itemId == 1)
+-						text = label()
+-						true
+-					}
+-				}.show()
+-			}
++		val toolbar = findViewById<Toolbar>(R.id.toolbar)
++		val pill = layoutInflater.inflate(R.layout.view_updates_switch, toolbar, false) as MaterialButton
++		val density = resources.displayMetrics.density
++		val accent = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
++		val getsu = UiPackRuntime.isGetsu
++		val surface = getThemeColor(com.google.android.material.R.attr.colorSurface)
++		val dark = androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
++		val ink = surface
++		viewBinding.root.setBackgroundColor(ink)
++		appBar.setBackgroundColor(ink)
++		toolbar.setBackgroundColor(ink)
++		if (getsu || !dark) {
++			pill.cornerRadius = ((if (getsu) 4 else 24) * density).toInt()
++			pill.setTextColor(getThemeColor(com.google.android.material.R.attr.colorOnSurface))
++			pill.iconTint = ColorStateList.valueOf(accent)
++			pill.backgroundTintList = ColorStateList.valueOf(if (getsu) getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else 0x10252A38)
++			pill.strokeColor = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 100))
++		}
++		fun showSchedule(value: Boolean) {
++			select(value)
++			pill.setText(if (airing) R.string.updates else R.string.airing)
++		}
++		showSchedule(airing)
++		pill.setOnClickListener { showSchedule(!airing) }
++		pill.setOnLongClickListener {
++			PopupMenu(this, pill).apply {
++				menu.add(0, 0, 0, R.string.updates)
++				menu.add(0, 1, 1, R.string.airing)
++				menu.setGroupCheckable(0, true, true)
++				menu.findItem(if (airing) 1 else 0).isChecked = true
++				setOnMenuItemClickListener { item -> showSchedule(item.itemId == 1); true }
++			}.show()
++			true
+ 		}
+-		findViewById<Toolbar>(R.id.toolbar).addView(pill)
++		toolbar.addView(pill)
+ 		addMenuProvider(object : MenuProvider {
+ 			override fun onCreateMenu(menu: Menu, menuInflater: android.view.MenuInflater) {
+ 				if (airing) return
+@@ -73,7 +94,6 @@ class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
+ 		outState.putBoolean(KEY_AIRING, airing)
+ 	}
+ 
+-	private fun label() = getString(if (airing) R.string.airing else R.string.updates) + "  \u25BE"
+ 
+ 	private fun select(value: Boolean) {
+ 		if (value == airing) return
+diff --git a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/work/TrackWorker.kt b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/work/TrackWorker.kt
+index 6d5e9dc680446744db86dd5ef2cdd5e598755f00..e7d4d8f20fe9fa6fa42a5fde5f9c2f99ec6ae8a6 100644
+--- a/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/work/TrackWorker.kt
++++ b/android/app/src/main/kotlin/org/koitharu/kotatsu/tracker/work/TrackWorker.kt
+@@ -1,5 +1,7 @@
+ package org.koitharu.kotatsu.tracker.work
+ 
++import kotlinx.coroutines.withTimeoutOrNull
++import java.io.IOException
+ import android.content.Context
+ import android.content.Intent
+ import android.content.pm.ServiceInfo
+@@ -141,7 +143,9 @@ class TrackWorker @AssistedInject constructor(
+ 							for (track in sourceTracks) {
+ 								send(
+ 									runCatchingCancellable {
+-										checkNewChaptersUseCase.invoke(track)
++										// A source that never answers must not keep the whole check running forever
++										withTimeoutOrNull(CHECK_TIMEOUT_MS) { checkNewChaptersUseCase.invoke(track) }
++											?: throw IOException("Update check timed out")
+ 									}.getOrElse { error ->
+ 										MangaUpdates.Failure(
+ 											manga = track.manga,
+@@ -386,6 +390,7 @@ class TrackWorker @AssistedInject constructor(
+ 		const val TAG = "tracking"
+ 		const val TAG_ONESHOT = TAG_ONESHOT_VALUE
+ 		const val MAX_PARALLELISM = 6
++		const val CHECK_TIMEOUT_MS = 90_000L
+ 		val BATCH_SIZE = if (BuildConfig.DEBUG) 20 else 46
+ 		const val SETTINGS_ACTION_CODE = 5
+ 	}
+diff --git a/android/app/src/main/res/drawable/bg_getsu_hairline_grid.xml b/android/app/src/main/res/drawable/bg_getsu_hairline_grid.xml
+index de47f2b20142deb414a1b402ce921fbacf064299..ab12bf0f1a4b8ae96539e2a280a92402456a2750 100644
+--- a/android/app/src/main/res/drawable/bg_getsu_hairline_grid.xml
++++ b/android/app/src/main/res/drawable/bg_getsu_hairline_grid.xml
+@@ -1,10 +1,10 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item><shape><solid android:color="#FF0A0B0F" /></shape></item>
++    <item><shape><solid android:color="?attr/colorSurfaceContainerLow" /></shape></item>
+     <item>
+         <shape>
+             <solid android:color="@android:color/transparent" />
+-            <stroke android:width="1dp" android:color="#18E8ECF4" />
++            <stroke android:width="1dp" android:color="?attr/colorOutlineVariant" />
+         </shape>
+     </item>
+ </layer-list>
+diff --git a/android/app/src/main/res/drawable/bg_getsu_header_mark.xml b/android/app/src/main/res/drawable/bg_getsu_header_mark.xml
+index f8bd5df97ce99b6ec908548be241defa688bf9b2..01e244941ef138b4661177a4bc5a14173e3c389e 100644
+--- a/android/app/src/main/res/drawable/bg_getsu_header_mark.xml
++++ b/android/app/src/main/res/drawable/bg_getsu_header_mark.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <solid android:color="#FF0D0E13" />
+-    <stroke android:width="1dp" android:color="#33E8ECF4" />
++    <solid android:color="?attr/colorSurfaceContainer" />
++    <stroke android:width="1dp" android:color="?attr/colorOutlineVariant" />
+     <corners android:radius="3dp" />
+ </shape>
+diff --git a/android/app/src/main/res/interpolator/nav_tab_enter.xml b/android/app/src/main/res/interpolator/nav_tab_enter.xml
+index 907e3ea75639d286724f3ea8fa621c15db74b512..1e74cd7143aeb1b6b3cf022fd96b673d15097748 100644
+--- a/android/app/src/main/res/interpolator/nav_tab_enter.xml
++++ b/android/app/src/main/res/interpolator/nav_tab_enter.xml
+@@ -1,6 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Slide and scale of the incoming tab: "emphasized decelerate" squeezed into the last 70% of
+-     nav_tab_enter_duration. The first 30% (= nav_tab_exit_duration) holds, so it only appears once the
+-     outgoing tab is gone. -->
+ <pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+-	android:pathData="M 0,0 L 0.3,0 C 0.335,0.7 0.37,1 1,1" />
++	android:controlX1="0.26" android:controlY1="0"
++	android:controlX2="0.14" android:controlY2="1" />
+diff --git a/android/app/src/main/res/interpolator/nav_tab_fade_in.xml b/android/app/src/main/res/interpolator/nav_tab_fade_in.xml
+index 516037c44792c82e87c6fe6cddcfe14a86130b34..7cee4e6a2247b3c7f043e9c7e5787cdb901dea92 100644
+--- a/android/app/src/main/res/interpolator/nav_tab_fade_in.xml
++++ b/android/app/src/main/res/interpolator/nav_tab_fade_in.xml
+@@ -1,5 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Fade of the incoming tab: same hold as nav_tab_enter, then "linear out slow in" over 160ms of the
+-     remaining 185ms, so it is opaque while the slide is still settling. -->
+ <pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+-	android:pathData="M 0,0 L 0.3,0 C 0.3,0 0.421,1 0.906,1 L 1,1" />
++	android:controlX1="0.21" android:controlY1="0"
++	android:controlX2="0.27" android:controlY2="1" />
+diff --git a/android/app/src/main/res/layout/activity_main.xml b/android/app/src/main/res/layout/activity_main.xml
+index f48b943d92d26a09b2dff92e4342bb9383d8a7f7..7d9e16db20ab868a2b2b7a233a810c831534509a 100644
+--- a/android/app/src/main/res/layout/activity_main.xml
++++ b/android/app/src/main/res/layout/activity_main.xml
+@@ -48,79 +48,121 @@
+ 			app:layout_scrollFlags="scroll|enterAlways|snap">
+ 
+ 			<FrameLayout
+-				android:layout_width="48dp"
+-				android:layout_height="48dp"
+-				android:layout_marginEnd="8dp"
+-				android:clipChildren="false"
+-				android:clipToPadding="false">
++				android:id="@+id/library_brand"
++				android:layout_width="42dp"
++				android:layout_height="42dp">
+ 
+ 				<com.google.android.material.button.MaterialButton
+-					android:id="@+id/button_settings"
++					android:id="@+id/button_overflow"
+ 					style="?materialIconButtonStyle"
+-					android:layout_width="48dp"
+-					android:layout_height="48dp"
++					android:layout_width="match_parent"
++					android:layout_height="match_parent"
++					android:contentDescription="@string/options"
+ 					android:padding="0dp"
+ 					android:insetTop="0dp"
+ 					android:insetBottom="0dp"
+ 					android:insetLeft="0dp"
+ 					android:insetRight="0dp"
+-					app:icon="@drawable/ic_settings"
+-					app:iconSize="24dp"
+-					app:iconPadding="0dp"
++					app:icon="@drawable/ic_yugen_logo"
+ 					app:iconGravity="textStart"
+-					app:iconTint="?attr/colorTopBarIcon"
+-					android:contentDescription="@string/settings" />
+-
+-				<View
+-					android:id="@+id/badge_settings_update"
+-					android:layout_width="9dp"
+-					android:layout_height="9dp"
+-					android:layout_gravity="top|end"
+-					android:layout_marginTop="12dp"
+-					android:layout_marginEnd="11dp"
+-					android:background="@drawable/bg_update_dot"
+-					android:backgroundTint="?attr/colorError"
+-					android:visibility="gone"
+-					tools:visibility="visible"
+-					android:contentDescription="@string/app_update_available" />
+-
++					app:iconPadding="0dp" />
+ 			</FrameLayout>
+ 
+-			<com.google.android.material.search.SearchBar
+-				android:id="@+id/search_bar"
++			<Space
+ 				android:layout_width="0dp"
+-				android:layout_height="wrap_content"
+-				android:layout_weight="1"
+-				android:layout_marginEnd="8dp"
+-				android:hint="@string/search_manga"
+-				app:adaptiveMaxWidthEnabled="false"
+-				app:hideNavigationIcon="true" />
++				android:layout_height="1dp"
++				android:layout_weight="1" />
+ 
+-			<FrameLayout
+-				android:layout_width="48dp"
+-				android:layout_height="48dp"
+-				android:clipChildren="false"
+-				android:clipToPadding="false">
++			<LinearLayout
++				android:id="@+id/library_actions"
++				android:layout_width="wrap_content"
++				android:layout_height="44dp"
++				android:orientation="horizontal"
++				android:gravity="center"
++				android:paddingHorizontal="5dp">
++				<FrameLayout
++					android:layout_width="42dp"
++					android:layout_height="42dp"
++					android:clipChildren="false"
++					android:clipToPadding="false">
++
++					<com.google.android.material.search.SearchBar
++						android:id="@+id/search_bar"
++						android:layout_width="match_parent"
++						android:layout_height="match_parent"
++						android:layout_margin="0dp"
++						android:contentDescription="@string/search"
++						app:adaptiveMaxWidthEnabled="false"
++						app:defaultMarginsEnabled="false"
++						app:hideNavigationIcon="true" />
++
++					<ImageView
++						android:id="@+id/library_search_icon"
++						android:layout_width="21dp"
++						android:layout_height="21dp"
++						android:layout_gravity="center"
++						android:importantForAccessibility="no"
++						android:src="@drawable/ic_search" />
++				</FrameLayout>
+ 
+ 				<com.google.android.material.button.MaterialButton
+-					android:id="@+id/button_overflow"
++					android:id="@+id/library_downloads"
+ 					style="?materialIconButtonStyle"
+-					android:layout_width="48dp"
+-					android:layout_height="48dp"
++					android:layout_width="42dp"
++					android:layout_height="42dp"
++					android:visibility="gone"
+ 					android:padding="0dp"
+ 					android:insetTop="0dp"
+ 					android:insetBottom="0dp"
+ 					android:insetLeft="0dp"
+ 					android:insetRight="0dp"
+-					app:icon="@drawable/ic_more_horiz"
+-					app:iconSize="24dp"
++					app:icon="@drawable/ic_download"
++					app:iconSize="21dp"
+ 					app:iconPadding="0dp"
+ 					app:iconGravity="textStart"
+ 					app:iconTint="?attr/colorTopBarIcon"
+-					android:contentDescription="@string/more" />
++					android:contentDescription="@string/downloads" />
+ 
+-			</FrameLayout>
++				<FrameLayout
++					android:layout_width="42dp"
++					android:layout_height="42dp"
++
++					android:clipChildren="false"
++					android:clipToPadding="false">
+ 
++					<com.google.android.material.button.MaterialButton
++						android:id="@+id/button_settings"
++						style="?materialIconButtonStyle"
++						android:layout_width="42dp"
++						android:layout_height="42dp"
++						android:padding="0dp"
++						android:insetTop="0dp"
++						android:insetBottom="0dp"
++						android:insetLeft="0dp"
++						android:insetRight="0dp"
++						app:icon="@drawable/ic_settings"
++						app:iconSize="21dp"
++						app:iconPadding="0dp"
++						app:iconGravity="textStart"
++						app:iconTint="?attr/colorTopBarIcon"
++						android:contentDescription="@string/settings" />
++
++					<View
++						android:id="@+id/badge_settings_update"
++						android:layout_width="9dp"
++						android:layout_height="9dp"
++						android:layout_gravity="top|end"
++						android:layout_marginTop="12dp"
++						android:layout_marginEnd="11dp"
++						android:background="@drawable/bg_update_dot"
++						android:backgroundTint="?attr/colorError"
++						android:visibility="gone"
++						tools:visibility="visible"
++						android:contentDescription="@string/app_update_available" />
++
++				</FrameLayout>
++
++			</LinearLayout>
+ 		</LinearLayout>
+ 
+ 		<!-- Update prompt: a chat-style bubble whose tail points up at the settings button. -->
+diff --git a/android/app/src/main/res/layout/item_empty_state.xml b/android/app/src/main/res/layout/item_empty_state.xml
+index b73e2aeb9c8c66a8c78870e3b89cfe81cff9f001..e0ac16fd19c3c9e574ee87250d56dd5faa8951f6 100644
+--- a/android/app/src/main/res/layout/item_empty_state.xml
++++ b/android/app/src/main/res/layout/item_empty_state.xml
+@@ -12,8 +12,8 @@
+ 
+ 	<org.koitharu.kotatsu.core.image.CoilImageView
+ 		android:id="@+id/icon"
+-		android:layout_width="192dp"
+-		android:layout_height="192dp"
++		android:layout_width="144dp"
++		android:layout_height="144dp"
+ 		android:contentDescription="@null"
+ 		android:scaleType="fitCenter"
+ 		app:crossfadeEnabled="false"
+diff --git a/android/app/src/main/res/layout/item_quick_filter.xml b/android/app/src/main/res/layout/item_quick_filter.xml
+index b61fee73405c5bee471e55e2f9db3fc92c11abc6..662bf2a3eede2f32bdce3022e9a1d17e2218e88b 100644
+--- a/android/app/src/main/res/layout/item_quick_filter.xml
++++ b/android/app/src/main/res/layout/item_quick_filter.xml
+@@ -16,8 +16,8 @@
+ 		android:layout_height="wrap_content"
+ 		android:clipChildren="false"
+ 		android:clipToPadding="false"
+-		android:paddingTop="2dp"
+-		android:paddingBottom="6dp"
++		android:paddingTop="0dp"
++		android:paddingBottom="2dp"
+ 		app:chipStyle="@style/Widget.Kotatsu.Chip.Filter"
+ 		app:selectionRequired="false"
+ 		app:singleLine="true"
+diff --git a/android/app/src/main/res/layout/item_search_suggestion_tags.xml b/android/app/src/main/res/layout/item_search_suggestion_tags.xml
+index d37d92c998335f190ceacfab91dc3ca6a8b6d640..b460b410c243ae5a57a2ef469135b3d519ca9659 100644
+--- a/android/app/src/main/res/layout/item_search_suggestion_tags.xml
++++ b/android/app/src/main/res/layout/item_search_suggestion_tags.xml
+@@ -17,6 +17,7 @@
+ 		android:clipChildren="false"
+ 		android:paddingTop="6dp"
+ 		android:paddingBottom="12dp"
++		app:chipStyle="@style/Widget.Kotatsu.Chip.Filter"
+ 		app:singleLine="true" />
+ 
+ </org.koitharu.kotatsu.core.ui.widgets.NestedHorizontalScrollView>
+diff --git a/android/app/src/main/res/layout/layout_explore_header.xml b/android/app/src/main/res/layout/layout_explore_header.xml
+index dc9d6b94d97270de090b22ec4612b995f9ba2e36..c4228fbb02ec2ee355bf12b6c0f10ea6da8521b8 100644
+--- a/android/app/src/main/res/layout/layout_explore_header.xml
++++ b/android/app/src/main/res/layout/layout_explore_header.xml
+@@ -9,7 +9,7 @@
+ 	android:id="@+id/layout_explore_header"
+ 	android:layout_width="match_parent"
+ 	android:layout_height="wrap_content"
+-	android:background="?android:attr/colorBackground"
++	android:background="@android:color/transparent"
+ 	android:orientation="vertical">
+ 
+ 	<androidx.recyclerview.widget.RecyclerView
+@@ -41,6 +41,8 @@
+ 				android:ellipsize="end"
+ 				android:singleLine="true"
+ 				android:text="@string/extensions"
++				android:textStyle="bold"
++				android:textSize="16sp"
+ 				android:textAppearance="?textAppearanceTitleSmall" />
+ 
+ 		</FrameLayout>
+@@ -49,7 +51,7 @@
+ 			android:layout_width="0dp"
+ 			android:layout_height="48dp"
+ 			android:layout_weight="1"
+-			android:background="@drawable/bg_explore_kind_rail">
++			android:background="@null">
+ 
+ 			<com.google.android.material.tabs.TabLayout
+ 				android:id="@+id/tabs_kind"
+@@ -74,6 +76,9 @@
+ 				android:gravity="center"
+ 				android:textAppearance="?textAppearanceLabelLarge"
+ 				android:textColor="?attr/colorPrimary"
++				android:textStyle="bold"
++				android:textAllCaps="true"
++				android:textSize="12sp"
+ 				tools:text="Anime" />
+ 
+ 		</FrameLayout>
+diff --git a/android/app/src/main/res/layout/layout_home_getsu_hero.xml b/android/app/src/main/res/layout/layout_home_getsu_hero.xml
+index db133bff53d68d1ba00ff5b601d7cf54fdec4784..f31d798be20579af1a576f5702f6bc2e8f30b72f 100644
+--- a/android/app/src/main/res/layout/layout_home_getsu_hero.xml
++++ b/android/app/src/main/res/layout/layout_home_getsu_hero.xml
+@@ -22,7 +22,7 @@
+             android:layout_height="match_parent"
+             android:gravity="center"
+             android:orientation="vertical"
+-            android:background="#FF0A0B0F">
++            android:background="?attr/colorSurfaceContainerLow">
+ 
+             <TextView
+                 android:id="@+id/getsu_kinetic_index"
+@@ -44,7 +44,7 @@
+                 android:layout_width="wrap_content"
+                 android:layout_height="wrap_content"
+                 android:id="@+id/getsu_kinetic_total" android:text="04"
+-                android:textColor="#FF8E95A8"
++                android:textColor="?attr/colorOnSurfaceVariant"
+                 android:textSize="10sp" />
+         </LinearLayout>
+ 
+@@ -105,7 +105,7 @@
+                         android:id="@+id/getsu_kinetic_meta"
+                         android:layout_width="match_parent"
+                         android:layout_height="wrap_content"
+-                        android:textColor="#FFF5C451"
++                        android:textColor="?attr/colorPrimary"
+                         android:textSize="10sp"
+                         android:textStyle="bold" />
+ 
+@@ -116,7 +116,7 @@
+                         android:layout_marginTop="7dp"
+                         android:maxLines="3"
+                         android:ellipsize="end"
+-                        android:textColor="#FFE8ECF4"
++                        android:textColor="?attr/colorOnSurface"
+                         android:textSize="21sp"
+                         android:textStyle="bold" />
+ 
+@@ -136,7 +136,7 @@
+                         android:layout_marginTop="10dp"
+                         android:maxLines="3"
+                         android:ellipsize="end"
+-                        android:textColor="#FF8E95A8"
++                        android:textColor="?attr/colorOnSurfaceVariant"
+                         android:textSize="11sp" />
+                 </LinearLayout>
+             </LinearLayout>
+@@ -147,9 +147,9 @@
+                 android:layout_height="44dp"
+                 android:gravity="center_vertical"
+                 android:paddingHorizontal="14dp"
+-                android:background="#FFE8ECF4"
++                android:background="?attr/colorPrimary"
+                 android:text="READ CHAPTER 01     →"
+-                android:textColor="#FF070709"
++                android:textColor="?attr/colorOnPrimary"
+                 android:textStyle="bold"
+                 android:textSize="12sp" />
+         </LinearLayout>
+@@ -252,7 +252,7 @@
+             android:layout_width="0dp"
+             android:layout_height="match_parent"
+             android:layout_weight="1.56"
+-            android:background="#FF101116">
++            android:background="?attr/colorSurfaceContainer">
+ 
+             <org.koitharu.kotatsu.image.ui.CoverImageView
+                 android:id="@+id/getsu_bento_main_art"
+@@ -291,7 +291,7 @@
+                 android:layout_width="match_parent"
+                 android:layout_height="0dp"
+                 android:layout_weight="1"
+-                android:background="#FF11131A">
++                android:background="?attr/colorSurfaceContainerHigh">
+ 
+                 <org.koitharu.kotatsu.image.ui.CoverImageView
+                     android:id="@+id/getsu_bento_velocity_art"
+@@ -320,7 +320,7 @@
+                 android:layout_height="0dp"
+                 android:layout_weight="1"
+                 android:layout_marginTop="8dp"
+-                android:background="#FF11131A">
++                android:background="?attr/colorSurfaceContainerHigh">
+ 
+                 <org.koitharu.kotatsu.image.ui.CoverImageView
+                     android:id="@+id/getsu_bento_resume_art"
+@@ -405,8 +405,8 @@
+             android:layout_marginHorizontal="14dp"
+             android:layout_marginTop="10dp"
+             android:padding="12dp"
+-            android:background="#FF0D0E13"
+-            android:textColor="#FFE8ECF4"
++            android:background="?attr/colorSurfaceContainer"
++            android:textColor="?attr/colorOnSurface"
+             android:textSize="12sp"
+             android:maxLines="3"
+             android:ellipsize="end" />
+diff --git a/android/app/src/main/res/layout/layout_home_header.xml b/android/app/src/main/res/layout/layout_home_header.xml
+index 0219bcade6f5a63b648297526a9ebaaf7c5ec1e0..ceef166d968eb3846d2b9e7bb8f5d2143f1fd639 100644
+--- a/android/app/src/main/res/layout/layout_home_header.xml
++++ b/android/app/src/main/res/layout/layout_home_header.xml
+@@ -77,18 +77,18 @@
+             android:background="@drawable/bg_yugen_frost_pill">
+ 
+             <com.google.android.material.button.MaterialButton
+-                android:id="@+id/header_settings"
++                android:id="@+id/header_search"
+                 style="?materialIconButtonStyle"
+                 android:layout_width="40dp"
+                 android:layout_height="40dp"
+-                android:contentDescription="@string/settings"
++                android:contentDescription="@string/search"
+                 android:insetLeft="0dp"
+                 android:insetTop="0dp"
+                 android:insetRight="0dp"
+                 android:insetBottom="0dp"
+                 android:padding="0dp"
+                 app:backgroundTint="@android:color/transparent"
+-                app:icon="@drawable/ic_settings"
++                app:icon="@drawable/ic_search"
+                 app:iconGravity="textStart"
+                 app:iconPadding="0dp"
+                 app:iconSize="21dp"
+@@ -133,18 +133,18 @@
+             </FrameLayout>
+ 
+             <com.google.android.material.button.MaterialButton
+-                android:id="@+id/header_search"
++                android:id="@+id/header_settings"
+                 style="?materialIconButtonStyle"
+                 android:layout_width="40dp"
+                 android:layout_height="40dp"
+-                android:contentDescription="@string/search"
++                android:contentDescription="@string/settings"
+                 android:insetLeft="0dp"
+                 android:insetTop="0dp"
+                 android:insetRight="0dp"
+                 android:insetBottom="0dp"
+                 android:padding="0dp"
+                 app:backgroundTint="@android:color/transparent"
+-                app:icon="@drawable/ic_search"
++                app:icon="@drawable/ic_settings"
+                 app:iconGravity="textStart"
+                 app:iconPadding="0dp"
+                 app:iconSize="21dp"
+diff --git a/android/app/src/main/res/layout/view_updates_switch.xml b/android/app/src/main/res/layout/view_updates_switch.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c07dffd2cacb4ece545a77ddb05c539c3c8228e
+--- /dev/null
++++ b/android/app/src/main/res/layout/view_updates_switch.xml
+@@ -0,0 +1,28 @@
++<?xml version="1.0" encoding="utf-8"?>
++<com.google.android.material.button.MaterialButton
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/updates_switch"
++    style="@style/Widget.Material3.Button.OutlinedButton"
++    android:layout_width="wrap_content"
++    android:layout_height="42dp"
++    android:layout_marginStart="0dp"
++    android:insetTop="0dp"
++    android:insetBottom="0dp"
++    android:minWidth="0dp"
++    android:paddingStart="14dp"
++    android:paddingEnd="12dp"
++    android:text="@string/airing"
++    android:textAllCaps="true"
++    android:textColor="#FFFFFFFF"
++    android:textSize="12sp"
++    android:textStyle="bold"
++    app:backgroundTint="#66252A38"
++    app:cornerRadius="24dp"
++    app:icon="@drawable/ic_expand_more"
++    app:iconGravity="textEnd"
++    app:iconPadding="8dp"
++    app:iconSize="16dp"
++    app:iconTint="#FFFFFFFF"
++    app:strokeColor="#55FFFFFF"
++    app:strokeWidth="1dp" />
+diff --git a/android/app/src/main/res/values/integers.xml b/android/app/src/main/res/values/integers.xml
+index 6b6267c924a296bf97d84e311ef90f02151cebaf..b135951a693d1fb3e4e8bf4134473e94c6340d2c 100644
+--- a/android/app/src/main/res/values/integers.xml
++++ b/android/app/src/main/res/values/integers.xml
+@@ -6,8 +6,7 @@
+ 	<integer name="manga_badge_max_character_count">3</integer>
+ 
+ 	<integer name="splash_screen_duration">0</integer>
+-	<!-- Bottom nav tab switch: the outgoing tab clears in nav_tab_exit_duration, the incoming one holds for
+-	     the first 30% of nav_tab_enter_duration (= the exit, see interpolator/nav_tab_enter) and then arrives. -->
+-	<integer name="nav_tab_exit_duration">80</integer>
+-	<integer name="nav_tab_enter_duration">265</integer>
++	<!-- The incoming and outgoing pages overlap while the header and dock change shape. -->
++	<integer name="nav_tab_exit_duration">205</integer>
++	<integer name="nav_tab_enter_duration">365</integer>
+ </resources>
+diff --git a/android/app/src/main/res/values/strings_packs.xml b/android/app/src/main/res/values/strings_packs.xml
+index e878b626216ba8a6ef5c3620244cef44ff3e66ec..5d4143be04f1f2cfd41665e9dcdb1c15be7c7692 100644
+--- a/android/app/src/main/res/values/strings_packs.xml
++++ b/android/app/src/main/res/values/strings_packs.xml
+@@ -43,4 +43,7 @@
+ 	<string name="ds_group_personalisation">Personalisation</string>
+ 	<string name="ds_group_reading">Reading &amp; playback</string>
+ 	<string name="ds_group_general">General</string>
++	<string name="ds_reader_glass_group">Reader</string>
++	<string name="ds_reader_glass">Frosted glass in reader</string>
++	<string name="ds_reader_glass_summary">Blurred bar and quick settings. Off makes them plain black. Getsu keeps its own style.</string>
+ </resources>
