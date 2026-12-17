@@ -232,7 +232,7 @@ class FeedFragment :
 	override fun onSecondaryButtonClick(tipView: TipView) = Unit
 
 	override fun onListHeaderClick(item: ListHeader, view: View) {
-		router.openMangaUpdates()
+		// already on the Feed page
 	}
 
 	private fun onIsTrackerRunningChanged(isRunning: Boolean) {

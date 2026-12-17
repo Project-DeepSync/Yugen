@@ -162,7 +162,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			val items = if (raw.isNullOrEmpty()) {
 				listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.HISTORY, NavItem.EXPLORE)
 			} else {
-				raw.mapNotNull { x -> NavItem.entries.find(x) }.ifEmpty { listOf(NavItem.EXPLORE) }
+				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED }.ifEmpty { listOf(NavItem.EXPLORE) }
 			}
 			return items.take(4)
 		}

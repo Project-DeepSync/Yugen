@@ -38,7 +38,7 @@ class NavConfigViewModel @Inject constructor(
 			snapshot.mapTo(this) {
 				NavItemConfigModel(it, getUnavailabilityHint(it))
 			}
-			if (size < NavItem.entries.size) {
+			if (size < NavItem.entries.size - 2) {
 				add(NavItemAddModel(size < MainNavigationDelegate.MAX_ITEM_COUNT))
 			}
 		}
@@ -52,7 +52,7 @@ class NavConfigViewModel @Inject constructor(
 
 	val availableItems
 		get() = items.value.let { snapshot ->
-			NavItem.entries.filterNot { x -> x in snapshot }
+			NavItem.entries.filterNot { x -> x in snapshot || x == NavItem.FEED || x == NavItem.UPDATED }
 		}
 
 	fun reorder(fromPos: Int, toPos: Int) {

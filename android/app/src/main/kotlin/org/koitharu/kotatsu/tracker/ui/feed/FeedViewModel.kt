@@ -135,7 +135,12 @@ class FeedViewModel @Inject constructor(
 	// Expansion is applied downstream, not inside the mapping above: mapListTo hits the database a few
 	// times per entry, so folding it into that combine made every expand/collapse tap re-query the
 	// whole feed before it could redraw.
-	val content = combine(baseContent, expandedIds) { list, expanded ->
+	val query = MutableStateFlow("")
+
+	val content = combine(baseContent, expandedIds, query) { all, expanded, q ->
+		val matched = if (q.isBlank()) all else all.filter { it !is FeedItem || it.title.contains(q.trim(), ignoreCase = true) }
+		// drop date headers whose rows were all filtered out
+		val list = if (q.isBlank()) matched else matched.filterIndexed { i, m -> m !is ListHeader || matched.getOrNull(i + 1) is FeedItem }
 		if (expanded.isEmpty()) {
 			list
 		} else {
