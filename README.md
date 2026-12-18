@@ -6,7 +6,7 @@
 
 <p align="center">
   A manga, light-novel and anime reader for Android with tracker sync (AniList, MyAnimeList, MangaBaka).<br />
-  Part of the DeepSync project. The desktop app is <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>ShinYomi</strong></a>.
+  Part of the <a href="https://project-deepsync.github.io/">DeepSync project</a>. The desktop app is <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>ShinYomi</strong></a>.
 </p>
 
 <p align="center">
@@ -14,14 +14,14 @@
   |
   <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>Desktop (ShinYomi)</strong></a>
   |
-  <a href="https://discord.gg/ydkG7qAG3B"><strong>Discord</strong></a>
+  <a href="https://discord.gg/S2FkryU2zN"><strong>Discord</strong></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><img alt="Yugen release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=android-v*&include_prereleases&style=for-the-badge&logo=android&logoColor=white&label=Yugen"></a>
   <a href="https://github.com/Arthurpendragon9876/DeepSync/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Arthurpendragon9876/DeepSync/total?style=for-the-badge&logo=github&label=downloads"></a>
   <a href="https://github.com/Arthurpendragon9876/DeepSync/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arthurpendragon9876/DeepSync?style=for-the-badge&logo=github"></a>
-  <a href="https://discord.gg/ydkG7qAG3B"><img alt="Join the Discord" src="https://img.shields.io/badge/discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
+  <a href="https://discord.gg/S2FkryU2zN"><img alt="Join the Discord" src="https://img.shields.io/badge/discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
   <a href="LICENSE"><img alt="GPLv3 license" src="https://img.shields.io/github/license/Arthurpendragon9876/DeepSync?style=for-the-badge"></a>
 </p>
 
