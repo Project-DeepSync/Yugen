@@ -2,7 +2,7 @@
 
 package org.koitharu.kotatsu.reader.ui.epub
 
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
@@ -175,6 +175,7 @@ class NovelChromeState {
 	var isRotationLocked: () -> Boolean = { false }
 	var onListenClick: () -> Unit = {}
 	var onSearchClick: () -> Unit = {}
+	var onDictionaryClick: () -> Unit = {}
 	var onAutoScrollClick: () -> Unit = {}
 
 	private val regions = HashMap<String, Rect>()
@@ -276,7 +277,7 @@ fun NovelReaderChrome(state: NovelChromeState, settings: AppSettings, tts: Reade
 			if (state.ttsOpen && state.ttsMinimized) {
 				NovelTtsMiniButton(state, tts, Modifier.align(Alignment.BottomEnd))
 			} else if (state.ttsOpen) {
-				NovelTtsPlayer(state, tts, settings, Modifier.align(Alignment.BottomCenter))
+				ReaderSurfaceColors { NovelTtsPlayer(state, tts, settings, Modifier.align(Alignment.BottomCenter)) }
 			} else {
 				AnimatedVisibility(
 					visible = state.visible,
@@ -341,12 +342,12 @@ private fun NovelTopBar(state: NovelChromeState, layout: NovelBarLayout) {
 		modifier = Modifier
 			.fillMaxWidth()
 			.onGloballyPositioned { state.setRegion("top", it.boundsInWindow()) },
-		color = if (isGetsu) Bar.background else Color.Transparent,
+		color = if (angularReader) Bar.background else Color.Transparent,
 		contentColor = Bar.textPrimary,
 		shadowElevation = 0.dp,
 	) {
 		Box {
-		if (!isGetsu) ReaderFrostLayer(0.dp, Bar.background.luminance() < .5f, Modifier.matchParentSize())
+		if (!angularReader) ReaderFrostLayer(0.dp, Bar.background.luminance() < .5f, Modifier.matchParentSize())
 		Column {
 			Row(
 				modifier = Modifier
@@ -438,8 +439,8 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 			modifier = Modifier
 				.align(Alignment.BottomCenter)
 				.fillMaxWidth()
-				.padding(horizontal = if (isGetsu) 0.dp else 12.dp)
-				.padding(bottom = if (isGetsu) 0.dp else state.bottomInset + 8.dp),
+				.padding(horizontal = if (angularReader) 0.dp else 12.dp)
+				.padding(bottom = if (angularReader) 0.dp else state.bottomInset + 8.dp),
 		) {
 			AnimatedVisibility(
 				visible = showSettings,
@@ -491,7 +492,7 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 @Composable
 private fun ReaderSurfaceColors(content: @Composable () -> Unit) {
 	val colors = Bar
-	val black = !isGetsu && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost
+	val black = !angularReader && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost
 	val shown = if (black && colors.background.luminance() >= .5f) {
 		colors.copy(
 			background = Color.Black, surface = Color.Black,
@@ -516,25 +517,25 @@ private fun NovelBottomBarSurface(state: NovelChromeState, layout: NovelBarLayou
 	Surface(
 		modifier = Modifier
 			.fillMaxWidth()
-			.height(BottomBarHeight + if (isGetsu) state.bottomInset else 0.dp)
+			.height(BottomBarHeight + if (angularReader) state.bottomInset else 0.dp)
 			.onGloballyPositioned { state.setRegion("bar", it.boundsInWindow()) },
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
+		shape = RoundedCornerShape(if (angularReader) 0.dp else Bar.radius),
 		color = Color.Transparent,
 		contentColor = Bar.textPrimary,
 		shadowElevation = 0.dp,
 	) {
-		val glass = if (isGetsu) {
+		val glass = if (angularReader) {
 			Modifier.background(Brush.verticalGradient(listOf(Color(palette.top), Color(palette.bottom))))
 		} else {
 			Modifier
 		}
 		Box {
-		if (!isGetsu) ReaderFrostLayer(Bar.radius, colors.background.luminance() < .5f, Modifier.matchParentSize())
+		if (!angularReader) ReaderFrostLayer(Bar.radius, colors.background.luminance() < .5f, Modifier.matchParentSize())
 		Row(
 			modifier = Modifier
 				.fillMaxSize()
 				.then(glass)
-				.padding(bottom = if (isGetsu) state.bottomInset else 0.dp)
+				.padding(bottom = if (angularReader) state.bottomInset else 0.dp)
 				.padding(horizontal = 10.dp),
 			horizontalArrangement = Arrangement.spacedBy(4.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -722,7 +723,7 @@ private fun CapsuleSlider(rail: Color, permille: Int, onSeek: (Int) -> Unit, mod
 				}
 			},
 	) {
-		if (isGetsu) {
+		if (angularReader) {
 			val h = (4f + 2f * swell.value).dp.toPx()
 			val start = Offset(0f, (size.height - h) / 2f)
 			val x = size.width * fraction
@@ -861,7 +862,7 @@ private fun presetDescription(p: NovelPreset): String = buildString {
 	if (p.lineHeight != NOVEL_DEFAULT.lineHeight) append(" \u00B7 ${"%.1f".format(p.lineHeight / 100f)}x line")
 }
 
-private enum class NovelSheet { MAIN, ADVANCED, PRESETS }
+private enum class NovelSheet { MAIN, ADVANCED, PRESETS, EXCLUDED }
 
 private enum class NovelPage(val title: String, val icon: Int) {
 	READING("Reading", R.drawable.ic_novel_menu_book),
@@ -915,13 +916,13 @@ private fun NovelSettingsPanel(
 			.fillMaxWidth()
 			.heightIn(max = 540.dp)
 			.onGloballyPositioned { state.setRegion("panel", it.boundsInWindow()) },
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radius),
-		color = if (isGetsu) Bar.surface else Color.Transparent,
+		shape = RoundedCornerShape(if (angularReader) 0.dp else Bar.radius),
+		color = if (angularReader) Bar.surface else Color.Transparent,
 		contentColor = Bar.textPrimary,
 		shadowElevation = 0.dp,
 	) {
 		Box {
-		if (!isGetsu) {
+		if (!angularReader) {
 			ReaderFrostLayer(Bar.radius, Bar.background.luminance() < .5f, Modifier.matchParentSize(), panel = true)
 		}
 		Column {
@@ -934,8 +935,8 @@ private fun NovelSettingsPanel(
 				Box(
 					Modifier
 						.size(36.dp, 4.dp)
-						.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
-						.background(if (isGetsu) Bar.accent else Bar.textDisabled.copy(alpha = 0.5f)),
+						.clip(if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape)
+						.background(if (angularReader) Bar.accent else Bar.textDisabled.copy(alpha = 0.5f)),
 				)
 			}
 			Column(
@@ -953,7 +954,7 @@ private fun NovelSettingsPanel(
 							onOpenPresets = { presetsBack = NovelSheet.MAIN; sheet = NovelSheet.PRESETS },
 						)
 						NovelPage.MORE -> MorePage(state, settings, tick, refresh, onTtsEnabledChange)
-						NovelPage.EXTRA -> ExtraPage(state, settings, tick, refresh, onDismiss)
+						NovelPage.EXTRA -> ExtraPage(state, settings, tick, refresh, onDismiss, onOpenExcluded = { sheet = NovelSheet.EXCLUDED })
 					}
 					NovelSheet.ADVANCED -> AdvancedView(
 						settings, tick, refresh,
@@ -963,6 +964,10 @@ private fun NovelSettingsPanel(
 					NovelSheet.PRESETS -> {
 						SubHeader("Presets", onBack = { sheet = presetsBack })
 						PresetsTab(settings, refresh, tick)
+					}
+					NovelSheet.EXCLUDED -> {
+						SubHeader("Excluded text", onBack = { sheet = NovelSheet.MAIN })
+						ExcludedView(settings, tick, refresh)
 					}
 				}
 				Spacer(Modifier.height(2.dp))
@@ -1002,7 +1007,7 @@ private fun ReadingPage(
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(if (isGetsu) 0.dp else 22.dp))
+			.clip(RoundedCornerShape(if (angularReader) 0.dp else 22.dp))
 			.background(Bar.surfaceVariant)
 			.padding(6.dp),
 		horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1029,15 +1034,15 @@ private fun ReadingPage(
 					refresh()
 				},
 				modifier = Modifier.weight(1f),
-				shape = RoundedCornerShape(if (isGetsu) 0.dp else 17.dp),
-				color = if (selected && isGetsu) Bar.accent else if (selected) Bar.textPrimary else Color.Transparent,
+				shape = RoundedCornerShape(if (angularReader) 0.dp else 17.dp),
+				color = if (selected && angularReader) Bar.accent else if (selected) Bar.textPrimary else Color.Transparent,
 			) {
 				Column(
 					modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
 					horizontalAlignment = Alignment.CenterHorizontally,
 					verticalArrangement = Arrangement.spacedBy(6.dp),
 				) {
-					val tint = if (selected && isGetsu) Bar.onAccent else if (selected) Bar.background else Bar.textSecondary
+					val tint = if (selected && angularReader) Bar.onAccent else if (selected) Bar.background else Bar.textSecondary
 					Icon(painterResource(mode.icon), null, tint = tint, modifier = Modifier.size(20.dp))
 					Text(
 						text = mode.label,
@@ -1108,7 +1113,7 @@ private fun ReadingPage(
 	}
 	Surface(
 		onClick = onOpenAdvanced,
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else 20.dp),
+		shape = RoundedCornerShape(if (angularReader) 0.dp else 20.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(
@@ -1140,7 +1145,7 @@ private fun ReadingPage(
 		?: "Custom"
 	Surface(
 		onClick = onOpenPresets,
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else 20.dp),
+		shape = RoundedCornerShape(if (angularReader) 0.dp else 20.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(
@@ -1202,7 +1207,7 @@ private fun MorePage(
 			color = Bar.textMuted,
 		)
 	}
-	ToggleRow("Enable select text", settings.isEpubTextSelectionEnabled, "Long-press to select, copy and highlight text. Turn off to avoid accidental selections") {
+	ToggleRow("Enable select text", settings.isEpubTextSelectionEnabled, "Long-press to select. A word gives Dictionary; any text gives Highlight and Exclude. Turn off to avoid accidental selections") {
 		settings.isEpubTextSelectionEnabled = it; refresh()
 	}
 	ToggleRow("TTS floating icon", settings.isEpubTtsEnabled, "Show the round Listen button above the bar") {
@@ -1214,7 +1219,14 @@ private fun MorePage(
 }
 
 @Composable
-private fun ExtraPage(state: NovelChromeState, settings: AppSettings, rev: Int, refresh: () -> Unit, onDismiss: () -> Unit) {
+private fun ExtraPage(
+	state: NovelChromeState,
+	settings: AppSettings,
+	rev: Int,
+	refresh: () -> Unit,
+	onDismiss: () -> Unit,
+	onOpenExcluded: () -> Unit,
+) {
 	observeSettingsRevision()
 	ToggleRow("Translate chapters", settings.isNovelTranslationEnabled, "Auto-localize translated webnovel prose") {
 		settings.isNovelTranslationEnabled = it; refresh()
@@ -1239,6 +1251,15 @@ private fun ExtraPage(state: NovelChromeState, settings: AppSettings, rev: Int, 
 		ActionRow("Translation glossary", R.drawable.ic_edit) { onDismiss(); state.onGlossaryClick() }
 		ActionRow("Cloud translation privacy", R.drawable.ic_info_outline) { onDismiss(); state.onTranslationPrivacyClick() }
 	}
+	ToggleRow(
+		stringResource(R.string.novel_smart_exclude),
+		settings.isNovelSmartExcludeEnabled,
+		"Cuts \"read at site.com\" style ads, even when attached to a paragraph",
+	) {
+		settings.isNovelSmartExcludeEnabled = it; refresh()
+	}
+	ActionRow("Excluded text (${NovelExclusions.load(settings).size})", R.drawable.ic_eye_off) { onOpenExcluded() }
+	ActionRow("Dictionary", R.drawable.ic_novel_menu_book) { onDismiss(); state.onDictionaryClick() }
 	ActionRow("Search in book", R.drawable.ic_search) { onDismiss(); state.onSearchClick() }
 	ActionRow(stringResource(R.string.novel_bars_customize), R.drawable.ic_tune) { onDismiss(); state.onCustomizeBarsClick() }
 }
@@ -1263,7 +1284,7 @@ private fun AdvancedView(
 		Row(
 			modifier = Modifier
 				.weight(1f)
-				.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))
+				.clip(RoundedCornerShape(if (angularReader) 0.dp else 12.dp))
 				.combinedClickable(onClick = onBack)
 				.padding(vertical = 6.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -1285,12 +1306,51 @@ private fun AdvancedView(
 	SheetCard { Section("Theme", null) { ThemeTab(settings, refresh, rev) } }
 }
 
+/** What the reader hides: the smart ad filter and every snippet excluded from the selection menu. */
+@Composable
+private fun ExcludedView(settings: AppSettings, rev: Int, refresh: () -> Unit) {
+	observeSettingsRevision()
+	val items = NovelExclusions.load(settings)
+	ToggleRow(
+		stringResource(R.string.novel_smart_exclude),
+		settings.isNovelSmartExcludeEnabled,
+		"Cuts promo sentences and star prompts out of chapters",
+	) {
+		settings.isNovelSmartExcludeEnabled = it; refresh()
+	}
+	if (items.isEmpty()) {
+		Text(
+			text = "Nothing excluded yet. Long-press text in the reader, select it and choose Exclude.",
+			style = MaterialTheme.typography.labelMedium,
+			color = Bar.textMuted,
+		)
+	}
+	items.forEach { snippet ->
+		SheetCard {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				Text(
+					text = snippet.take(160) + if (snippet.length > 160) "\u2026" else "",
+					style = MaterialTheme.typography.bodySmall,
+					color = Bar.textPrimary,
+					modifier = Modifier.weight(1f),
+				)
+				IconButton(onClick = { NovelExclusions.remove(settings, snippet); refresh() }, modifier = Modifier.size(36.dp)) {
+					Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove", tint = Bar.textSecondary, modifier = Modifier.size(20.dp))
+				}
+			}
+		}
+	}
+	if (items.isNotEmpty()) {
+		ActionRow("Clear all", R.drawable.ic_delete_all) { NovelExclusions.clear(settings); refresh() }
+	}
+}
+
 @Composable
 private fun SubHeader(title: String, onBack: () -> Unit) {
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))
+			.clip(RoundedCornerShape(if (angularReader) 0.dp else 12.dp))
 			.combinedClickable(onClick = onBack)
 			.padding(vertical = 6.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -1310,7 +1370,7 @@ private fun PillTabs(selected: NovelPage, onSelect: (NovelPage) -> Unit) {
 			.fillMaxWidth()
 			.padding(horizontal = 14.dp)
 			.padding(top = 8.dp, bottom = 12.dp)
-			.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
+			.clip(if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape)
 			.background(Bar.surfaceVariant)
 			.padding(4.dp),
 		horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1356,7 +1416,7 @@ private fun SettingsTile(
 	Surface(
 		onClick = onClick,
 		modifier = modifier.height(108.dp),
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else 20.dp),
+		shape = RoundedCornerShape(if (angularReader) 0.dp else 20.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Column(
@@ -1407,9 +1467,9 @@ private fun SheetCard(content: @Composable () -> Unit) {
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(if (isGetsu) 0.dp else 22.dp))
+			.clip(RoundedCornerShape(if (angularReader) 0.dp else 22.dp))
             .background(Bar.surfaceVariant)
-            .border(1.dp, Bar.textPrimary.copy(alpha = .07f), RoundedCornerShape(if (isGetsu) 0.dp else 22.dp))
+            .border(1.dp, Bar.textPrimary.copy(alpha = .07f), RoundedCornerShape(if (angularReader) 0.dp else 22.dp))
             .padding(16.dp),
 		verticalArrangement = Arrangement.spacedBy(14.dp),
 	) { content() }
@@ -1421,7 +1481,7 @@ private fun SheetCard(content: @Composable () -> Unit) {
 private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Unit, rev: Int) {
 	observeSettingsRevision()
 	Surface(
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else 12.dp),
+		shape = RoundedCornerShape(if (angularReader) 0.dp else 12.dp),
 		color = Bar.accentSubtle,
 		border = BorderStroke(1.dp, Bar.accent.copy(alpha = 0.2f)),
 	) {
@@ -1448,7 +1508,7 @@ private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Uni
 		val active = NovelPresetStore.isActive(settings, preset)
 		Surface(
 			onClick = { NovelPresetStore.apply(settings, preset); refresh() },
-			shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radiusSmall),
+			shape = RoundedCornerShape(if (angularReader) 0.dp else Bar.radiusSmall),
 			color = if (active) Bar.accentSubtle else Bar.surfaceVariant.copy(alpha = 0.5f),
 			border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Bar.accent else Bar.border),
 		) {
@@ -1465,7 +1525,7 @@ private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Uni
 		val active = isPresetActive(settings, preset)
 		Surface(
 			onClick = { applyPreset(settings, preset); refresh() },
-			shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radiusSmall),
+			shape = RoundedCornerShape(if (angularReader) 0.dp else Bar.radiusSmall),
 			color = if (active) Bar.accentSubtle else Bar.surfaceVariant.copy(alpha = 0.5f),
 			border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Bar.accent else Bar.border),
 		) {
@@ -1485,7 +1545,7 @@ private inline fun PresetsTab(settings: AppSettings, noinline refresh: () -> Uni
 							color = if (active) Bar.accent else Bar.textPrimary,
 						)
 						if (active) {
-							Surface(shape = RoundedCornerShape(if (isGetsu) 0.dp else 4.dp), color = Bar.accent) {
+							Surface(shape = RoundedCornerShape(if (angularReader) 0.dp else 4.dp), color = Bar.accent) {
 								Text(
 									text = "Active",
 									style = MaterialTheme.typography.labelSmall,
@@ -1608,7 +1668,7 @@ private inline fun ThemeTab(settings: AppSettings, noinline refresh: () -> Unit,
 				Surface(
 					onClick = { settings.epubTheme = id; refresh() },
 					modifier = Modifier.weight(1f),
-					shape = RoundedCornerShape(if (isGetsu) 0.dp else Bar.radiusSmall),
+					shape = RoundedCornerShape(if (angularReader) 0.dp else Bar.radiusSmall),
 					color = bg,
 					border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Bar.accent else Bar.border),
 				) {
@@ -1732,7 +1792,7 @@ internal fun ChipFlow(
 					Surface(
 						onClick = { onSelect(value) },
 						modifier = Modifier.weight(1f),
-						shape = RoundedCornerShape(if (isGetsu) 0.dp else 12.dp),
+						shape = RoundedCornerShape(if (angularReader) 0.dp else 12.dp),
 						color = if (isSelected) Bar.textPrimary else Bar.surfaceElevated,
 					) {
 						Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp)) {
@@ -1764,7 +1824,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 			shown = !shown
 			onChange(shown)
 		},
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else 18.dp),
+		shape = RoundedCornerShape(if (angularReader) 0.dp else 18.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(
@@ -1785,7 +1845,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 			Box(
 				modifier = Modifier
 					.size(46.dp, 26.dp)
-					.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
+					.clip(if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape)
 					.background(if (shown) Bar.textPrimary else Bar.surfaceElevated)
 					.padding(3.dp),
 			) {
@@ -1793,7 +1853,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 					modifier = Modifier
 						.offset(x = knobX)
 						.size(20.dp)
-						.clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
+						.clip(if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape)
 						.background(if (shown) Bar.background else Bar.textMuted),
 				)
 			}
@@ -1805,7 +1865,7 @@ internal fun ToggleRow(label: String, checked: Boolean, subtitle: String? = null
 internal fun ActionRow(label: String, icon: Int, onClick: () -> Unit) {
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(if (isGetsu) 0.dp else 18.dp),
+		shape = RoundedCornerShape(if (angularReader) 0.dp else 18.dp),
 		color = Bar.surfaceVariant,
 	) {
 		Row(

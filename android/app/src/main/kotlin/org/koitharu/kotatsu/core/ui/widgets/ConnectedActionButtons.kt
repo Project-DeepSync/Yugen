@@ -28,7 +28,7 @@ private fun MaterialButton.applyConnectedActionShape(
 	outerCornerSize: Float,
 	innerCornerSize: Float,
 ) {
-	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) {
         shapeAppearanceModel = shapeAppearanceModel.withCornerSize(0f)
         return
     }

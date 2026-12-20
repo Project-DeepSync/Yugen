@@ -314,7 +314,7 @@ fun SwitchSettingsItem(
 		subtitle = subtitle,
 		icon = icon,
 		iconColors = iconColors,
-		shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(2.dp) else if (main) RoundedCornerShape(36.dp) else shape,
+		shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) RoundedCornerShape(2.dp) else if (main) RoundedCornerShape(36.dp) else shape,
 		enabled = enabled,
 		accentColor = if (main) mainContent else null,		containerColor = container,
 		titleStyle = if (main) MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium) else MaterialTheme.typography.titleMedium,
@@ -385,7 +385,7 @@ internal fun SettingsIconBadge(@DrawableRes iconRes: Int, enabled: Boolean, acce
 	val fill = (accent?.copy(alpha = 0.15f) ?: cs.onSurface.copy(alpha = 0.08f)).let { if (enabled) it else it.copy(alpha = it.alpha * 0.5f) }
 	val glyph = (accent ?: cs.onSurface).copy(alpha = if (enabled) (if (accent != null) 1f else 0.86f) else 0.35f)
 	Box(
-		modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 2.dp else 12.dp)).background(fill),
+		modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 2.dp else 12.dp)).background(fill),
 		contentAlignment = Alignment.Center,
 	) {
 		androidx.compose.foundation.Image(

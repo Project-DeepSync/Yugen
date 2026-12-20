@@ -7,37 +7,25 @@ import android.view.MenuItem
 import androidx.core.view.MenuProvider
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
-import org.koitharu.kotatsu.core.util.ext.setOptionalIconsVisibleCompat
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
 
 class SearchSuggestionMenuProvider(
 	private val context: Context,
 	private val viewModel: SearchSuggestionViewModel,
-	private val onSearchPreferences: () -> Unit,
+	private val onSearchPreferences: (() -> Unit) -> Unit,
 ) : MenuProvider {
 
 	override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 		menuInflater.inflate(R.menu.opt_search_suggestion, menu)
+		val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+		menu.findItem(R.id.action_search_preferences).icon =
+			context.getDrawable(R.drawable.ic_tune)?.mutate()?.apply { setTint(accent) }
 	}
 
 	override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-		return when (menuItem.itemId) {
-			R.id.action_clear -> {
-				clearSearchHistory()
-				true
-			}
-
-			R.id.action_search_preferences -> {
-				onSearchPreferences()
-				true
-			}
-
-			else -> false
-		}
-	}
-
-	override fun onPrepareMenu(menu: Menu) {
-		super.onPrepareMenu(menu)
-		menu.setOptionalIconsVisibleCompat(true)
+		if (menuItem.itemId != R.id.action_search_preferences) return false
+		onSearchPreferences(::clearSearchHistory)
+		return true
 	}
 
 	private fun clearSearchHistory() {

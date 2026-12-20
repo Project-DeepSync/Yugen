@@ -707,6 +707,10 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			}
 		settings.observeAsFlow(AppSettings.KEY_EPUB_LINE_HEIGHT) { epubLineHeight }
 			.observe(viewLifecycleOwner) { scheduleReflow() }
+		settings.observeAsFlow(AppSettings.KEY_NOVEL_EXCLUSIONS) { novelExclusions }
+			.observe(viewLifecycleOwner) { onTranslationSettingsChanged() }
+		settings.observeAsFlow(AppSettings.KEY_NOVEL_SMART_EXCLUDE) { isNovelSmartExcludeEnabled }
+			.observe(viewLifecycleOwner) { onTranslationSettingsChanged() }
 		settings.observeAsFlow(AppSettings.KEY_EPUB_CHAPTER_HEADER) { isEpubChapterHeaderEnabled }
 			.observe(viewLifecycleOwner) { scheduleReflow() }
 		settings.observeAsFlow(AppSettings.KEY_EPUB_LETTER_SPACING) { epubLetterSpacing }
@@ -788,6 +792,25 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	private fun reloadTranslation() {
 		appliedTranslationKey = ""
 		onTranslationSettingsChanged()
+	}
+
+	/** Quick settings > Dictionary: asks for a word and looks it up, for when it is not on screen to select. */
+	fun openDictionaryLookup() {
+		val context = context ?: return
+		val input = android.widget.EditText(context).apply {
+			setSingleLine()
+			hint = getString(R.string.dictionary)
+			inputType = android.text.InputType.TYPE_CLASS_TEXT
+		}
+		MaterialAlertDialogBuilder(context)
+			.setTitle(R.string.dictionary)
+			.setView(input)
+			.setPositiveButton(android.R.string.ok) { _, _ ->
+				val word = input.text.toString().trim()
+				if (word.matches(WORD_PATTERN)) showDictionary(word)
+			}
+			.setNegativeButton(android.R.string.cancel, null)
+			.show()
 	}
 
 	/** Opens this series' glossary; saving it re-translates the open chapters with the new wording. */
@@ -1180,7 +1203,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	/** Everything that changes a chapter's parsed text: translation languages and the title clean-up. */
 	private fun translationKey(): String =
 		(if (settings.isNovelTranslationEnabled) "${settings.novelTranslationSource}>${settings.novelTranslationTarget}" else "off") +
-			"|" + activeRedundancy().key
+			"|" + activeRedundancy().key + "|" + NovelExclusions.key(settings)
 
 	/** Translation was switched on or off, or its languages changed: load the chapters again in the new language. */
 	private fun onTranslationSettingsChanged() {
@@ -1218,18 +1241,22 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	private fun parseChapter(chapter: NativeChapter, raw: String): Spanned {
 		val document = Jsoup.parse(raw)
 		document.select("script,style,noscript").remove()
+		val exclusions = NovelExclusions.rules(settings)
+		if (exclusions != null) NovelExclusions.cleanDocument(document, exclusions)
 		document.select("svg").forEach { svg ->
 			val image = svg.selectFirst("image") ?: return@forEach
 			val source = image.attr("href").ifBlank { image.attr("xlink:href") }
 			if (source.isNotBlank()) svg.replaceWith(image.clone().tagName("img").attr("src", source))
 		}
 		dropRedundantTitle(document, chapter.title)
-		val parsed = HtmlCompat.fromHtml(
+		val flattened = HtmlCompat.fromHtml(
 			document.body().html(),
 			HtmlCompat.FROM_HTML_MODE_LEGACY,
 			Html.ImageGetter { source -> source?.takeIf { it.isNotBlank() }?.let { loadEpubImage(chapter, it) } },
 			null,
-		).trimmed().withPlainSpaces()
+		)
+		val parsed = (if (exclusions != null) NovelExclusions.clean(flattened, exclusions) else flattened)
+			.trimmed().withPlainSpaces()
 		return SpannedString(parsed).takeIf { it.isNotEmpty() } ?: EMPTY_CHAPTER_TEXT
 	}
 
@@ -1906,6 +1933,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_REMOVE_HIGHLIGHT, Menu.NONE, R.string.remove_highlight_action)
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+			menu.add(Menu.NONE, ACTION_EXCLUDE, Menu.NONE, R.string.exclude_text)
+				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			return updateSelectionActions(menu)
 		}
 
@@ -1922,6 +1951,12 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 				ACTION_HIGHLIGHT -> {
 					addHighlight(selection)
+					mode?.finish()
+					true
+				}
+
+				ACTION_EXCLUDE -> {
+					excludeSelection(selection)
 					mode?.finish()
 					true
 				}
@@ -1949,6 +1984,16 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			menu.findItem(ACTION_REMOVE_HIGHLIGHT)?.isVisible = highlight != null
 			return true
 		}
+	}
+
+	/** The selected text disappears from every chapter; the settings screen lists it so it can be brought back. */
+	private fun excludeSelection(selection: SelectedText) {
+		val message = when {
+			NovelExclusions.load(settings).any { it.equals(selection.text.trim(), ignoreCase = true) } -> R.string.exclude_text_already
+			NovelExclusions.add(settings, selection.text) -> R.string.exclude_text_added
+			else -> R.string.exclude_text_too_short
+		}
+		Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
 	}
 
 	private fun selectedText(textView: TextView): SelectedText? {
@@ -3089,6 +3134,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private const val ACTION_DICTIONARY = 0x455001
 		private const val ACTION_HIGHLIGHT = 0x455002
 		private const val ACTION_REMOVE_HIGHLIGHT = 0x455003
+		private const val ACTION_EXCLUDE = 0x455004
 		private const val HIGHLIGHT_ALPHA = 0x66
 		private const val DEFAULT_HIGHLIGHT_COLOR = 0x66FFD54F
 		private const val DICTIONARY_URL = "https://api.dictionaryapi.dev/api/v2/entries/en"

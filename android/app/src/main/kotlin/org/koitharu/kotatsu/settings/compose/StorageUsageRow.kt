@@ -45,7 +45,7 @@ fun StorageUsageRow(
 
 	Surface(
 		modifier = Modifier.fillMaxWidth(),
-		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 22.dp),
+		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 22.dp),
         border = if (LocalSettingsFlat.current) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
         color = settingsCardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -126,7 +126,7 @@ private fun SegmentedBar(segments: List<BarSegment>) {
 		modifier = Modifier
 			.fillMaxWidth()
 			.height(12.dp)
-			.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp))
+			.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 8.dp))
 			.background(trackColor),
 	) {
 		val visible = segments.filter { it.fraction > 0f }

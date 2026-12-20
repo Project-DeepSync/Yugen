@@ -176,9 +176,9 @@ kotlin {
 
 // Cloudstream (.cs3) plugin support: the official library jar with the Android-only classes removed (Yugen
 // ships its own implementations of those under com.lagradost.*), verified by hash.
-def cloudstreamSourceJar = layout.projectDirectory.file('libs/cloudstream3-library-jvm-1.0.1.jar')
-// Official library:jvmJar built from recloudstream/cloudstream commit caf0db3dc13bd75a496d4a94152bb8f22f8fdb1e.
-def cloudstreamSourceSha256 = '0a281a34bc4335f024b9bf0ac55ba341d7ae99f5b8918c692c669d7d0bed600e'
+def cloudstreamSourceJar = layout.projectDirectory.file('libs/cloudstream3-library-jvm-4.9.1.jar')
+// Official library:jvmJar built from recloudstream/cloudstream tag v4.9.1 (JitPack com.github.recloudstream.cloudstream:library-jvm:v4.9.1).
+def cloudstreamSourceSha256 = 'e42c8994a995f8d077a27746ba429a1bd5136d136e9761fb5641e8783e2ab352'
 def cloudstreamSanitizedJarTask = tasks.register('prepareCloudstreamRuntimeJar', Jar) {
 	archiveBaseName.set('cloudstream3-runtime')
 	archiveVersion.set('pre-release')
@@ -320,6 +320,7 @@ dependencies {
 	implementation libs.okio
 	// Cloudstream (.cs3) plugin runtime: the sanitized official library plus what it and the plugins link against.
 	implementation cloudstreamRuntimeJar
+	implementation 'com.fleeksoft.ksoup:ksoup:0.2.6'
 	implementation files('libs/fuzzywuzzy-1.4.0.jar')
 	implementation libs.gson
 	implementation 'com.fasterxml.jackson.core:jackson-databind:2.15.2'

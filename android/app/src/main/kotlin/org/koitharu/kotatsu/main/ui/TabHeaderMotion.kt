@@ -30,13 +30,21 @@ internal class TabHeaderMotion {
 
 	fun prepare(current: Fragment?, direction: Int): ((Fragment) -> Unit)? {
 		val token = ++generation
+		// The glass behind the controls must track the page change from its first frame, not catch up after it
+		org.koitharu.kotatsu.core.ui.widgets.TopFrostDrawable.pump(750L)
 		running?.cancel()
 		if (direction == 0) return null
 		val page = current?.view ?: return null
 		val container = page.parent as? ViewGroup ?: return null
 		val host = container.parent as? ViewGroup ?: return null
 		val oldTop = container.top
-		val before = capture(host, current)
+		val before = try {
+			capture(host, current)
+		} catch (_: RuntimeException) {
+			null
+		} catch (_: OutOfMemoryError) {
+			null
+		}
 		return { incoming ->
 			host.doOnPreDraw {
 				if (generation != token || incoming.isHidden || !incoming.isAdded) return@doOnPreDraw
@@ -44,14 +52,24 @@ internal class TabHeaderMotion {
 				if (current.isHidden && page.parent === container) {
 					page.translationY = (oldTop - container.top).toFloat()
 				}
-				val after = capture(host, incoming) ?: return@doOnPreDraw
+				val after = try {
+					capture(host, incoming)
+				} catch (_: RuntimeException) {
+					null
+				} catch (_: OutOfMemoryError) {
+					null
+				} ?: return@doOnPreDraw
 				if (before == null) return@doOnPreDraw
 				val appBar = host.findViewById<View>(R.id.appbar) ?: return@doOnPreDraw
 				val revealBar = appBar.isShown && container.top > oldTop
 				if (revealBar) {
 					appBar.alpha = 0f
 				}
-				val layer = HeaderLayer(host, before, after, direction)
+				val layer = try {
+					HeaderLayer(host, before, after, direction)
+				} catch (_: RuntimeException) {
+					return@doOnPreDraw
+				}
 				layer.layout(0, 0, host.width, host.height)
 				host.overlay.add(layer)
 				before.row.alpha = 0f
@@ -145,16 +163,14 @@ internal class TabHeaderMotion {
 		private val travel = direction * 18f * density
 		private fun mix(a: Int, b: Int) = a + (b - a) * progress
 
-		private val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+		private val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation
 		private val dark = ColorUtils.calculateLuminance(
 			context.getThemeColor(com.google.android.material.R.attr.colorSurface),
 		) < .5
-		private val tint = when {
-			getsu -> context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-			dark -> Color.WHITE
-			else -> context.getThemeColor(com.google.android.material.R.attr.colorOnSurface)
-		}
-		private val pill: Drawable = (if (!getsu && dark) ContextCompat.getDrawable(context, R.drawable.bg_yugen_frost_pill)?.mutate() else null)
+		// The real header icons are the accent colour in every theme. This used to draw them white (dark) or the
+		// text colour (light) for the length of a tab switch, which read as a white flash in the top buttons.
+		private val tint = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+		private val pill: Drawable = (if (!getsu && (dark || org.koitharu.kotatsu.core.prefs.UiPackRuntime.topFrostActive)) org.koitharu.kotatsu.core.ui.widgets.topControlTint(context) else null)
 			?: GradientDrawable().apply {
 				setColor(context.getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer))
 				cornerRadius = (if (getsu) 4 else 24) * density

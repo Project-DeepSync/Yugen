@@ -176,7 +176,7 @@ private const val MAX_WALL_SQUISH_Y = 0.045f
 private const val MAG_CONTENT_SCALE = 0.13f
 
 private val BarShape: androidx.compose.ui.graphics.Shape
-	get() = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(4.dp) else RoundedCornerShape(50)
+	get() = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.custom && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.tonalDock) RoundedCornerShape(org.koitharu.kotatsu.core.prefs.UiPackRuntime.radius.dp) else RoundedCornerShape(50)
 private val MaxWallPullDp = 85.dp
 private val MaxWallStretchDp = 22.dp
 private val MaxWallTranslateDp = 6.dp
@@ -404,6 +404,7 @@ fun FloatingNavBar(
 	if (items.isEmpty()) return
 	val cs = MaterialTheme.colorScheme
 	val barColor = Color(colors.container)
+	val glassDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.dock == org.koitharu.kotatsu.core.prefs.DockFinish.GLASS && barColor.alpha < 1f
 	val pillColor by animateColorAsState(
 		targetValue = Color(colors.selectedContainer),
 		animationSpec = MotionColorSpec,
@@ -986,7 +987,7 @@ fun FloatingNavBar(
 							}
 						},
 				) {
-					DockGlass(dockUrl, BarShape, Modifier.matchParentSize())
+					if (glassDock) DockGlass(dockUrl, BarShape, Modifier.matchParentSize())
                     // Draw the pill bar background and outline on a sibling backdrop rather than
 					// Material Surface so the magnified selector pill can swell cleanly up to/past
 					// the rim without Surface's RoundedCornerShape clip slicing its corners.
@@ -996,13 +997,13 @@ fun FloatingNavBar(
 							.background(color = barColor, shape = BarShape)
 							.border(
 								width = 1.dp,
-								color = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) cs.outlineVariant else Color.White.copy(alpha = 0.22f),
+								color = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation) cs.outlineVariant else cs.primary.copy(alpha = if (glassDock) .20f else .14f),
 								shape = BarShape,
 							)
 							.drawBehind {
-								if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+								if (glassDock) {
 									drawLine(
-										color = Color.White.copy(alpha = 0.18f),
+										color = Color.White.copy(alpha = .16f),
 										start = Offset(22.dp.toPx(), 1.dp.toPx()),
 										end = Offset(size.width - 22.dp.toPx(), 1.dp.toPx()),
 										strokeWidth = 1.dp.toPx(),
@@ -1206,7 +1207,8 @@ fun FloatingNavBar(
 				shrinkHorizontally(animationSpec = MotionSizeSpec, shrinkTowards = Alignment.Start),
 		) {
 			ModeFanButton(
-                dockUrl = dockUrl,
+                dockColors = colors,
+                dockUrl = if (glassDock) dockUrl else null,
 				mode = mode,
 				streamingKind = streamingKind,
 				streamingDefault = streamingDefault,
@@ -1366,7 +1368,15 @@ internal fun NavIcon(
 			val targetResId = resId
 			val resourceChanged = iv.tag != targetResId
 			if (resourceChanged) {
-				iv.setImageResource(targetResId)
+				val glyph = org.koitharu.kotatsu.core.prefs.NavItem.entries.firstOrNull { it.icon == targetResId }
+					?.let { org.koitharu.kotatsu.core.prefs.Components.icons[it.name] }
+				if (glyph == null) iv.setImageResource(targetResId) else {
+					val bitmap = android.graphics.Bitmap.createBitmap(glyph.size, glyph.size, android.graphics.Bitmap.Config.ARGB_8888)
+					glyph.forEachIndexed { y, row -> row.forEachIndexed { x, pixel ->
+						if (pixel == '#') bitmap.setPixel(x, y, android.graphics.Color.WHITE)
+					} }
+					iv.setImageBitmap(bitmap)
+				}
 				iv.tag = targetResId
 			}
 			val targetState = if (selected) SELECTOR_STATE_CHECKED else SELECTOR_STATE_UNCHECKED

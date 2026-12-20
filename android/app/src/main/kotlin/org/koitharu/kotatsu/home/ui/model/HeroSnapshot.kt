@@ -15,6 +15,7 @@ data class HeroSnap(
 	/** Set when the cover comes from a source: that source's headers and the shared cover cache slot are needed to load it. */
 	val mangaId: Long? = null,
 	val sourceName: String? = null,
+	val metaId: Long? = null,
 )
 
 /** Saves the banner's titles to a string in settings and reads them back for the preview. */
@@ -26,6 +27,7 @@ object HeroSnapshot {
 			array.put(
 				JSONObject().apply {
 					put("t", item.title)
+					put("meta", item.meta?.id)
 					put("c", item.coverUrl)
 					put("b", item.bannerUrl)
 					put("g", JSONArray(item.genres.take(3)))
@@ -52,6 +54,7 @@ object HeroSnapshot {
 				val g = o.optJSONArray("g")
 				HeroSnap(
 					title = o.optString("t"),
+					metaId = if (o.has("meta")) o.optLong("meta") else null,
 					coverUrl = o.optString("c").takeIf { it.isNotEmpty() && it != "null" },
 					bannerUrl = o.optString("b").takeIf { it.isNotEmpty() && it != "null" },
 					genres = (0 until (g?.length() ?: 0)).map { g!!.getString(it) },

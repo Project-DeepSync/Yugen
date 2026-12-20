@@ -1,6 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.config
 
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,12 +33,12 @@ import org.koitharu.kotatsu.R
  * from MaterialTheme only, so the app theme and OLED mode apply without any extra palette.
  */
 
-private val CardShape get() = RoundedCornerShape(if (isGetsu) 0.dp else 22.dp)
+private val CardShape get() = RoundedCornerShape(if (angularReader) 0.dp else 22.dp)
 
 /** Small uppercase label above a group of rows. */
 @Composable
 internal fun QsSectionLabel(text: String) {
-	org.koitharu.kotatsu.settings.compose.SettingsSectionName(if (isGetsu) text.uppercase() else text, Modifier.padding(horizontal = 20.dp))
+	org.koitharu.kotatsu.settings.compose.SettingsSectionName(if (angularReader) text.uppercase() else text, Modifier.padding(horizontal = 20.dp))
 }
 
 /** Square-ish quick action card of the Reading tab: icon chip on top, title and one-line subtitle below. */

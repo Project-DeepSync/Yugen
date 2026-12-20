@@ -1,6 +1,6 @@
 package org.koitharu.kotatsu.anime.player
 
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularPlayer
 import android.app.PictureInPictureParams
 import android.media.AudioManager
 import android.os.Handler
@@ -1204,7 +1204,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 					color = Color.White,
 					fontSize = if (compact) 11.sp else 13.sp,
 					modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
-						.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(Color(0xCCB3261E)).padding(horizontal = 14.dp, vertical = 8.dp),
+						.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).background(Color(0xCCB3261E)).padding(horizontal = 14.dp, vertical = 8.dp),
 				)
 			}
 			hud?.let { h ->
@@ -1228,7 +1228,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 				Row(
 					Modifier.align(Alignment.BottomEnd)
 						.padding(end = if (compact) 12.dp else 32.dp, bottom = if (shown) (if (compact) 52.dp else 112.dp) else (if (compact) 12.dp else 36.dp))
-						.clip(RoundedCornerShape(if (isGetsu) 0 else 50)).background(Color(0xCC000000))
+						.clip(RoundedCornerShape(if (angularPlayer) 0 else 50)).background(Color(0xCC000000))
 						.clickable { if (toNext) go(nextIndex()) else player?.seekTo(activeSkip.endMs) }
 						.padding(horizontal = 18.dp, vertical = 10.dp),
 					verticalAlignment = Alignment.CenterVertically,
@@ -1252,12 +1252,12 @@ class AnimePlayerActivity : AppCompatActivity() {
 	@Composable
 	private fun GestureHudBar(h: Hud, modifier: Modifier) {
 		Column(
-			modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 24.dp)).background(Color(0x99000000)).padding(vertical = 14.dp, horizontal = 12.dp),
+			modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 24.dp)).background(Color(0x99000000)).padding(vertical = 14.dp, horizontal = 12.dp),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
 			Text("${(h.fraction * 100).roundToInt()}%", color = Color.White, fontSize = 12.sp)
 			Spacer(Modifier.height(8.dp))
-			Box(Modifier.width(6.dp).height(110.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 3.dp)).background(Color(0x44FFFFFF))) {
+			Box(Modifier.width(6.dp).height(110.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 3.dp)).background(Color(0x44FFFFFF))) {
 				Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(h.fraction.coerceIn(0.001f, 1f)).background(Color.White))
 			}
 			Spacer(Modifier.height(8.dp))
@@ -1348,13 +1348,13 @@ class AnimePlayerActivity : AppCompatActivity() {
 					PlainIcon(R.drawable.ic_ap_audio, "Audio") { dialog = PlayerDialog.AUDIO }
 					if (AnimePlaybackSession.streams.size > 1) {
 						// "HQ": pick another server / quality
-						Box(Modifier.size(48.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.QUALITY }, contentAlignment = Alignment.Center) {
+						Box(Modifier.size(48.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.QUALITY }, contentAlignment = Alignment.Center) {
 							Text(
 								"HQ",
 								color = MaterialTheme.colorScheme.onPrimary,
 								fontSize = 11.sp,
 								fontWeight = FontWeight.Bold,
-								modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 8.dp)).background(MaterialTheme.colorScheme.primary)
+								modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 8.dp)).background(MaterialTheme.colorScheme.primary)
 									.padding(horizontal = 8.dp, vertical = 3.dp),
 							)
 						}
@@ -1365,9 +1365,9 @@ class AnimePlayerActivity : AppCompatActivity() {
 				// skip +85 s (typical opening length), tonal blue pill
 				Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
 					Surface(
-						shape = RoundedCornerShape(if (isGetsu) 0.dp else 16.dp),
+						shape = RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp),
 						color = MaterialTheme.colorScheme.primaryContainer,
-						modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 16.dp)).clickable { seekBy(skipSeconds * 1000L) },
+						modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).clickable { seekBy(skipSeconds * 1000L) },
 					) { Text("+$skipSeconds s", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) }
 				}
 				Spacer(Modifier.height(4.dp))
@@ -1385,7 +1385,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 						"%.2fx".format(speed),
 						color = Color(0xFFE0E0E6),
 						fontSize = 15.sp,
-						modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.SPEED }
+						modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.SPEED }
 							.padding(horizontal = 14.dp, vertical = 12.dp),
 					)
 					Spacer(Modifier.weight(1f))
@@ -1433,7 +1433,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	@Composable
 	private fun ErrorCard(message: String, compact: Boolean, modifier: Modifier) {
 		Surface(
-			shape = RoundedCornerShape(if (isGetsu) 0.dp else if (compact) 14.dp else 20.dp),
+			shape = RoundedCornerShape(if (angularPlayer) 0.dp else if (compact) 14.dp else 20.dp),
 			color = Color(0xE6101010),
 			modifier = modifier.padding(if (compact) 8.dp else 32.dp),
 		) {
@@ -1567,7 +1567,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		onClick: () -> Unit,
 	) {
 		Box(
-			modifier.size(size).clip(RoundedCornerShape(if (isGetsu) 0.dp else size * 0.3f)).background(Color(0x66000000))
+			modifier.size(size).clip(RoundedCornerShape(if (angularPlayer) 0.dp else size * 0.3f)).background(Color(0x66000000))
 				.clickable(enabled = enabled, onClick = onClick),
 			contentAlignment = Alignment.Center,
 		) {
@@ -1590,7 +1590,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		onClick: () -> Unit,
 	) {
 		Box(
-			Modifier.size(size).clip(RoundedCornerShape(if (isGetsu) 0.dp else size * 0.3f)).background(Color(0x33000000)).clickable(enabled = enabled, onClick = onClick),
+			Modifier.size(size).clip(RoundedCornerShape(if (angularPlayer) 0.dp else size * 0.3f)).background(Color(0x33000000)).clickable(enabled = enabled, onClick = onClick),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
@@ -1605,7 +1605,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	private fun Chip(text: String, modifier: Modifier = Modifier) {
 		Text(
 			text,
-			modifier = modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 5.dp),
+			modifier = modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 5.dp),
 			color = MaterialTheme.colorScheme.onPrimaryContainer,
 			fontSize = 13.sp,
 			maxLines = 1,
@@ -1619,21 +1619,21 @@ class AnimePlayerActivity : AppCompatActivity() {
 			text,
 			color = Color.White,
 			fontSize = 16.sp,
-			modifier = Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 18.dp, vertical = 12.dp),
+			modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 18.dp, vertical = 12.dp),
 		)
 	}
 
 	@Composable
 	private fun GroupPill(content: @Composable () -> Unit) {
 		Row(
-			Modifier.clip(RoundedCornerShape(if (isGetsu) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 6.dp),
+			Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 6.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) { content() }
 	}
 
 	@Composable
 	private fun PillIcon(icon: Int, description: String, onClick: () -> Unit) {
-		Box(Modifier.size(46.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+		Box(Modifier.size(46.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
 			Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(22.dp))
 		}
 	}

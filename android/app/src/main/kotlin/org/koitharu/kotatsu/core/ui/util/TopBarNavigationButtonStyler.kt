@@ -215,7 +215,7 @@ private fun View.routeToExpressiveMenu(menuView: ActionMenuView) {
 /** Only icon-only items belong in the pill; text actions keep their default (wider) layout. */
 private fun View.isPillActionItem(): Boolean = when (this) {
 	is ImageView -> true // overflow button & image action views
-	is TextView -> text.isNullOrEmpty() // icon-only ActionMenuItemView (a TextView subclass)
+	is TextView -> id == R.id.action_preferred_genres || text.isNullOrEmpty() // icon-only ActionMenuItemView (a TextView subclass)
 	else -> false
 }
 
@@ -240,6 +240,11 @@ private fun View.applyTonalActionCell(
 	if (getTag(R.id.tag_tonal_action_shape) != shapeKey) {
 		setTag(R.id.tag_tonal_action_shape, shapeKey)
 		background = context.createSegmentBackground(metrics, roundLeft, roundRight)
+	}
+	// The genre label shares the segment shape but needs its full text width.
+	if (id == R.id.action_preferred_genres) {
+		updateLayoutSize(ViewGroup.LayoutParams.WRAP_CONTENT, metrics.cellSize)
+		return
 	}
 	// A lone action has both outer edges rounded, so give it the navigation button's full width: it
 	// then renders as an identical circle instead of a slightly squashed stadium.

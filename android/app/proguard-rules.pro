@@ -340,6 +340,10 @@
 -dontwarn org.mozilla.javascript.**
 -dontwarn org.mozilla.classfile.**
 
-# Cloudstream's bundled jar references Ksoup (HTML parser), which Yugen doesn't ship.
-# Only used by extractors like SBPlay; safe to ignore at shrink time.
--dontwarn com.fleeksoft.ksoup.**
+-keep class com.fleeksoft.ksoup.** { *; }
+
+# External .cs3 dialogs link to these APIs after R8 has finished.
+-keep,includedescriptorclasses class androidx.fragment.app.** { public *; protected *; }
+-keep,includedescriptorclasses interface androidx.fragment.app.** { public *; }
+-keep class androidx.appcompat.app.AppCompatActivity { public *; protected *; }
+-keep class com.google.android.material.bottomsheet.BottomSheetDialogFragment { public *; protected *; }

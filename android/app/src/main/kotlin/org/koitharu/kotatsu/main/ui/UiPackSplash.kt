@@ -36,9 +36,12 @@ object UiPackSplash {
 	fun show(activity: Activity, settings: AppSettings) {
 		if (settings.isPerformanceMode || !settings.isStartupAnimation) return
 		val style = settings.startupStyle
-		if (style == StartupStyle.DEFAULT && settings.uiLook == UiLook.YUGEN) {
-			YugenSplashOverlay.show(activity)
-			return
+		if (style == StartupStyle.DEFAULT) {
+			when (settings.activeStyle?.startup) {
+				"MARK" -> { YugenSplashOverlay.show(activity); return }
+				"LUNAR" -> Unit
+				else -> return
+			}
 		}
 		val decor = activity.window.decorView as? ViewGroup ?: return
 		val view = PackSplashView(activity, style)

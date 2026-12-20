@@ -13,7 +13,7 @@ import org.koitharu.kotatsu.core.util.ext.getThemeColor
 
 internal fun View.styleLibraryRow(title: TextView, detailed: Boolean) {
 	val d = resources.displayMetrics.density
-	val getsu = UiPackRuntime.isGetsu
+	val getsu = UiPackRuntime.angularLibrary
 	val surface = context.getThemeColor(materialR.attr.colorSurface)
 	val raised = context.getThemeColor(materialR.attr.colorSurfaceContainer)
 	val foreground = context.getThemeColor(materialR.attr.colorOnSurface)

@@ -150,12 +150,20 @@ private val DropSauceShapes = Shapes(
 	extraLarge = RoundedCornerShape(28.dp),
 )
 
-private fun packShapes(): Shapes = when (org.koitharu.kotatsu.core.prefs.UiPackRuntime.look) {
-	org.koitharu.kotatsu.core.prefs.UiLook.GETSU -> Shapes(
+private fun packShapes(): Shapes {
+	val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+	if (pack.custom) {
+		val r = pack.radius
+		return Shapes(extraSmall = RoundedCornerShape((r / 4).dp), small = RoundedCornerShape((r / 2).dp),
+			medium = RoundedCornerShape(r.dp), large = RoundedCornerShape(r.dp), extraLarge = RoundedCornerShape(r.dp))
+	}
+	return when {
+	pack.angularSettings -> Shapes(
 		extraSmall = RoundedCornerShape(0.dp), small = RoundedCornerShape(2.dp), medium = RoundedCornerShape(3.dp),
 		large = RoundedCornerShape(4.dp), extraLarge = RoundedCornerShape(6.dp),
 	)
 	else -> DropSauceShapes
+	}
 }
 
 /**
@@ -174,9 +182,9 @@ fun DropSauceTheme(content: @Composable () -> Unit) {
 	val ctx = LocalContext.current
 	val isDark = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 		Configuration.UI_MODE_NIGHT_YES
-	val scheme = remember(ctx, isDark, org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) { composeColorSchemeFromTheme(ctx, isDark) }
+	val scheme = remember(ctx, isDark, org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) { composeColorSchemeFromTheme(ctx, isDark) }
 	val packFont = org.koitharu.kotatsu.core.prefs.UiPackRuntime.font
-	val family = if (packFont == null) GoogleSansRounded else remember(packFont) {
+	val family = org.koitharu.kotatsu.core.prefs.Components.font?.let { androidx.compose.ui.text.font.FontFamily(it) } ?: if (packFont == null) GoogleSansRounded else remember(packFont) {
 		FontFamily(
 			Font(packFont.fontRes("body"), FontWeight.Normal),
 			Font(packFont.fontRes("medium"), FontWeight.Medium),
@@ -185,7 +193,7 @@ fun DropSauceTheme(content: @Composable () -> Unit) {
 		)
 	}
 	val baseType = bumpedTypography(family)
-    val typography = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) baseType.copy(
+    val typography = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) baseType.copy(
         titleLarge = baseType.titleLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-.45).sp),
         labelSmall = baseType.labelSmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = .55.sp),
         labelMedium = baseType.labelMedium.copy(fontFamily = FontFamily.Monospace, letterSpacing = .5.sp),

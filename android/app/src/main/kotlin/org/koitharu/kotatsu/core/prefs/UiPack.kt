@@ -6,26 +6,14 @@ import androidx.annotation.StringRes
 import androidx.annotation.StyleRes
 import org.koitharu.kotatsu.R
 
-/**
- * A UI pack changes the whole look and structure of the app (navigation, shapes, covers, startup screen), never what it does.
- */
+/** Host rendering primitives. Selectable interfaces are defined in assets or imported manifests. */
 @Keep
-enum class UiPack(
-	@StyleRes val styleRes: Int,
-	@StringRes val titleRes: Int,
-	@StringRes val descRes: Int,
-	val defaultFont: UiFont?,
-	val colorScheme: ColorScheme?,
-) {
-	YUGEN(R.style.ThemeOverlay_Pack_Yugen, R.string.ds_pack_yugen, R.string.ds_pack_yugen_desc, null, null),
-	GETSU(R.style.ThemeOverlay_Pack_Getsu, R.string.ds_pack_getsu, R.string.ds_pack_getsu_desc, UiFont.INTER, ColorScheme.GETSU),
-}
+enum class UiPack { ROUND, ANGULAR }
 
-/** The look on screen; one per pack. */
 @Keep
 enum class UiLook(@StyleRes val styleRes: Int) {
-	YUGEN(R.style.ThemeOverlay_Pack_Yugen),
-	GETSU(R.style.ThemeOverlay_Pack_Getsu),
+	ROUND(R.style.ThemeOverlay_Pack_Yugen),
+	ANGULAR(R.style.ThemeOverlay_Pack_Getsu),
 }
 
 /** Art style of the startup screen. [DEFAULT] is whatever the current UI uses. */

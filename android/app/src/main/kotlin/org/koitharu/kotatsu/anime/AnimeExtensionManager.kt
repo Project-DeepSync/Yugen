@@ -35,13 +35,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
+// Legacy Aniyomi flags indicate that adult titles may be present, without a mixed tier.
+internal fun legacyAnimeWarning(pkg: String, adult: Boolean): ContentWarning = when {
+	pkg.substringAfterLast('.').lowercase() in setOf("anichi", "reanime") -> ContentWarning.MIXED
+	adult -> ContentWarning.NSFW
+	else -> ContentWarning.SAFE
+}
+
 /** One extension APK that was loaded into the anime runtime. */
 data class AnimeExtension(
 	val pkg: String,
 	val name: String,
 	val versionName: String,
 	val versionCode: Long,
-	val nsfw: Boolean,
+	val contentWarning: ContentWarning,
 	/** Absolute path when the APK is app-private (installed from a repo inside the app). */
 	val privateApk: String?,
 	val sources: List<AnimeSource>,
@@ -63,8 +70,7 @@ data class AnimeExtension(
 			}
 		}
 
-	val contentWarning: ContentWarning
-		get() = if (nsfw) ContentWarning.NSFW else ContentWarning.SAFE
+
 }
 
 /**
@@ -118,7 +124,13 @@ class AnimeExtensionManager @Inject constructor(
 	val hidden: StateFlow<Set<String>> = _hidden.asStateFlow()
 
 	fun setHidden(pkg: String, hidden: Boolean) {
-		val updated = if (hidden) _hidden.value + pkg else _hidden.value - pkg
+		updateHidden(if (hidden) setOf(pkg) else emptySet(), if (hidden) emptySet() else setOf(pkg))
+	}
+
+	@Synchronized
+	fun updateHidden(hide: Set<String>, show: Set<String>) {
+		val updated = (_hidden.value + hide) - show
+		if (updated == _hidden.value) return
 		prefs.edit().putStringSet(KEY_HIDDEN, updated).apply()
 		_hidden.value = updated
 		publishSources()
@@ -197,12 +209,20 @@ class AnimeExtensionManager @Inject constructor(
 		if (rejudge) prefs.edit().putInt(KEY_TV_CLASSIFIER, StreamingClassifier.VERSION).apply()
 	}
 
+	@Volatile private var installedSources: List<AnimeMangaSource> = emptyList()
+
+	@Synchronized
 	private fun publishSources() {
 		val hiddenPkgs = _hidden.value
-		_mangaSources.value = _extensions.value.filter { it.pkg !in hiddenPkgs }.flatMap { ext ->
-			ext.sources.filterIsInstance<AnimeCatalogueSource>()
-				.map { AnimeMangaSource(it, ext.pkg, ext.name, ext.nsfw) }
+		installedSources = _extensions.value.flatMap { ext ->
+			ext.sources.mapIndexedNotNull { index, source ->
+				val catalogue = source as? AnimeCatalogueSource ?: return@mapIndexedNotNull null
+				val warning = if (ext.providerTypes?.getOrNull(index)?.contains("NSFW") == true) ContentWarning.NSFW else ext.contentWarning
+				AnimeMangaSource(catalogue, ext.pkg, ext.name, warning)
+			}
 		}
+		// Keep saved titles resolvable while excluding hidden packages from discovery.
+		_mangaSources.value = installedSources.filterNot { it.pkgName in hiddenPkgs }
 	}
 	private val privateDir: File get() = File(context.filesDir, "anime-ext").apply { mkdirs() }
 
@@ -378,9 +398,11 @@ class AnimeExtensionManager @Inject constructor(
 		val meta = appInfo.metaData
 		val classList = meta?.getString("$FEATURE.class").orEmpty().trim()
 		require(classList.isNotBlank()) { "No source classes declared" }
-		val nsfw = listOf("tachiyomi.animeextensionn.nsfw", "$FEATURE.nsfw")
-			.firstOrNull { meta?.containsKey(it) == true }
-			?.let { meta?.getInt(it, 0) == 1 } ?: false
+		@Suppress("DEPRECATION")
+		val nsfw = listOf("tachiyomi.animeextensionn.nsfw", "$FEATURE.nsfw", "tachiyomi.extension.nsfw").any { key ->
+			val flag = meta?.get(key)?.toString()
+			flag == "1" || flag.equals("true", ignoreCase = true)
+		}
 
 		val pkg = info.packageName
 		val sources = classList.split(";").map { it.trim() }.filter { it.isNotBlank() }.flatMap { raw ->
@@ -398,7 +420,12 @@ class AnimeExtensionManager @Inject constructor(
 			name = label.removePrefix("Aniyomi: "),
 			versionName = versionName,
 			versionCode = versionCode,
-			nsfw = nsfw,
+			contentWarning = when (meta?.getInt("tachiyomix.contentWarning", -1)) {
+				0 -> ContentWarning.SAFE
+				1 -> ContentWarning.MIXED
+				2 -> ContentWarning.NSFW
+				else -> legacyAnimeWarning(pkg, nsfw)
+			},
 			privateApk = privateApk,
 			sources = sources,
 		)
@@ -422,7 +449,7 @@ class AnimeExtensionManager @Inject constructor(
 		/** Resolves a stored `ANIME_<id>` source name without DI, mirroring the Mihon/LN lookups. */
 		fun getByName(name: String): AnimeMangaSource? {
 			val id = name.removePrefix("ANIME_").toLongOrNull() ?: return null
-			return activeInstance?.getMangaSources()?.firstOrNull { it.sourceId == id }
+			return activeInstance?.installedSources?.firstOrNull { it.sourceId == id }
 		}
 
 		private const val TAG = "AnimeExtensionManager"

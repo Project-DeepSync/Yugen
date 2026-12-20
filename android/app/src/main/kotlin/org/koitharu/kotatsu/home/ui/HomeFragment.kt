@@ -93,6 +93,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 
 	override fun onViewBindingCreated(binding: FragmentHomeBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
+		styleHeaderEarly(binding)
 
 		// Keep the outer artwork field at half the actual display height, not a fixed phone-specific dp value.
 		binding.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -383,11 +384,11 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
                 isFocusable = true
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPaddingRelative(dp(16), 0, dp(12), 0)
-                setTextColor(android.graphics.Color.WHITE)
+                setTextColor(if (selected) ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary) else android.graphics.Color.WHITE)
                 textSize = 15f
                 if (selected) background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(if (getsu) 1 else 18).toFloat()
-                    setColor(if (getsu) androidx.core.graphics.ColorUtils.setAlphaComponent(ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary), 85) else 0x32FFFFFF)
+                    setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary), if (getsu) 85 else 50))
                 }
                 setOnClickListener {
                     popup.dismiss()
@@ -447,6 +448,30 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 	}
 
+	/**
+	 * The header used to be styled only when the first page state arrived, so it first showed the layout's defaults
+	 * (white icons and text) and switched to the accent a moment later. Paint the accent glass as soon as it exists.
+	 */
+	private fun styleHeaderEarly(binding: FragmentHomeBinding) {
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) return
+		val ctx = requireContext()
+		val accent = ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+		val tint = android.content.res.ColorStateList.valueOf(accent)
+		binding.header.headerBrandIcon.imageTintList = tint
+		binding.header.headerBrand.background =
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true)
+				?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(ctx, circle = true)
+		binding.header.headerActions.background =
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions)
+				?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(ctx)
+		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach {
+			it.iconTint = tint
+			it.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+		}
+		binding.header.headerMode.setTextColor(accent)
+		binding.header.headerMode.iconTint = tint
+	}
+
 	private fun effectiveBanner(c: HomeConfig): HomeBannerStyle = c.banner
 
 	private fun applyHomeVisualTheme(binding: FragmentHomeBinding, c: HomeConfig) {
@@ -459,25 +484,38 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
         binding.ambientWindow.isVisible = ambient
         positionEdge(binding)
         binding.header.root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-		val accent = if (getsu) requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary) else android.graphics.Color.WHITE
-		binding.header.headerBrandIcon.setImageResource(if (getsu) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo)
-		binding.header.headerBrandIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
+		val accent = requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+		binding.header.headerBrandIcon.setImageResource(if (getsu) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
+		binding.ambientCover.imageTintMode = android.graphics.PorterDuff.Mode.SRC_ATOP
+		binding.ambientCover.imageTintList = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 48))
+		binding.header.headerBrandIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
 		binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
 			requireContext(), if (getsu) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 		)
-		binding.header.headerMode.setTextColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface) else android.graphics.Color.WHITE)
+		binding.header.headerMode.setTextColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface) else accent)
 		binding.header.headerMode.icon = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_expand_more)
-		binding.header.headerMode.iconTint = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
+		binding.header.headerMode.iconTint = android.content.res.ColorStateList.valueOf(accent)
 		binding.header.headerMode.backgroundTintList = android.content.res.ColorStateList.valueOf(
-			if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.argb(102, 37, 42, 56),
+			if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else androidx.core.graphics.ColorUtils.setAlphaComponent(androidx.core.graphics.ColorUtils.blendARGB(bg, accent, org.koitharu.kotatsu.core.prefs.UiPackRuntime.tint), 205),
 		)
 		binding.header.headerMode.strokeColor = android.content.res.ColorStateList.valueOf(
-			if (getsu) androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 100) else android.graphics.Color.argb(85, 255, 255, 255),
+			androidx.core.graphics.ColorUtils.setAlphaComponent(accent, if (getsu) 100 else 85),
 		)
+		// The Manga/Novel pill is one of the top controls: same frosted (or AMOLED gray) glass as the buttons beside it
+		if (!getsu) org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerMode)?.let { glass ->
+			binding.header.headerMode.backgroundTintList = null
+			binding.header.headerMode.background = glass
+		}
 		binding.header.headerMode.cornerRadius = (resources.displayMetrics.density * if (getsu) 4f else 24f).toInt()
-		binding.header.headerActions.background = if (getsu) null else androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.bg_yugen_frost_pill)
+		binding.header.headerActions.background = if (getsu) null else {
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions)
+				?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(requireContext())
+		}
+		if (!getsu) binding.header.headerBrand.background =
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true)
+				?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(requireContext(), circle = true)
 		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach { button ->
-			button.iconTint = android.content.res.ColorStateList.valueOf(if (getsu) accent else android.graphics.Color.WHITE)
+			button.iconTint = android.content.res.ColorStateList.valueOf(accent)
 			button.backgroundTintList = android.content.res.ColorStateList.valueOf(
 				if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else android.graphics.Color.TRANSPARENT,
 			)
@@ -496,9 +534,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 				if (getsu) requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary) else 0x36FFFFFF,
 			))
 		}
-		binding.heroAlt.textCardBadge.setTextColor(if (getsu) accent else android.graphics.Color.WHITE)
+		binding.heroAlt.textCardBadge.setTextColor(accent)
 		binding.heroAlt.textCardTitle.typeface = if (getsu) android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT_BOLD
-		binding.heroAlt.textEdgeBadge.setTextColor(if (getsu) accent else android.graphics.Color.WHITE)
+		binding.heroAlt.textEdgeBadge.setTextColor(accent)
 		binding.heroAlt.textEdgeTitle.typeface = if (getsu) android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT_BOLD
 	}
 
@@ -720,6 +758,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		for (i in 0 until count) {
 			val dot = container.getChildAt(i)
 			dot.isSelected = i == index
+			dot.backgroundTintList = if (i == index) android.content.res.ColorStateList.valueOf(
+				container.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary),
+			) else null
 			dot.layoutParams = (dot.layoutParams as LinearLayout.LayoutParams).apply { width = px(if (i == index) 18 else 6) }
 		}
 	}

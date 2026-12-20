@@ -1,6 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.config
 
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -132,12 +132,12 @@ internal fun MangaQuickSettings(
         val theme = MaterialTheme.colorScheme
         val dark = theme.surface.luminance() < .5f
         // The plain black panel needs the dark palette even in a light theme
-        val colors = if (!isGetsu && !frost && !dark) {
+        val colors = if (!angularReader && !frost && !dark) {
             androidx.compose.material3.darkColorScheme(primary = theme.inversePrimary, surface = Color.Black)
         } else {
             theme
         }
-        val glass = if (isGetsu) Modifier else Modifier.readerFrost(28.dp, dark, panel = true)
+        val glass = if (angularReader) Modifier else Modifier.readerFrost(28.dp, dark, panel = true)
         MaterialTheme(colorScheme = colors) {
         Surface(
             modifier = Modifier
@@ -147,14 +147,14 @@ internal fun MangaQuickSettings(
                 // Registers the panel as a touch target so taps and drags on its empty areas
                 // are consumed here instead of falling through to the reader pages behind it.
                 .pointerInput(Unit) { detectTapGestures { } },
-            shape = RoundedCornerShape(if (isGetsu) 0.dp else 28.dp),
-            color = if (isGetsu) MaterialTheme.colorScheme.surface else Color.Transparent,
+            shape = RoundedCornerShape(if (angularReader) 0.dp else 28.dp),
+            color = if (angularReader) MaterialTheme.colorScheme.surface else Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             // No shadow: the overlay view is exactly as big as the panel, so a shadow gets cut
             // off at the view bounds and leaves sharp rectangular corners around the rounded shape.
             shadowElevation = 0.dp,
             // The frosted surface draws its own edge, and the black one has none
-            border = if (isGetsu) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .4f)) else null,
+            border = if (angularReader) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .4f)) else null,
         ) {
             MangaQuickSettingsContent(mode, settings, viewModel, orientationHelper, callback, router, onDismiss)
         }
@@ -504,10 +504,10 @@ private fun MangaPillTabBar(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape,
+            shape = if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.95f),
-            shadowElevation = if (isGetsu) 0.dp else 6.dp,
-            border = if (!isGetsu && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
+            shadowElevation = if (angularReader) 0.dp else 6.dp,
+            border = if (!angularReader && !org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
                 null
             } else {
                 androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -531,7 +531,7 @@ private fun MangaPillTabBar(
                         .fillMaxWidth(1f / tabs.size)
                         .padding(4.dp)
                         .align(BiasAlignment(horizontalBias = animatedBias, verticalBias = 0f))
-                        .clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
+                        .clip(if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape)
                         .background(MaterialTheme.colorScheme.primary),
                 )
 

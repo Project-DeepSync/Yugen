@@ -96,14 +96,19 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 	var tab by rememberSaveable { mutableIntStateOf(0) }
 	var pack by remember { mutableStateOf(settings.uiPack) }
 	var startupStyle by remember { mutableStateOf(settings.startupStyle) }
-	var font by remember { mutableStateOf(settings.uiFont) }
-	var icons by remember { mutableStateOf(settings.navIconSet) }
+	var font by remember { mutableStateOf(settings.selectedFont) }
+	var icons by remember { mutableStateOf(settings.selectedIcons) }
 	var startup by remember { mutableStateOf(settings.isStartupAnimation) }
 	var listAnim by remember { mutableStateOf(settings.isListAnimations) }
 	var listStyle by remember { mutableStateOf(settings.listAnimStyle) }
 	var perf by remember { mutableStateOf(settings.isPerformanceMode) }
 	var readerFrost by remember { mutableStateOf(settings.isReaderFrostEnabled) }
-	val accent = CategoryPalette.forKey("appearance")
+	var topFrost by remember { mutableStateOf(settings.isTopFrostEnabled) }
+	var browse by rememberSaveable { mutableStateOf(false) }
+	if (browse) {
+		Community(settings, { browse = false }, apply)
+		return
+	}
 
 	SettingsScaffold {
 		item {
@@ -118,81 +123,44 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 		when (tab) {
 			0 -> {
 				item { Hint(R.string.ds_pack_ui_intro) }
+				item { StyleChooser(settings, true, true, apply, showImport = false) }
 				item {
-					SettingsGroup(title = stringResource(R.string.ds_reader_glass_group)) {
+					SettingsGroup(title = stringResource(R.string.ds_frost_group)) {
 						item { pos ->
-							ToggleRow(R.string.ds_reader_glass, R.string.ds_reader_glass_summary, readerFrost, pack != UiPack.GETSU, pos.shape) {
+							// The top controls only blur while the dock itself is frosted glass (set under Dock finish below)
+							ToggleRow(R.string.ds_top_glass, R.string.ds_top_glass_summary, topFrost, !UiPackRuntime.grounded, pos.shape) {
+								topFrost = it; settings.isTopFrostEnabled = it; UiPackRuntime.refresh(settings); apply()
+							}
+						}
+						item { pos ->
+							ToggleRow(R.string.ds_reader_glass, R.string.ds_reader_glass_summary, readerFrost, !UiPackRuntime.grounded, pos.shape) {
 								readerFrost = it; settings.isReaderFrostEnabled = it; UiPackRuntime.refresh(settings)
 							}
 						}
 					}
 				}
-				item {
-					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_ui)) {
-						UiPack.entries.forEach { p ->
-							item { pos ->
-								SettingsItem(
-									title = stringResource(p.titleRes), subtitle = stringResource(p.descRes),
-									icon = R.drawable.ic_appearance, iconColors = accent, shape = pos.shape,
-									onClick = { if (pack != p) { settings.applyUiPack(p); pack = p; apply() } },
-									trailing = { if (pack == p) Check(stringResource(R.string.ds_pack_in_use)) },
-								)
-							}
-						}
-					}
-				}
+
 			}
 			1 -> {
 				item { Hint(R.string.ds_fonts_intro) }
-				item {
-					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_fonts)) {
-						item { pos ->
-							SettingsItem(
-								title = stringResource(R.string.ds_font_default), subtitle = stringResource(R.string.ds_font_default_sub),
-								shape = pos.shape, onClick = { font = null; settings.uiFont = null; apply() },
-								trailing = { if (font == null) Check(null) },
-							)
-						}
-						UiFont.entries.forEach { f ->
-							item { pos ->
-								SettingsItem(
-									title = f.label, subtitle = "Aa  The quick brown fox 0123  \u00B7  ${f.kind}, ${f.license}",
-									titleStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = f.family()),
-									shape = pos.shape, onClick = { font = f; settings.uiFont = f; apply() },
-									trailing = { if (font == f) Check(null) },
-								)
-							}
+				(listOf(null) + UiFont.entries).forEach { f ->
+					item {
+						val family = remember(f, pack) { (f ?: settings.activeStyle?.font)?.family() ?: FontFamily.Default }
+						PreviewCard(f?.label ?: stringResource(R.string.ds_font_default),
+							if (f == null) stringResource(R.string.ds_font_default_sub) else f.kind + " · " + f.license,
+							font == f, { if (font != f) { font = f; settings.uiFont = f; apply() } }) {
+							Text("Aa   Chapter 01", style = MaterialTheme.typography.headlineMedium, fontFamily = family)
 						}
 					}
 				}
 			}
 			2 -> {
 				item { Hint(R.string.ds_icons_intro) }
-				item {
-					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_icons)) {
-						item { pos ->
-							SettingsItem(
-								title = stringResource(R.string.ds_icons_default), subtitle = stringResource(R.string.ds_icons_default_sub),
-								shape = pos.shape, onClick = { icons = null; settings.navIconSet = null; apply() },
-								trailing = { if (icons == null) Check(null) },
-							)
-						}
-						NavIconSet.entries.forEach { set ->
-							item { pos ->
-								SettingsItem(
-									title = set.label, subtitle = set.license, shape = pos.shape,
-									onClick = { icons = set; settings.navIconSet = set; apply() },
-									supporting = {
-										Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-											listOf(NavItem.HOME, NavItem.HISTORY, NavItem.FAVORITES, NavItem.EXPLORE, NavItem.BOOKMARKS).forEach {
-												Icon(painterResource(set.iconFor(it)), contentDescription = null, modifier = Modifier.size(22.dp))
-											}
-										}
-									},
-									trailing = { if (icons == set) Check(null) },
-								)
-							}
-						}
+				(listOf(null) + NavIconSet.entries).forEach { set ->
+					item {
+						PreviewCard(set?.label ?: stringResource(R.string.ds_icons_default),
+							set?.license ?: stringResource(R.string.ds_icons_default_sub), icons == set,
+							{ if (icons != set) { icons = set; settings.navIconSet = set; apply() } }) { IconStrip(set ?: settings.activeStyle?.icons) }
 					}
 				}
 			}
@@ -228,17 +196,7 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 								shape = pos.shape, enabled = !perf,
 								onClick = { listAnim = !listAnim; settings.isListAnimations = listAnim; UiPackRuntime.refresh(settings) },
 								trailing = { SettingsSwitch(checked = listAnim, enabled = !perf, onCheckedChange = { listAnim = it; settings.isListAnimations = it; UiPackRuntime.refresh(settings) }) },
-								below = {
-									Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-										ListAnimStyle.entries.forEach { st ->
-											FilterChip(
-												selected = listStyle == st, enabled = listAnim && !perf,
-												onClick = { listStyle = st; settings.listAnimStyle = st; UiPackRuntime.refresh(settings) },
-												label = { Text(stringResource(when (st) { ListAnimStyle.RISE -> R.string.ds_list_anim_rise; ListAnimStyle.FADE -> R.string.ds_list_anim_fade; ListAnimStyle.ZOOM -> R.string.ds_list_anim_zoom })) },
-											)
-										}
-									}
-								},
+
 							)
 						}
 						item { pos ->
@@ -248,23 +206,45 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 						}
 					}
 				}
+				if (listAnim && !perf) ListAnimStyle.entries.forEach { st ->
+					item {
+						val label = stringResource(when (st) {
+							ListAnimStyle.RISE -> R.string.ds_list_anim_rise
+							ListAnimStyle.FADE -> R.string.ds_list_anim_fade
+							ListAnimStyle.ZOOM -> R.string.ds_list_anim_zoom
+						})
+						PreviewCard(label, stringResource(R.string.ds_list_animations), listStyle == st, {
+							listStyle = st
+							settings.listAnimStyle = st
+							UiPackRuntime.refresh(settings)
+						}) { MotionSample(st, true) }
+					}
+				}
 			}
 			else -> {
-				item { Hint(R.string.ds_system_intro) }
+				item {
+					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
+						item { pos ->
+							SettingsItem(title = stringResource(R.string.ds_system_community),
+								subtitle = "Discover and install plugins", icon = R.drawable.ic_grid,
+								iconColors = CategoryPalette.forKey("appearance"), shape = pos.shape, onClick = { browse = true })
+						}
+					}
+				}
+				item {
+					Text(stringResource(R.string.ds_import_group), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+				}
+				item { StyleChooser(settings, false, false, apply, importOnly = true) }
+				item { ComponentPicker(settings, apply) }
 				item {
 					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
 						item { pos ->
 							SettingsItem(
-								title = stringResource(R.string.ds_system_reset), subtitle = stringResource(R.string.ds_system_reset_summary), shape = pos.shape,
-								onClick = { settings.resetUiPacks(); settings.applyUiPack(UiPack.YUGEN); pack = UiPack.YUGEN; startupStyle = StartupStyle.DEFAULT; font = null; icons = null; apply() },
+								title = "Restore defaults", subtitle = "Restore bundled interfaces and reset the font, icons and startup style", shape = pos.shape,
+								onClick = { settings.resetUiPacks(); pack = settings.uiPack; startupStyle = StartupStyle.DEFAULT; font = null; icons = null; apply() },
 							)
 						}
-						item { pos ->
-							SettingsItem(
-								title = stringResource(R.string.ds_system_community), subtitle = stringResource(R.string.ds_system_community_summary),
-								shape = pos.shape, enabled = false,
-							)
-						}
+
 					}
 				}
 			}
@@ -288,15 +268,4 @@ private fun Hint(res: Int) {
 		text = stringResource(res), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
 		modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
 	)
-}
-
-@Composable
-private fun Check(label: String?) {
-	Row(verticalAlignment = Alignment.CenterVertically) {
-		if (label != null) {
-			Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-			Spacer(Modifier.padding(start = 6.dp))
-		}
-		Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-	}
 }

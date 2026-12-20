@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.anime.AnimeExtensionManager
 import org.koitharu.kotatsu.anime.AnimeMangaSource
+import org.koitharu.kotatsu.core.model.unwrap
 import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.model.MangaSourceInfo
 import org.koitharu.kotatsu.core.model.getTitle
@@ -135,11 +136,15 @@ class MangaSourcesRepository @Inject constructor(
 	fun setSourcesHidden(sources: Collection<MangaSource>, hidden: Boolean): ReversibleHandle {
 		val packages = sources.mapNotNullTo(HashSet()) { it.unwrapMihon()?.pkgName }
 		val plugins = sources.mapNotNullTo(HashSet()) { it.unwrapLn()?.pluginId }
+		val anime = sources.mapNotNullTo(HashSet()) { (it.unwrap() as? AnimeMangaSource)?.pkgName }
+		val previouslyHidden = animeExtensionManager?.hidden?.value.orEmpty().intersect(anime)
 		val before = settings.mihonHiddenPackages
 		val beforeLn = settings.lnHiddenPlugins
+		animeExtensionManager?.updateHidden(if (hidden) anime else emptySet(), if (hidden) emptySet() else anime)
 		settings.mihonHiddenPackages = if (hidden) before + packages else before - packages
 		settings.lnHiddenPlugins = if (hidden) beforeLn + plugins else beforeLn - plugins
 		return ReversibleHandle {
+			animeExtensionManager?.updateHidden(previouslyHidden, anime - previouslyHidden)
 			settings.mihonHiddenPackages = before
 			settings.lnHiddenPlugins = beforeLn
 		}
@@ -304,7 +309,8 @@ class MangaSourcesRepository @Inject constructor(
 		val manager = animeExtensionManager ?: return emptyList()
 		manager.initialize()
 		val hiddenLangs = settings.hiddenSourceLanguages
-		return manager.getMangaSources().filterNot { it.language in hiddenLangs }
+		val hideAdult = settings.isNsfwContentDisabled || settings.isHomeHideNsfw
+		return manager.getMangaSources().filterNot { it.language in hiddenLangs || it.contentWarning > settings.contentFilter || (hideAdult && it.nsfw) }
 	}
 
 	fun observeAnimeSources(): Flow<List<AnimeMangaSource>> {
@@ -313,7 +319,10 @@ class MangaSourcesRepository @Inject constructor(
 		return combine(
 			manager.mangaSources,
 			settings.observeAsFlow(AppSettings.KEY_HIDDEN_SOURCE_LANGUAGES) { hiddenSourceLanguages },
-		) { _: Any?, _: Any? ->
+			settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
+			settings.observeAsFlow(AppSettings.KEY_HOME_HIDE_NSFW) { isHomeHideNsfw },
+			settings.observeAsFlow(AppSettings.KEY_HOME_MODE) { homeMode },
+		) { _, _, _, _, _ ->
 			getAnimeSources()
 		}.distinctUntilChanged()
 	}
@@ -356,6 +365,13 @@ class MangaSourcesRepository @Inject constructor(
 					val code = it.plugin.langCode
 					counts[code] = (counts[code] ?: 0) + 1
 				}
+		}
+		animeExtensionManager?.let { manager ->
+			manager.initialize()
+			val hideAdult = settings.isNsfwContentDisabled || settings.isHomeHideNsfw
+			for (source in manager.getMangaSources()) {
+				if (source.contentWarning <= settings.contentFilter && (!hideAdult || !source.nsfw)) counts[source.language] = (counts[source.language] ?: 0) + 1
+			}
 		}
 		val hiddenLangs = settings.hiddenSourceLanguages
 		return counts.map { (code, count) ->

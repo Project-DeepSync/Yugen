@@ -43,7 +43,7 @@ object YugenPreferencesSheet {
 		onMetadata: () -> Unit,
 		onLayout: () -> Unit,
 	) {
-		val title = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) "GETSU PREFERENCES" else context.getString(R.string.ds_yugen_prefs)
+		val title = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) "GETSU PREFERENCES" else context.getString(R.string.ds_yugen_prefs)
 		with(Sheet(context, title)) {
 			// Incognito mode: flips right here, the sheet stays open
 			val incognitoSwitch = MaterialSwitch(context).apply {
@@ -207,7 +207,7 @@ object YugenPreferencesSheet {
 	}
 
 	private class Sheet(val context: Context, heading: String) {
-		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 		val ui = HomeSheetUi(context)
 		val dialog = BottomSheetDialog(context)
 		val surface = ColorUtils.blendARGB(context.getThemeColor(materialR.attr.colorSurface), ui.onSurface, .045f)

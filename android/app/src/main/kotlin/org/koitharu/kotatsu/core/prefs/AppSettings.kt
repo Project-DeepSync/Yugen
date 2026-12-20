@@ -126,12 +126,21 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	val colorScheme: ColorScheme
 		get() {
+			activeStyle?.let { style ->
+				prefs.getString("plugin_palette_" + style.id, null)?.let { pick ->
+					ColorScheme.entries.find { it.name == pick }
+				}?.let { return it }
+				if (!isBundled(style)) return style.scheme ?: ColorScheme.default
+				val oldKey = bundled.find { it.first == style }?.second
+				if (oldKey == "GETSU") return prefs.getEnumValue(KEY_GETSU_COLOR, style.scheme ?: ColorScheme.default)
+				style.scheme?.let { return it }
+			}
 			val base = prefs.getEnumValue(KEY_COLOR_THEME, ColorScheme.default)
-			return if (uiLook == UiLook.GETSU) prefs.getEnumValue(KEY_GETSU_COLOR, base) else base
+			return base
 		}
 
 	fun setColorScheme(value: ColorScheme) = prefs.edit {
-		putEnumValue(if (uiLook == UiLook.GETSU) KEY_GETSU_COLOR else KEY_COLOR_THEME, value)
+		putEnumValue(activeStyle?.let { "plugin_palette_" + it.id } ?: KEY_COLOR_THEME, value)
 	}
 
 	val isAmoledTheme: Boolean
@@ -158,11 +167,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	var mainNavItems: List<NavItem>
 		get() {
+			activeStyle?.takeIf { navigationEnabled(it) }?.navigation?.let { tabs ->
+				return tabs.filter { it.isAvailable(this) }
+			}
 			val raw = prefs.getString(KEY_NAV_MAIN, null)?.split(',')
 			val items = if (raw.isNullOrEmpty()) {
 				listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.HISTORY, NavItem.EXPLORE)
 			} else {
-				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED }.ifEmpty { listOf(NavItem.EXPLORE) }
+				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED || it == NavItem.SUGGESTIONS }.ifEmpty { listOf(NavItem.EXPLORE) }
 			}
 			return items.take(4)
 		}
@@ -207,7 +219,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		set(value) = prefs.edit { putInt(KEY_UI_SCALE, value) }
 
 	var isTitleOverCover: Boolean
-		get() = prefs.getBoolean(KEY_TITLE_OVER_COVER, true)
+		get() = activeStyle?.coverTitle ?: prefs.getBoolean(KEY_TITLE_OVER_COVER, true)
 		set(value) = prefs.edit { putBoolean(KEY_TITLE_OVER_COVER, value) }
 
 	/** Web pages (chapter, title) open in the phone's browser instead of the built-in WebView. */
@@ -394,6 +406,16 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		set(value) = prefs.edit { putInt(KEY_EPUB_BACKGROUND_BLUR, value.coerceIn(0, 25)) }
 
 	/** Saved reader presets made by the user, a JSON array (see NovelPresetStore). */
+	/** Text the user excluded from every chapter, as a JSON array of snippets (see NovelExclusions). */
+	var novelExclusions: String
+		get() = prefs.getString(KEY_NOVEL_EXCLUSIONS, "[]").orEmpty()
+		set(value) = prefs.edit { putString(KEY_NOVEL_EXCLUSIONS, value) }
+
+	/** Cuts advertisement sentences ("read at site.com", star prompts) out of novel chapters. */
+	var isNovelSmartExcludeEnabled: Boolean
+		get() = prefs.getBoolean(KEY_NOVEL_SMART_EXCLUDE, true)
+		set(value) = prefs.edit { putBoolean(KEY_NOVEL_SMART_EXCLUDE, value) }
+
 	var epubCustomPresets: String
 		get() = prefs.getString(KEY_EPUB_CUSTOM_PRESETS, "[]").orEmpty()
 		set(value) = prefs.edit { putString(KEY_EPUB_CUSTOM_PRESETS, value) }
@@ -1064,15 +1086,17 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	private fun homeReadKey(base: String): String = areaReadKey(ModeOverrideArea.HOME, base)
 
 	var homeVisualTheme: HomeVisualTheme
-		get() = prefs.getEnumValue(KEY_HOME_VISUAL_THEME, HomeVisualTheme.YUGEN)
+		get() = activeStyle?.let {
+			if (it.editorial != null || (it.panels == null && it.geometry == UiPack.ANGULAR)) HomeVisualTheme.GETSU else HomeVisualTheme.YUGEN
+		} ?: prefs.getEnumValue(KEY_HOME_VISUAL_THEME, HomeVisualTheme.YUGEN)
 		set(value) = prefs.edit { putEnumValue(KEY_HOME_VISUAL_THEME, value) }
 
 	var getsuBannerStyle: GetsuBannerStyle
-		get() = prefs.getEnumValue(KEY_GETSU_BANNER_STYLE, GetsuBannerStyle.KINETIC)
+		get() = activeStyle?.editorial ?: prefs.getEnumValue(KEY_GETSU_BANNER_STYLE, GetsuBannerStyle.KINETIC)
 		set(value) = prefs.edit { putEnumValue(KEY_GETSU_BANNER_STYLE, value) }
 
 	var shelfStyle: org.koitharu.kotatsu.home.ui.model.ShelfStyle
-        get() = prefs.getEnumValue(homeReadKey(KEY_SHELF), org.koitharu.kotatsu.home.ui.model.ShelfStyle.UNCONTAINED)
+        get() = activeStyle?.shelf ?: prefs.getEnumValue(homeReadKey(KEY_SHELF), org.koitharu.kotatsu.home.ui.model.ShelfStyle.UNCONTAINED)
         set(value) = prefs.edit { putEnumValue(homeWriteKey(KEY_SHELF), value) }
 
     var continueStyle: org.koitharu.kotatsu.home.ui.model.ShelfStyle
@@ -1080,13 +1104,27 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         set(value) = prefs.edit { putEnumValue(homeWriteKey(KEY_CONTINUE_STYLE), value) }
 
     var homeBannerStyle: HomeBannerStyle
-		get() = prefs.getEnumValue(homeReadKey(KEY_HOME_BANNER_STYLE), HomeBannerStyle.PANELS)
+		get() = activeStyle?.panels ?: prefs.getEnumValue(homeReadKey(KEY_HOME_BANNER_STYLE), HomeBannerStyle.PANELS)
 		set(value) = prefs.edit { putEnumValue(homeWriteKey(KEY_HOME_BANNER_STYLE), value) }
 
 	/**
 	 * The titles Home's banner showed last (JSON), kept so Settings > Home layout can draw the real banner
 	 * with real covers. Written by the Home screen, read by the layout preview.
 	 */
+	fun saveBanner(slot: String, signature: String, json: String) {
+		prefs.edit {
+			putString(slot, json)
+			putString("$slot.signature", signature)
+			putLong("$slot.time", System.currentTimeMillis())
+		}
+	}
+
+	fun cachedBanner(slot: String, signature: String): String? {
+		if (prefs.getString("$slot.signature", null) != signature) return null
+		val age = System.currentTimeMillis() - prefs.getLong("$slot.time", 0L)
+		return if (age in 0L..86_400_000L) prefs.getString(slot, null) else null
+	}
+
 	var homeHeroSnapshot: String?
 		get() = prefs.getString(KEY_HOME_HERO_SNAPSHOT, null)
 		set(value) = prefs.edit { putString(KEY_HOME_HERO_SNAPSHOT, value) }
@@ -1511,6 +1549,18 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isSuggestionsNotificationAvailable: Boolean
 		get() = prefs.getBoolean(KEY_SUGGESTIONS_NOTIFICATIONS, false)
 
+	fun suggestionGenreKey(): String {
+		val mode = homeMode
+		val suffix = if (mode == HomeMode.ANIME) "_${streamingKind.name}" else ""
+		return "suggestion_genres_${mode.name}$suffix"
+	}
+
+	fun preferredGenres(key: String): Set<String> = prefs.getStringSet(key, emptySet()).orEmpty().toSet()
+
+	fun savePreferredGenres(key: String, genres: Set<String>) {
+		prefs.edit { putStringSet(key, genres.toSet()) }
+	}
+
 	val suggestionsTagsBlacklist: Set<String>
 		get() {
 			val string = prefs.getString(KEY_SUGGESTIONS_EXCLUDE_TAGS, null)?.trimEnd(' ', ',')
@@ -1921,17 +1971,102 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	// ---- UI packs (Settings > Plugins) ----
 
-	var uiPack: UiPack
-		get() = prefs.getEnumValue(KEY_UI_PACK, UiPack.YUGEN)
-		set(value) = prefs.edit { putEnumValue(KEY_UI_PACK, value) }
+	private val interfaceAssets = context.assets
+	private val bundled by lazy {
+		interfaceAssets.list("interfaces").orEmpty().sorted().mapNotNull { file ->
+			runCatching {
+				val text = interfaceAssets.open("interfaces/" + file).bufferedReader().use { it.readText() }
+				StylePlugin.parse(text) to org.json.JSONObject(text).optString("legacyKey")
+			}.getOrNull()
+		}
+	}
+	val availableInterfaces get() = bundled.map { it.first } + stylePlugins
+	private val defaultInterface get() = bundled.firstOrNull()?.first
+	private val pluginIndex = KEY_INSTALLED_INTERFACES
+	private val pluginKey = KEY_ACTIVE_INTERFACE
+	private val installed by lazy {
+		val json = runCatching { org.json.JSONObject(prefs.getString(pluginIndex, "{}") ?: "{}") }.getOrDefault(org.json.JSONObject())
+		json.keys().asSequence().take(32).mapNotNull { id ->
+			runCatching { StylePlugin.parse(json.getString(id)) }.getOrNull()
+		}.associateBy { it.id }.toMutableMap()
+	}
+	val stylePlugins get() = synchronized(installed) { installed.values.toList() }
+	val activeStyle: StylePlugin?
+		get() {
+			val id = prefs.getString(pluginKey, null)
+			if (id != null) {
+				synchronized(installed) { installed[id] }?.let { return it }
+				return bundled.firstOrNull { it.first.id == id }?.first ?: defaultInterface
+			}
+			val legacy = prefs.getString(KEY_UI_PACK, null)
+			return bundled.firstOrNull { it.second == legacy }?.first ?: defaultInterface
+		}
+
+	fun navigationEnabled(plugin: StylePlugin): Boolean {
+		val option = plugin.navigationOption ?: return true
+		return prefs.getBoolean("interface_navigation_" + plugin.id, option.defaultEnabled)
+	}
+
+	fun setNavigationEnabled(plugin: StylePlugin, enabled: Boolean) {
+		require(plugin.navigationOption != null)
+		prefs.edit { putBoolean("interface_navigation_" + plugin.id, enabled) }
+	}
+
+	fun isBundled(plugin: StylePlugin) = bundled.any { it.first.id == plugin.id }
+	fun installStyle(raw: String): StylePlugin {
+		val plugin = StylePlugin.parse(raw)
+		require(!isBundled(plugin))
+		synchronized(installed) {
+			require(installed.size < 32 || plugin.id in installed)
+			val json = org.json.JSONObject(prefs.getString(pluginIndex, "{}") ?: "{}")
+			installed[plugin.id] = plugin
+			prefs.edit { putString(pluginIndex, json.put(plugin.id, raw).toString()) }
+		}
+		return plugin
+	}
+
+	fun selectStyle(plugin: StylePlugin?) {
+		prefs.edit { putString(pluginKey, plugin?.id) }
+		UiPackRuntime.refresh(this)
+	}
+
+	fun removeStyle(plugin: StylePlugin) {
+		if (isBundled(plugin)) return
+		if (activeStyle == plugin) selectStyle(availableInterfaces.firstOrNull { it.id != plugin.id })
+		synchronized(installed) {
+			installed.remove(plugin.id)
+			prefs.edit { listOf(KEY_UI_FONT, KEY_NAV_ICON_SET, KEY_LIST_ANIM_STYLE).forEach { remove(it + "_" + plugin.id) }; remove("interface_navigation_" + plugin.id); remove("plugin_palette_" + plugin.id); remove("dock_finish_" + plugin.id) }
+			val json = org.json.JSONObject(prefs.getString(pluginIndex, "{}") ?: "{}")
+			json.remove(plugin.id)
+			prefs.edit { putString(pluginIndex, json.toString()) }
+		}
+	}
+
+	private val dockKey get() = "dock_finish_" + (activeStyle?.let { style -> bundled.find { it.first == style }?.second ?: style.id } ?: uiPack.name)
+	var dockFinish: DockFinish
+		get() {
+			val finish = prefs.getEnumValue(dockKey, activeStyle?.dock ?: DockFinish.SOLID)
+			return if ((activeStyle?.grounded ?: (uiPack == UiPack.ANGULAR)) && finish == DockFinish.GLASS) DockFinish.SOLID else finish
+		}
+		set(value) = prefs.edit { putEnumValue(dockKey, value) }
+
+	val uiPack: UiPack get() = activeStyle?.geometry ?: UiPack.ROUND
+
+	private fun interfaceKey(key: String): String {
+		val style = activeStyle ?: return key
+		return if (isBundled(style)) key else key + "_" + style.id
+	}
+
+	val selectedFont get() = prefs.getString(interfaceKey(KEY_UI_FONT), null)?.let { n -> UiFont.entries.find { it.name == n } }
+	val selectedIcons get() = prefs.getString(interfaceKey(KEY_NAV_ICON_SET), null)?.let { n -> NavIconSet.entries.find { it.name == n } }
 
 	var uiFont: UiFont?
-		get() = prefs.getString(KEY_UI_FONT, null)?.let { n -> UiFont.entries.find { it.name == n } }
-		set(value) = prefs.edit { if (value == null) remove(KEY_UI_FONT) else putString(KEY_UI_FONT, value.name) }
+		get() = selectedFont ?: activeStyle?.font
+		set(value) = prefs.edit { if (value == null) remove(interfaceKey(KEY_UI_FONT)) else putString(interfaceKey(KEY_UI_FONT), value.name) }
 
 	var navIconSet: NavIconSet?
-		get() = prefs.getString(KEY_NAV_ICON_SET, null)?.let { n -> NavIconSet.entries.find { it.name == n } }
-		set(value) = prefs.edit { if (value == null) remove(KEY_NAV_ICON_SET) else putString(KEY_NAV_ICON_SET, value.name) }
+		get() = selectedIcons ?: activeStyle?.icons
+		set(value) = prefs.edit { if (value == null) remove(interfaceKey(KEY_NAV_ICON_SET)) else putString(interfaceKey(KEY_NAV_ICON_SET), value.name) }
 
 	var isStartupAnimation: Boolean
 		get() = prefs.getBoolean(KEY_STARTUP_ANIMATION, true)
@@ -1946,13 +2081,18 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		set(value) = prefs.edit { putBoolean(KEY_LIST_ANIMATIONS, value) }
 
 	var listAnimStyle: ListAnimStyle
-		get() = prefs.getEnumValue(KEY_LIST_ANIM_STYLE, ListAnimStyle.RISE)
-		set(value) = prefs.edit { putEnumValue(KEY_LIST_ANIM_STYLE, value) }
+		get() = prefs.getEnumValue(interfaceKey(KEY_LIST_ANIM_STYLE), activeStyle?.motion ?: ListAnimStyle.RISE)
+		set(value) = prefs.edit { putEnumValue(interfaceKey(KEY_LIST_ANIM_STYLE), value) }
 
 	/** One switch for slow phones: no bar blur, list animations or startup animation. */
 	var isReaderFrostEnabled: Boolean
 		get() = prefs.getBoolean("reader_frosted_glass", true)
 		set(value) = prefs.edit { putBoolean("reader_frosted_glass", value) }
+
+	/** Top controls (logo, search, downloads, settings) use the same blurred glass as the dock. */
+	var isTopFrostEnabled: Boolean
+		get() = prefs.getBoolean("top_controls_frost", true)
+		set(value) = prefs.edit { putBoolean("top_controls_frost", value) }
 
 	var isPerformanceMode: Boolean
 		get() = prefs.getBoolean(KEY_PERFORMANCE_MODE, false)
@@ -1960,27 +2100,15 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	val uiLook: UiLook
 		get() = when (uiPack) {
-			UiPack.GETSU -> UiLook.GETSU
-			UiPack.YUGEN -> UiLook.YUGEN
+			UiPack.ANGULAR -> UiLook.ANGULAR
+			UiPack.ROUND -> UiLook.ROUND
 		}
-
-	/** Picking a pack also sets the few prefs that define it (colour scheme, title position). The user can change them back. */
-	fun applyUiPack(pack: UiPack) {
-		uiPack = pack
-		// Yugen and Getsu are app-wide design systems; keep the Home banner selector and global UI pack in sync.
-		homeVisualTheme = if (pack == UiPack.GETSU) {
-			org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
-		} else {
-			org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN
-		}
-		if (pack.colorScheme != null && pack != UiPack.GETSU) {
-			setColorScheme(pack.colorScheme)
-		}
-		isTitleOverCover = true
-		UiPackRuntime.refresh(this)
-	}
 
 	fun resetUiPacks() {
+		val defaults = bundled.map { it.first.id }
+		prefs.edit { defaults.forEach { remove("plugin_palette_" + it); remove("dock_finish_" + it) } }
+		selectStyle(null)
+		prefs.edit { bundled.forEach { remove("dock_finish_" + it.second) } }
 		prefs.edit {
 			remove(KEY_UI_PACK); remove(KEY_STARTUP_STYLE); remove(KEY_UI_FONT); remove(KEY_NAV_ICON_SET)
 		}
@@ -2007,6 +2135,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_ADBLOCK = "adblock"
 		const val KEY_LIST_MODE = "list_mode_2"
 		const val KEY_TITLE_OVER_COVER = "title_over_cover"
+		const val KEY_ACTIVE_INTERFACE = "active_style_v1"
+		const val KEY_INSTALLED_INTERFACES = "style_plugins_v1"
 		const val KEY_UI_PACK = "ui_pack"
 		const val KEY_STARTUP_STYLE = "ui_startup_style"
 		const val KEY_UI_FONT = "ui_font"
@@ -2088,6 +2218,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_EPUB_BACKGROUND_IMAGE = "epub_background_image"
 		const val KEY_EPUB_BACKGROUND_BLUR = "epub_background_blur"
 		const val KEY_EPUB_CUSTOM_PRESETS = "epub_custom_presets"
+		const val KEY_NOVEL_EXCLUSIONS = "novel_exclusions"
+		const val KEY_NOVEL_SMART_EXCLUDE = "novel_smart_exclude"
 		const val KEY_EPUB_PAGED_TAP_GESTURES = "epub_paged_tap_gestures"
 		const val KEY_EPUB_TTS_SPEED = "epub_tts_speed"
 		const val KEY_EPUB_TTS_VOICE_NAME = "epub_tts_voice_name"

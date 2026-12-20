@@ -1,6 +1,6 @@
 package org.koitharu.kotatsu.anime.player
 
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularPlayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -94,8 +94,8 @@ internal fun PlayerPanel(
 			enter = if (landscape) slideInHorizontally { it } + fadeIn() else slideInVertically { it } + fadeIn(),
 		) {
 			Surface(
-				shape = if (isGetsu) androidx.compose.ui.graphics.RectangleShape else if (landscape) RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-				color = if (isGetsu) MaterialTheme.colorScheme.surfaceContainer else PanelColor,
+				shape = if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else if (landscape) RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+				color = if (angularPlayer) MaterialTheme.colorScheme.surfaceContainer else PanelColor,
 				// Swallow taps so touching the panel does not reach the dimmed area and close it.
 				modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } },
 			) {
@@ -109,7 +109,7 @@ internal fun PlayerPanel(
 							Spacer(Modifier.width(12.dp))
 						}
 						Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-							Text(if (isGetsu) title.uppercase() else title, fontFamily = if (isGetsu) androidx.compose.ui.text.font.FontFamily.Monospace else null, color = if (isGetsu) MaterialTheme.colorScheme.primary else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							Text(if (angularPlayer) title.uppercase() else title, fontFamily = if (angularPlayer) androidx.compose.ui.text.font.FontFamily.Monospace else null, color = if (angularPlayer) MaterialTheme.colorScheme.primary else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 							if (subtitle != null) {
 								Text(subtitle, color = PanelMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 							}
@@ -126,7 +126,7 @@ internal fun PlayerPanel(
 
 @Composable
 private fun PanelIcon(icon: Int, description: String, onClick: () -> Unit) {
-	Box(Modifier.size(44.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 22.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+	Box(Modifier.size(44.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 22.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
 		Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(22.dp))
 	}
 }
@@ -144,7 +144,7 @@ internal fun PanelMenuRow(icon: Int, label: String, value: String?, onClick: () 
 		Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		Box(Modifier.size(40.dp).background(if (isGetsu) MaterialTheme.colorScheme.primary.copy(alpha = .15f) else Color.White.copy(alpha = .08f), RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+		Box(Modifier.size(40.dp).background(if (angularPlayer) MaterialTheme.colorScheme.primary.copy(alpha = .15f) else Color.White.copy(alpha = .08f), RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
 		Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 8.dp))
 		if (value != null) Text(value, color = PanelMuted, fontSize = 14.sp, maxLines = 1)
 		Icon(painterResource(R.drawable.ic_ap_expand), null, tint = PanelMuted, modifier = Modifier.size(20.dp).rotate(-90f))
@@ -203,7 +203,7 @@ internal fun EpisodePanelRow(
 			.padding(horizontal = 12.dp, vertical = 6.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		Box(Modifier.width(124.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(if (isGetsu) 0.dp else 8.dp))) {
+		Box(Modifier.width(124.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 8.dp))) {
 			AsyncImage(
 				model = request,
 				imageLoader = imageLoader,

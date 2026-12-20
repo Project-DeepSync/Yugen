@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 
 /** Per-position corner radius — 24dp outer edges, 4dp internal seams. */
 fun groupItemShape(index: Int, total: Int): Shape = when {
-	org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu -> RoundedCornerShape(2.dp)
+	org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings -> RoundedCornerShape(2.dp)
     total <= 1 -> RoundedCornerShape(24.dp)
 	index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
 	index == total - 1 -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
@@ -52,7 +52,7 @@ class SettingsGroupScope {
 fun settingsCardColor(): Color {
 	val cs = MaterialTheme.colorScheme
 	val dark = (cs.surface.red * 0.299f + cs.surface.green * 0.587f + cs.surface.blue * 0.114f) < 0.5f
-	if (dark && UiPackRuntime.isGetsu) return Color(0xFF131319)
+	if (dark && UiPackRuntime.angularSettings) return Color(0xFF131319)
 	return cs.onSurface.copy(alpha = if (dark) 0.06f else 0.04f).compositeOver(cs.surface)
 }
 
@@ -75,7 +75,7 @@ fun SettingsGroup(
 		}
 		val total = scope.items.size
 		Surface(
-			shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(2.dp) else RoundedCornerShape(22.dp),
+			shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) RoundedCornerShape(2.dp) else RoundedCornerShape(22.dp),
 			color = settingsCardColor(),
             contentColor = cs.onSurface,
 			border = BorderStroke(1.dp, cs.onSurface.copy(alpha = 0.07f)),

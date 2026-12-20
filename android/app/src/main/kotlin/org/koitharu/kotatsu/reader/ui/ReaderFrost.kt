@@ -49,6 +49,7 @@ internal class ReaderFrost(private val host: View) {
 	private val clip = Path()
 	private val hostPosition = IntArray(2)
 	private val pagePosition = IntArray(2)
+	private var isRecording = false
 
 	/** [x], [y] are relative to [host]. [panel] asks for a denser tint, so that settings text stays readable. */
 	fun draw(canvas: Canvas, x: Float, y: Float, width: Float, height: Float, radius: Float, dark: Boolean, panel: Boolean) {
@@ -59,6 +60,12 @@ internal class ReaderFrost(private val host: View) {
 		canvas.clipPath(clip)
 		if (!UiPackRuntime.readerFrost) {
 			canvas.drawColor(Color.BLACK)
+			// Plain black would melt into a black reading theme, so the bar keeps a visible edge.
+			// Doubled because the clip cuts the outer half of the stroke off.
+			paint.style = Paint.Style.STROKE
+			paint.strokeWidth = 2f * host.resources.displayMetrics.density
+			paint.color = Color.argb(110, 255, 255, 255)
+			canvas.drawPath(clip, paint)
 		} else {
 			val blurred = drawPage(canvas, x, y, width, height)
 			val alpha = when {
@@ -78,24 +85,40 @@ internal class ReaderFrost(private val host: View) {
 	private fun drawPage(canvas: Canvas, x: Float, y: Float, width: Float, height: Float): Boolean {
 		if (Build.VERSION.SDK_INT < 31 || UiPackRuntime.performance || !canvas.isHardwareAccelerated) return false
 		val node = node ?: return false
+		// Re-entrant draw: the page being recorded contains this very surface (e.g. the bar preview in
+		// settings, where R.id.container is the fragment container holding it). Recording again would
+		// throw, so fall back to the plain tint.
+		if (isRecording) return false
 		val page = host.rootView.findViewById<View>(R.id.container) ?: return false
+		if (page === host || page.isAncestorOf(host)) return false
 		host.getLocationInWindow(hostPosition)
 		page.getLocationInWindow(pagePosition)
 		val blur = 14f * host.resources.displayMetrics.density
 		node.setPosition(0, 0, width.toInt(), height.toInt())
 		node.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
 		val recording = node.beginRecording()
+		isRecording = true
 		try {
 			recording.drawColor(pageColor(page))
 			recording.translate(pagePosition[0] - hostPosition[0] - x, pagePosition[1] - hostPosition[1] - y)
 			page.draw(recording)
 		} finally {
+			isRecording = false
 			node.endRecording()
 		}
 		canvas.translate(x, y)
 		canvas.drawRenderNode(node)
 		canvas.translate(-x, -y)
 		return true
+	}
+
+	private fun View.isAncestorOf(other: View): Boolean {
+		var parent = other.parent
+		while (parent != null) {
+			if (parent === this) return true
+			parent = parent.parent
+		}
+		return false
 	}
 
 	/** The deepest solid background down the page's first children: in novels, the reading theme's paper. */

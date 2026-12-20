@@ -174,7 +174,7 @@ internal fun CoverCard(
 ) {
 	val ctx = LocalContext.current
 	Surface(
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else corner),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else corner),
 		color = MaterialTheme.colorScheme.surfaceVariant,
 		border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .24f)),
 		shadowElevation = 8.dp,
@@ -225,7 +225,7 @@ internal fun CoverCard(
 			)
 			if (nsfwLabel != null) {
 				Surface(
-					shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp),
+					shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else 8.dp),
 					color = Color.Black.copy(alpha = 0.6f),
 					modifier = Modifier
 						.align(Alignment.BottomEnd)
@@ -591,7 +591,7 @@ internal fun TrackerStatusButton(
 	val scheme = MaterialTheme.colorScheme
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 24.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else 24.dp),
 		// No outline: a soft tonal fill blends into the card instead of sitting on it.
 		color = scheme.onSurface.copy(alpha = 0.10f),
 		modifier = Modifier

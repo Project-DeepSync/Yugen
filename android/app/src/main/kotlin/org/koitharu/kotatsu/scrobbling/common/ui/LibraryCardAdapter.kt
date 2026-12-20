@@ -80,7 +80,7 @@ class LibraryCardAdapter<T : Any>(
 			val context = b.root.context
 			b.root.setTooltipCompat(card.title)
 			b.textViewTitleOverlay.text = card.title
-			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularCovers
             b.textViewTitleOverlay.isVisible = !getsu
 			b.viewScrim.isVisible = !getsu
 			// The line under the cover is only for what the cover can't say (each tracker's progress)
@@ -125,7 +125,7 @@ class LibraryCardAdapter<T : Any>(
 }
 
 internal fun org.koitharu.kotatsu.databinding.DialogLibraryBinding.applyLibraryPack() {
-    val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+    val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularCovers
     val density = root.resources.displayMetrics.density
     searchCard.radius = if (getsu) 2f * density else 26f * density
     searchCard.cardElevation = 0f

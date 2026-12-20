@@ -75,7 +75,7 @@ fun ColorSchemePickerRow(
 
 	Surface(
 		modifier = Modifier.fillMaxWidth(),
-		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 22.dp),
+		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 22.dp),
         border = if (LocalSettingsFlat.current) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
         color = settingsCardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -120,7 +120,7 @@ private fun ColorSchemeCard(
 	enabled: Boolean,
 	onClick: () -> Unit,
 ) {
-	val cardShape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp)
+	val cardShape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 16.dp)
 	val borderColor by animateColorAsState(
 		targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
 		label = "cardBorderColor",
@@ -167,7 +167,7 @@ private fun ColorSchemeCard(
 					modifier = Modifier
 						.align(Alignment.BottomEnd)
 						.size(16.dp)
-						.background(colors.primary, RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp)),
+						.background(colors.primary, RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 8.dp)),
 				)
 				if (selected) {
 					Icon(

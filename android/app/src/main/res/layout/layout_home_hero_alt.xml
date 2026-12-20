@@ -202,12 +202,12 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="@string/home_edge_details"
-                android:textColor="#101014"
+                android:textColor="?attr/colorOnPrimary"
                 android:textStyle="bold"
                 android:textAllCaps="false"
                 android:textSize="16sp"
                 app:cornerRadius="26dp"
-                app:backgroundTint="#FFFFFF" />
+                app:backgroundTint="?attr/colorPrimary" />
             <LinearLayout
                 android:id="@+id/dots_edge"
 				android:layout_width="wrap_content"

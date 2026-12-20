@@ -69,7 +69,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		).attach()
 		binding.tabs.apply {
 			val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 			val d = resources.displayMetrics.density
 			setBackgroundColor(android.graphics.Color.TRANSPARENT)
 			setSelectedTabIndicator(android.graphics.drawable.GradientDrawable().apply {

@@ -7,12 +7,5 @@
 		android:id="@+id/action_search_preferences"
 		android:icon="@drawable/ic_tune"
 		android:title="@string/search_preferences"
-		app:showAsAction="never" />
-
-	<item
-		android:id="@+id/action_clear"
-		android:icon="@drawable/ic_clear_all"
-		android:title="@string/clear_search_history"
-		app:showAsAction="never" />
-
+		app:showAsAction="always" />
 </menu>

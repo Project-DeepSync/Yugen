@@ -13,7 +13,7 @@
 	android:layout_height="wrap_content"
 	android:layout_margin="@dimen/grid_spacing_outer"
 	android:background="@drawable/custom_selectable_item_background"
-	android:clipChildren="false"
+	android:clipChildren="true"
 	android:orientation="vertical"
 	tools:layout_width="140dp">
 

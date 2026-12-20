@@ -1,6 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.config
 
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -95,7 +95,7 @@ internal fun DoublePageConfigSection(
     val sectionAlpha = if (isModeStandardOrReversed) 1f else 0.38f
 
     Surface(
-        shape = RoundedCornerShape(if (isGetsu) 0.dp else 24.dp),
+        shape = RoundedCornerShape(if (angularReader) 0.dp else 24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         shadowElevation = 1.dp,

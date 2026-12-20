@@ -264,15 +264,25 @@ class ChipsView @JvmOverloads constructor(
 		// style/model defaults are restored.
 		fun applyAccent() {
 			if (chipStyle == R.style.Widget_Kotatsu_Chip_Filter && model?.tint == 0 && chipAccentColor == null) {
-				val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+				val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 				val d = resources.displayMetrics.density
 				val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-				val ink = context.getThemeColor(if (isChecked) materialR.attr.colorOnPrimary else materialR.attr.colorOnSurface)
-				val fill = if (isChecked) accent else context.getThemeColor(materialR.attr.colorSurfaceContainer)
-				shapeAppearanceModel = shapeAppearanceModel.withCornerSize((if (getsu) 3 else 20) * d)
+				val expressive = org.koitharu.kotatsu.core.prefs.UiPackRuntime.outlinedFilters
+				val ink = context.getThemeColor(when {
+					expressive && isChecked -> materialR.attr.colorOnSecondaryContainer
+					isChecked -> materialR.attr.colorOnPrimary
+					else -> materialR.attr.colorOnSurface
+				})
+				val fill = when {
+					expressive && isChecked -> context.getThemeColor(materialR.attr.colorSecondaryContainer)
+					expressive -> Color.TRANSPARENT
+					isChecked -> accent
+					else -> context.getThemeColor(materialR.attr.colorSurfaceContainer)
+				}
+				shapeAppearanceModel = shapeAppearanceModel.withCornerSize((if (expressive && !isChecked) 12 else if (getsu) 3 else 20) * d)
 				chipBackgroundColor = ColorStateList.valueOf(fill)
 				chipStrokeWidth = if (isChecked) 0f else d
-				chipStrokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(if (getsu) accent else ink, if (getsu) 65 else 32))
+				chipStrokeColor = ColorStateList.valueOf(if (expressive) context.getThemeColor(materialR.attr.colorOutlineVariant) else ColorUtils.setAlphaComponent(if (getsu) accent else ink, if (getsu) 65 else 32))
 				val tint = ColorStateList.valueOf(ink)
 				setTextColor(tint)
 				chipIconTint = tint

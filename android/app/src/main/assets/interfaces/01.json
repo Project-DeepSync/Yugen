@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "builtin.yugen",
+  "name": "Yugen",
+  "shape": "ROUND",
+  "dock": "GLASS",
+  "grounded": false,
+  "radius": 24,
+  "legacyKey": "YUGEN",
+  "startup": "MARK",
+  "description": "Soft curves and a floating dock"
+}

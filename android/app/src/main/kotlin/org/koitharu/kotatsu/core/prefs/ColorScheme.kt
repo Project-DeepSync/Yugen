@@ -3,7 +3,6 @@ package org.koitharu.kotatsu.core.prefs
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
 import androidx.annotation.StyleRes
-import com.google.android.material.color.DynamicColors
 import org.koitharu.kotatsu.R
 
 @Keep
@@ -31,19 +30,8 @@ enum class ColorScheme(
 
 	companion object {
 
-		val default: ColorScheme
-			get() = if (DynamicColors.isDynamicColorAvailable()) {
-				EXPRESSIVE
-			} else {
-				DEFAULT
-			}
+		val default: ColorScheme get() = EXPRESSIVE
 
-		fun getAvailableList(): List<ColorScheme> {
-			val list = ColorScheme.entries.toMutableList()
-			if (!DynamicColors.isDynamicColorAvailable()) {
-				list.remove(EXPRESSIVE)
-			}
-			return list
-		}
+		fun getAvailableList(): List<ColorScheme> = entries
 	}
 }

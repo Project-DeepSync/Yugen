@@ -278,6 +278,7 @@ private fun Density.streamingPillAt(x: Float, y: Float, g: FanGeometry): Streami
 
 @Composable
 internal fun ModeFanButton(
+	dockColors: FloatingNavBarColors,
     dockUrl: String? = null,
 	mode: HomeMode,
 	streamingKind: StreamingKind,
@@ -363,18 +364,18 @@ internal fun ModeFanButton(
 		label = "fabPress",
 	)
 	val cs = MaterialTheme.colorScheme
-	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation
 	val container by animateColorAsState(
 		targetValue = when {
 			fanOpen -> cs.surfaceContainerHighest
 			getsu -> Color(0xFF0D0E13)
-			else -> Color(0xB8242A38)
+			else -> Color(dockColors.container)
 		},
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "fabContainer",
 	)
 	val content by animateColorAsState(
-		targetValue = if (getsu) Color.White else Color.White,
+		targetValue = if (getsu) Color.White else Color(dockColors.selectedContainer),
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "fabContent",
 	)
@@ -395,7 +396,7 @@ internal fun ModeFanButton(
 			contentColor = content,
 			border = androidx.compose.foundation.BorderStroke(
 				1.dp,
-				if (getsu) cs.outline.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.24f),
+				if (getsu) cs.outline.copy(alpha = 0.35f) else cs.primary.copy(alpha = 0.28f),
 			),
 			modifier = Modifier
 				.size(FAB_SIZE)
@@ -564,6 +565,9 @@ internal fun ModeFanButton(
 		) {
 			Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
 				DockGlass(dockUrl, RoundedCornerShape(18.dp), Modifier.matchParentSize())
+                if (dockUrl != null && android.os.Build.VERSION.SDK_INT >= 31) {
+                    Spacer(Modifier.matchParentSize().background(container))
+                }
                 // The icon swaps with a little spring and turn when the mode changes
 				AnimatedContent(
 					targetState = mode,
@@ -907,12 +911,12 @@ private fun FanNode(
 		label = "nodeScale",
 	)
 	val container by animateColorAsState(
-		targetValue = if (selected) Color.White else NodeFill.copy(alpha = 0.82f),
+		targetValue = if (selected) MaterialTheme.colorScheme.primary else NodeFill.copy(alpha = 0.82f),
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "nodeContainer",
 	)
 	val content by animateColorAsState(
-		targetValue = if (selected) Color.Black else Color(0xFFF5F5F7),
+		targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFF5F5F7),
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "nodeContent",
 	)
@@ -923,7 +927,7 @@ private fun FanNode(
 		shadowElevation = if (selected) 10.dp else 4.dp,
 		border = androidx.compose.foundation.BorderStroke(
 			1.5.dp,
-			if (selected) Color.White else Color.White.copy(alpha = 0.24f),
+			if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.24f),
 		),
 		modifier = modifier
 			.size(NODE_W, NODE_H)
@@ -1022,13 +1026,13 @@ private fun StreamingHalf(
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "halfLit",
 	)
-	// Folded, both halves are the selected (white) node; unfolded, only the lit one stays white
-	val darkFill = lerp(Color.White, NodeFill.copy(alpha = 0.92f), unfold)
-	val darkText = lerp(Color.Black, Color(0xFFF5F5F7), unfold)
-	val darkBorder = lerp(Color.White, Color.White.copy(alpha = 0.24f), unfold)
-	val fill = lerp(darkFill, Color.White, litAmount)
-	val text = lerp(darkText, Color.Black, litAmount)
-	val border = lerp(darkBorder, Color.White, litAmount)
+	// Folded, both halves are the selected node; unfolded, only the active one keeps the accent
+	val darkFill = lerp(MaterialTheme.colorScheme.primary, NodeFill.copy(alpha = 0.92f), unfold)
+	val darkText = lerp(MaterialTheme.colorScheme.onPrimary, Color(0xFFF5F5F7), unfold)
+	val darkBorder = lerp(MaterialTheme.colorScheme.primary, Color.White.copy(alpha = 0.24f), unfold)
+	val fill = lerp(darkFill, MaterialTheme.colorScheme.primary, litAmount)
+	val text = lerp(darkText, MaterialTheme.colorScheme.onPrimary, litAmount)
+	val border = lerp(darkBorder, MaterialTheme.colorScheme.primary, litAmount)
 	val shape = if (top) {
 		RoundedCornerShape(NODE_CORNER, NODE_CORNER, innerCorner, innerCorner)
 	} else {

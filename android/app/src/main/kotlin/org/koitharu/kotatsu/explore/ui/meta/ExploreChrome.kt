@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.border
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +107,7 @@ fun ExploreHeader(
 	actions: ExploreHeaderActions,
 	actionBounds: android.graphics.Rect,
 ) {
+	val layout = org.koitharu.kotatsu.core.prefs.UiPackRuntime.exploreLayout
 	var showFilters by remember { mutableStateOf(false) }
 	var showCatalogueFilters by remember { mutableStateOf(false) }
 	var showQuickPrefs by remember { mutableStateOf(false) }
@@ -115,8 +116,9 @@ fun ExploreHeader(
 		modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 	) {
+		if (layout == "STACKED") FeedPill(state.feed, tab, sources, actions)
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-			Box(Modifier.weight(1f)) { FeedPill(state.feed, tab, sources, actions) }
+			if (layout != "STACKED") Box(Modifier.weight(1f)) { FeedPill(state.feed, tab, sources, actions) }
 			Row(
 				Modifier.height(44.dp).onGloballyPositioned {
 					val box = it.boundsInRoot()
@@ -124,7 +126,7 @@ fun ExploreHeader(
 				}.headerPill().padding(horizontal = 5.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
+				if (layout != "SEARCH") HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
 				if (tab == 1 && state.isAvailable) {
 					Box {
 						HeaderIcon(R.drawable.ic_filter_funnel, "Filters") { showFilters = true }
@@ -202,13 +204,15 @@ fun ExploreHeader(
 @Composable
 private fun Modifier.headerPill(): Modifier {
 	val colors = MaterialTheme.colorScheme
-	val shape = RoundedCornerShape(if (isGetsu) 4.dp else 24.dp)
-	if (isGetsu || colors.surface.luminance() >= .5f) {
-		val stroke = if (isGetsu) colors.primary.copy(alpha = .3f) else colors.onSurface.copy(alpha = .15f)
+	val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+	val shape = RoundedCornerShape(pack.radius.dp)
+	if (pack.exploreLayout == "SEARCH") return clip(shape).background(colors.surfaceContainer)
+	if (angularLibrary) {
+		val stroke = if (angularLibrary) colors.primary.copy(alpha = .3f) else colors.onSurface.copy(alpha = .15f)
 		return clip(shape).background(colors.surfaceContainer).border(1.dp, stroke, shape)
 	}
 	val context = LocalContext.current
-	val pill = remember(context) { context.getDrawable(R.drawable.bg_yugen_frost_pill)?.mutate() }
+	val pill = remember(context, org.koitharu.kotatsu.core.prefs.UiPackRuntime.topFrostActive) { org.koitharu.kotatsu.core.ui.widgets.topControlTint(context) }
 	return clip(shape).drawBehind {
 		pill?.setBounds(0, 0, size.width.toInt(), size.height.toInt())
 		pill?.draw(drawContext.canvas.nativeCanvas)
@@ -221,7 +225,7 @@ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
 		Icon(
 			painter = painterResource(icon),
 			contentDescription = description,
-			tint = if (isGetsu) MaterialTheme.colorScheme.primary else if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color.White else MaterialTheme.colorScheme.onSurface,
+			tint = MaterialTheme.colorScheme.primary,
 			modifier = Modifier.size(21.dp),
 		)
 	}
@@ -237,7 +241,7 @@ private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEnt
 		Surface(
 			onClick = { expanded = true },
 			modifier = Modifier.headerPill(),
-			shape = RoundedCornerShape(if (isGetsu) 4.dp else 24.dp),
+			shape = RoundedCornerShape(if (angularLibrary) 4.dp else 24.dp),
 			color = Color.Transparent,
 			contentColor = MaterialTheme.colorScheme.onSurface,
 		) {
@@ -276,7 +280,7 @@ private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEnt
 			ModalBottomSheet(
 				onDismissRequest = { expanded = false },
 				sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-				shape = if (isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+				shape = if (angularLibrary) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 				containerColor = colors.surface,
 				contentColor = colors.onSurface,
 			) {
@@ -318,7 +322,7 @@ private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEnt
 
 @Composable
 private fun PickerRow(index: Int, count: Int, content: @Composable () -> Unit) {
-	val radius = if (isGetsu) 0.dp else 22.dp
+	val radius = if (angularLibrary) 0.dp else 22.dp
 	val top = if (index == 0) radius else 0.dp
 	val bottom = if (index == count - 1) radius else 0.dp
 	val ink = MaterialTheme.colorScheme.onSurface
@@ -352,7 +356,7 @@ private fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolea
 		horizontalArrangement = Arrangement.spacedBy(14.dp),
 	) {
 		Box(
-			Modifier.size(40.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)),
+			Modifier.size(40.dp).clip(RoundedCornerShape(if (angularLibrary) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
@@ -391,7 +395,7 @@ private fun SourceRow(entry: ExploreSourceEntry, onClick: () -> Unit) {
 	) {
 		AndroidView(
 			factory = { FaviconView(it) },
-			modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 12.dp))
+			modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (angularLibrary) 0.dp else 12.dp))
 				.background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)).padding(5.dp),
 			update = { icon ->
 				if (icon.tag != entry.source) {
@@ -440,7 +444,7 @@ private fun QuickPrefsSheet(
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-		shape = if (isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+		shape = if (angularLibrary) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surface,
 	) {
 		Column(
@@ -463,7 +467,7 @@ private fun QuickPrefsSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					prefs.providers.forEach { provider ->
 						FilterChip(
-							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 							selected = provider == prefs.provider,
 							onClick = { actions.onProvider(provider) },
 							label = { Text(providerName(provider)) },
@@ -475,7 +479,7 @@ private fun QuickPrefsSheet(
 			PrefLabel("Explore shows")
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				FilterChip(
-					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 					selected = tab == 0,
 					onClick = {
 						actions.onSelectTab(0)
@@ -485,7 +489,7 @@ private fun QuickPrefsSheet(
 					leadingIcon = { Icon(painterResource(R.drawable.ic_explore_normal), null, Modifier.size(18.dp)) },
 				)
 				FilterChip(
-					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 					selected = tab == 1,
 					onClick = {
 						actions.onSelectTab(1)
@@ -495,7 +499,7 @@ private fun QuickPrefsSheet(
 					leadingIcon = { Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp)) },
 				)
 				FilterChip(
-					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 					selected = tab == 2,
 					onClick = {
 						actions.onSelectTab(2)
@@ -515,7 +519,7 @@ private fun QuickPrefsSheet(
 				PrefLabel("Catalogue sources")
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					FilterChip(
-						shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+						shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 						selected = prefs.catalogueSources.isEmpty(),
 						onClick = { actions.onCatalogueSources(emptySet()) },
 						label = { Text("Auto") },
@@ -523,7 +527,7 @@ private fun QuickPrefsSheet(
 					sources.forEach { entry ->
 						val name = entry.source.name
 						FilterChip(
-							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 							selected = name in prefs.catalogueSources,
 							onClick = {
 								val next = if (name in prefs.catalogueSources) prefs.catalogueSources - name else prefs.catalogueSources + name
@@ -546,7 +550,7 @@ private fun QuickPrefsSheet(
 						"off" to "Off",
 					).forEach { (value, label) ->
 						FilterChip(
-							shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 							selected = prefs.catalogueAutoplay == value,
 							onClick = { actions.onCatalogueAutoplay(value) },
 							label = { Text(label) },
@@ -563,14 +567,14 @@ private fun QuickPrefsSheet(
 			PrefLabel("Layout")
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				FilterChip(
-					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 					selected = !isListView,
 					onClick = { actions.onSetListView(false) },
 					label = { Text("Grid") },
 					leadingIcon = { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(18.dp)) },
 				)
 				FilterChip(
-					shape = RoundedCornerShape(if (isGetsu) 3.dp else 18.dp),
+					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
 					selected = isListView,
 					onClick = { actions.onSetListView(true) },
 					label = { Text("List") },

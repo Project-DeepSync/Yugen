@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +99,19 @@ internal fun WebDavDialog(
 ) {
 	var address by rememberSaveable { mutableStateOf(prefill.first.orEmpty()) }
 	var user by rememberSaveable { mutableStateOf(prefill.second.orEmpty()) }
-	var password by rememberSaveable { mutableStateOf("") }
+	var password by androidx.compose.runtime.remember { mutableStateOf("") }
+	val context = androidx.compose.ui.platform.LocalContext.current
+	val scope = androidx.compose.runtime.rememberCoroutineScope()
+	var checking by androidx.compose.runtime.remember { mutableStateOf(false) }
+	var denied by androidx.compose.runtime.remember { mutableStateOf(false) }
+	val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+	val request = androidx.activity.compose.rememberLauncherForActivityResult(
+		androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+	) { granted ->
+		checking = false
+		denied = !granted
+		if (granted) onConnect(address, user, password)
+	}
 	AlertDialog(
 		onDismissRequest = onDismiss,
 		title = { Text(stringResource(R.string.sync_webdav_sign_in)) },
@@ -106,7 +119,8 @@ internal fun WebDavDialog(
 			Column {
 				OutlinedTextField(
 					value = address,
-					onValueChange = { address = it },
+					onValueChange = { address = it; denied = false },
+					enabled = !checking,
 					label = { Text(stringResource(R.string.sync_webdav_address)) },
 					singleLine = true,
 					keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -116,6 +130,7 @@ internal fun WebDavDialog(
 				OutlinedTextField(
 					value = user,
 					onValueChange = { user = it },
+					enabled = !checking,
 					label = { Text(stringResource(R.string.sync_webdav_user)) },
 					singleLine = true,
 					modifier = Modifier.fillMaxWidth(),
@@ -124,6 +139,7 @@ internal fun WebDavDialog(
 				OutlinedTextField(
 					value = password,
 					onValueChange = { password = it },
+					enabled = !checking,
 					label = { Text(stringResource(R.string.sync_webdav_password)) },
 					singleLine = true,
 					visualTransformation = PasswordVisualTransformation(),
@@ -132,7 +148,7 @@ internal fun WebDavDialog(
 				)
 				Spacer(Modifier.height(12.dp))
 				Text(
-					text = stringResource(R.string.sync_webdav_hint),
+					text = if (denied) "Allow local network access in Android app permissions, then tap Connect again." else stringResource(R.string.sync_webdav_hint),
 					style = MaterialTheme.typography.bodySmall,
 					color = MaterialTheme.colorScheme.onSurfaceVariant,
 				)
@@ -140,8 +156,22 @@ internal fun WebDavDialog(
 		},
 		confirmButton = {
 			TextButton(
-				onClick = { onConnect(address, user, password) },
-				enabled = address.isNotBlank() && user.isNotBlank() && password.isNotEmpty(),
+				onClick = {
+					checking = true
+					val target = address
+					scope.launch {
+						val local = android.os.Build.VERSION.SDK_INT >= 37 &&
+							context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+							org.koitharu.kotatsu.sync.backend.webdav.WebDavSignIn.needsLocalAccess(target)
+						if (target != address) checking = false
+						else if (local) request.launch(permission)
+						else {
+							checking = false
+							onConnect(address, user, password)
+						}
+					}
+				},
+				enabled = !checking && address.isNotBlank() && user.isNotBlank() && password.isNotEmpty(),
 			) { Text(stringResource(R.string.sync_webdav_connect)) }
 		},
 		dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },

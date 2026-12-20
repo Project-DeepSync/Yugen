@@ -34,7 +34,7 @@ data class RestoreBackupResult(
 
 @HiltViewModel
 class WelcomeViewModel @Inject constructor(
-	private val settings: AppSettings,
+	val settings: AppSettings,
 	private val storageManager: LocalStorageManager,
 	private val backupManager: MihonBackupManager,
 	private val syncRepository: SyncRepository,

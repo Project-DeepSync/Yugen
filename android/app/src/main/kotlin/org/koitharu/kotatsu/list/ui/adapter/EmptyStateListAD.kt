@@ -14,7 +14,7 @@ fun emptyStateListAD(
 	{ inflater, parent -> ItemEmptyStateBinding.inflate(inflater, parent, false) },
 ) {
 
-	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 	binding.textPrimary.setTypeface(binding.textPrimary.typeface, android.graphics.Typeface.BOLD)
 	binding.textPrimary.textSize = 20f
 	binding.buttonRetry.cornerRadius = ((if (getsu) 3 else 24) * context.resources.displayMetrics.density).toInt()

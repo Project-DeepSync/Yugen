@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "community.dropsausage",
+  "name": "Dropsausage",
+  "shape": "ROUND",
+  "dock": "SOLID",
+  "grounded": false,
+  "radius": 22,
+  "scheme": "EXPRESSIVE",
+  "header": "SEARCH",
+  "navigation": [
+    "FAVORITES",
+    "FEED",
+    "HISTORY",
+    "EXPLORE"
+  ],
+  "icons": "MATERIAL",
+  "coverTitle": true,
+  "description": "Favourites first · centered search · joined shortcuts · tonal dock",
+  "navigationOption": {
+    "label": "DropHome",
+    "description": "Hide Home and put Favourites first",
+    "default": true
+  },
+  "coverRadius": 12,
+  "tonalDock": true,
+  "exploreLayout": "SEARCH",
+  "joinedActions": true,
+  "outlinedFilters": true
+}

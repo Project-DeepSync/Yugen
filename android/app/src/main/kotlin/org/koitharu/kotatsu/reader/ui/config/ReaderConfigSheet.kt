@@ -1,6 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.config
 
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader
 import android.os.Bundle
 import android.graphics.Typeface
 import android.net.Uri
@@ -614,9 +614,9 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                shape = if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape,
+                shape = if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.95f),
-                shadowElevation = if (isGetsu) 0.dp else 6.dp,
+                shadowElevation = if (angularReader) 0.dp else 6.dp,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                 modifier = Modifier
                     .widthIn(max = if (tabs.size > 2) 336.dp else 280.dp)
@@ -637,7 +637,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                             .fillMaxWidth(1f / tabs.size)
                             .padding(4.dp)
                             .align(BiasAlignment(horizontalBias = animatedBias, verticalBias = 0f))
-                            .clip(if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape)
+                            .clip(if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape)
                             .background(MaterialTheme.colorScheme.primary),
                     )
 
@@ -752,7 +752,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                     modifier = Modifier
                         .fillMaxHeight()
                         .aspectRatio(1f),
-                    shape = if (isGetsu) androidx.compose.ui.graphics.RectangleShape else CircleShape,
+                    shape = if (angularReader) androidx.compose.ui.graphics.RectangleShape else CircleShape,
                     iconSize = 42.dp,
                 )
             }
@@ -825,7 +825,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 
         Surface(
             onClick = onClick,
-            shape = RoundedCornerShape(if (isGetsu) 0.dp else 24.dp),
+            shape = RoundedCornerShape(if (angularReader) 0.dp else 24.dp),
             color = containerColor,
             contentColor = contentColor,
             modifier = modifier.heightIn(min = 96.dp),
@@ -878,7 +878,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         checked: Boolean = false,
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
-        shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(if (isGetsu) 0.dp else 24.dp),
+        shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(if (angularReader) 0.dp else 24.dp),
         iconSize: androidx.compose.ui.unit.Dp = 32.dp,
     ) {
         val containerColor = if (checked) {
@@ -943,7 +943,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
     ) {
         Surface(
             onClick = onClick,
-            shape = RoundedCornerShape(if (isGetsu) 0.dp else 22.dp),
+            shape = RoundedCornerShape(if (angularReader) 0.dp else 22.dp),
             color = org.koitharu.kotatsu.settings.compose.settingsCardColor(),
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = modifier.heightIn(min = 96.dp),

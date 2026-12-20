@@ -78,9 +78,9 @@ import org.koitharu.kotatsu.sync.ui.summaryRes
 import org.koitharu.kotatsu.sync.ui.titleRes
 import org.koitharu.kotatsu.settings.compose.ColorSchemePickerRow
 
-private const val PAGE_COUNT = 4
-private const val SYNC_PAGE = 2
-private val CARD_SHAPE = RoundedCornerShape(24.dp)
+private const val PAGE_COUNT = 6
+private const val SYNC_PAGE = 4
+private val CARD_SHAPE get() = RoundedCornerShape(org.koitharu.kotatsu.core.prefs.UiPackRuntime.radius.dp)
 private val SCREEN_PADDING = 20.dp
 
 // Back-gesture preview, matching the View-side PredictiveBackCallback so both read as one gesture.
@@ -117,6 +117,8 @@ data class OnboardingActions(
 
 @Composable
 fun OnboardingScreen(
+    preferences: org.koitharu.kotatsu.core.prefs.AppSettings,
+    onStyleChanged: () -> Unit,
     selectedTheme: Int,
     selectedColorScheme: ColorScheme,
     isAmoledEnabled: Boolean,
@@ -128,6 +130,7 @@ fun OnboardingScreen(
     githubChallenge: GithubDeviceChallenge?,
     actions: OnboardingActions,
 ) {
+    val angular = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
     // A successful sign-in or restore finishes the sync slide, so move on to the next one.
@@ -161,9 +164,18 @@ fun OnboardingScreen(
         }
     }
 
+    val palette = MaterialTheme.colorScheme
+    val fade by animateColorAsState(
+        androidx.compose.ui.graphics.lerp(palette.surface, palette.primary, .16f),
+        label = "Interface tint")
+    // Text with no colour of its own reads LocalContentColor, which is black outside a Surface. Set it for the
+    // whole flow so no slide shows black letters on the dark background.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides palette.onSurface) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to fade, .32f to palette.surface, 1f to palette.surface))
             .graphicsLayer {
                 val progress = backPreview
                 scaleX = 1f - BACK_PREVIEW_SHRINK * progress
@@ -179,23 +191,26 @@ fun OnboardingScreen(
             // Leave room at the bottom for the navigation row (dots + FAB)
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 80.dp),
+                .windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 84.dp),
         ) { pageIndex ->
-            val iconRes = when (pageIndex) {
-                0 -> R.drawable.ic_welcome
-                1 -> R.drawable.ic_storage
-                2 -> R.drawable.ic_sync
-                else -> R.drawable.ic_save_ok
-            }
-            val titleRes = when (pageIndex) {
-                0 -> R.string.welcome
-                1 -> R.string.onboarding_storage_permissions_title
-                2 -> R.string.onboarding_sync_title
-                else -> R.string.onboarding_finish_title
+            val heading = when (pageIndex) {
+                0 -> "Choose an interface"
+                1 -> "Choose a theme"
+                2 -> "Navigation dock"
+                3 -> "Storage and access"
+                4 -> "Sync or restore"
+                else -> "Ready to explore"
             }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer {
+                        val distance = kotlin.math.abs(pagerState.currentPage - pageIndex + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                        alpha = 1f - distance
+                        scaleX = 1f - distance * .065f
+                        scaleY = scaleX
+                        translationY = distance * 22.dp.toPx()
+                    }
                     .verticalScroll(rememberScrollState())
                     // Push content below the status bar (notch-safe)
                     .windowInsetsPadding(WindowInsets.statusBars)
@@ -205,51 +220,68 @@ fun OnboardingScreen(
                         end = SCREEN_PADDING,
                         bottom = 24.dp,
                     ),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.Start,
             ) {
-                // Hero icon bubble
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(96.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(iconRes),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(22.dp),
-                    )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(PAGE_COUNT) { i ->
+                        val progress by animateColorAsState(
+                            if (i <= pageIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = .24f),
+                            label = "Setup progress")
+                        Spacer(Modifier.weight(1f).height(4.dp).background(progress, CARD_SHAPE))
+                    }
                 }
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    text = stringResource(titleRes),
-                    style = MaterialTheme.typography.headlineMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(36.dp))
+                Text((preferences.activeStyle?.name ?: preferences.uiPack.name) + "    /    0" + (pageIndex + 1) + "   OF   06",
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Spacer(Modifier.height(12.dp))
+                Text(if (angular) heading.uppercase() else heading,
+                    fontFamily = if (angular) androidx.compose.ui.text.font.FontFamily.Monospace else null,
+                    style = MaterialTheme.typography.headlineMedium, fontSize = 33.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(18.dp))
                 when (pageIndex) {
-                    0 -> WelcomeSlide(
+                    0 -> {
+                        Text("Your interface sets the layout, shapes and navigation. Pick a style or import one of your own.",
+                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 18.sp, lineHeight = 26.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp))
+                        org.koitharu.kotatsu.settings.plugins.StyleChooser(preferences, true, false, onStyleChanged, onboarding = true)
+                    }
+                    1 -> WelcomeSlide(
                         selectedTheme = selectedTheme,
                         selectedColorScheme = selectedColorScheme,
                         isAmoledEnabled = isAmoledEnabled,
                         actions = actions,
                     )
-                    1 -> StorageSlide(
+                    2 -> {
+                        Text(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded)
+                            "The dock sits at the bottom of the screen. Its solid background follows your display mode."
+                            else "Try the tabs below. Frosted glass picks up your theme colour and can also be used on the top controls and the reader. Solid follows your display mode.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 24.dp))
+                        org.koitharu.kotatsu.settings.plugins.StyleChooser(preferences, false, true, onStyleChanged, onboarding = true)
+                    }
+                    3 -> StorageSlide(
                         storageSummary = storageSummary,
                         permissions = permissions,
                         actions = actions,
                     )
-                    2 -> SyncSlide(
+                    4 -> SyncSlide(
                         isLoading = isLoading,
                         providers = syncProviders,
                         githubChallenge = githubChallenge,
-                        onSkip = { scope.launch { pagerState.animateScrollToPage(SYNC_PAGE + 1) } },
                         actions = actions,
                     )
-                    else -> FinishSlide(actions = actions)
+                    else -> {
+                        Surface(shape = CARD_SHAPE, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(preferences.activeStyle?.name ?: preferences.uiPack.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(stringResource(selectedColorScheme.titleResId) + "  ·  " + if (preferences.dockFinish == org.koitharu.kotatsu.core.prefs.DockFinish.GLASS) "Frosted glass" else "Solid dock")
+                                Text(storageSummary ?: stringResource(R.string.onboarding_default_destination), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        FinishSlide(actions)
+                    }
                 }
             }
         }
@@ -264,51 +296,20 @@ fun OnboardingScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(PAGE_COUNT) { index ->
-                    val isSelected by remember(index) { derivedStateOf { index == pagerState.currentPage } }
-                    val dotWidth by animateDpAsState(
-                        targetValue = if (isSelected) 24.dp else 8.dp,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "dot_$index",
-                    )
-                    val dotColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                        label = "dot_color_$index",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(width = dotWidth, height = 8.dp)
-                            .clip(CircleShape)
-                            .background(dotColor),
-                    )
-                }
-            }
-            FloatingActionButton(
-                onClick = {
-                    if (isLastPage) {
-                        actions.onFinish()
-                    } else {
-                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                    }
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(
-                    painter = painterResource(
-                        if (isLastPage) R.drawable.ic_check else R.drawable.ic_arrow_forward,
-                    ),
-                    contentDescription = stringResource(
-                        if (isLastPage) R.string.confirm else R.string.next,
-                    ),
-                )
+            TextButton(enabled = backEnabled, onClick = {
+                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+            }) { Text("Back") }
+            Spacer(Modifier.width(14.dp))
+            Button(modifier = Modifier.weight(1f).height(56.dp), shape = CARD_SHAPE, enabled = !pagerState.isScrollInProgress, onClick = {
+                if (isLastPage) actions.onFinish()
+                else scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+            }) {
+                Text(if (isLastPage) "Open Yugen" else if (pagerState.currentPage == SYNC_PAGE) "Skip for now" else "Continue", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(10.dp))
+                Icon(painterResource(if (isLastPage) R.drawable.ic_check else R.drawable.ic_arrow_forward), null, Modifier.size(18.dp))
             }
         }
+    }
     }
 }
 
@@ -339,7 +340,7 @@ private fun WelcomeSlide(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(R.string.onboarding_welcome_description),
+            text = "Pick a colour scheme and choose light, dark or system mode. In dark mode, turn on Black for AMOLED screens.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -428,7 +429,7 @@ private fun ThemeButtonGroup(selectedTheme: Int, onThemeChange: (Int) -> Unit) {
             val isSelected = selectedTheme == mode
             val isFirst = index == 0
             val isLast = index == items.lastIndex
-            val shape = RoundedCornerShape(
+            val shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation) CARD_SHAPE else RoundedCornerShape(
                 topStart = if (isFirst) 50.dp else 8.dp,
                 bottomStart = if (isFirst) 50.dp else 8.dp,
                 topEnd = if (isLast) 50.dp else 8.dp,
@@ -480,7 +481,7 @@ private fun StorageSlide(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(R.string.onboarding_storage_permissions_description),
+            text = "Choose where to save downloads. You can grant optional permissions now or when you need them.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -518,6 +519,9 @@ private fun StorageSlide(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                val granted = listOf(permissions.hasInstall, permissions.hasNotifications, permissions.hasBattery).count { it }
+                Text("Optional permissions  ·  $granted of 3 allowed", modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 PermissionRow(
                     iconRes = R.drawable.ic_plug_large,
                     titleRes = R.string.onboarding_permission_install,
@@ -603,7 +607,6 @@ private fun SyncSlide(
     isLoading: Boolean,
     providers: List<SyncProvider>,
     githubChallenge: GithubDeviceChallenge?,
-    onSkip: () -> Unit,
     actions: OnboardingActions,
 ) {
     var showWebDav by remember { mutableStateOf(false) }
@@ -613,11 +616,22 @@ private fun SyncSlide(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(R.string.onboarding_sync_description),
+            text = "Connect a cloud account or import a backup. You can also start with an empty library.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        var local by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(providers.isEmpty()) }
+        if (providers.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Cloud sync", "Backup file").forEachIndexed { i, label ->
+                    androidx.compose.material3.FilterChip(selected = local == (i == 1), onClick = { local = i == 1 },
+                        label = { Text(label) }, shape = CARD_SHAPE)
+                }
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(!local) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Section 1: cloud storage. Only providers configured in this build are offered.
         if (providers.isNotEmpty()) {
             SyncSectionHeader(
@@ -648,6 +662,10 @@ private fun SyncSlide(
             }
         }
 
+        }
+        }
+        androidx.compose.animation.AnimatedVisibility(local) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Section 2: local backup files.
         Spacer(Modifier.height(4.dp))
         SyncSectionHeader(
@@ -663,16 +681,26 @@ private fun SyncSlide(
             enabled = enabled,
             onClick = actions.onRestoreDropSauce,
         ) { ImportPill(LOCAL_ACCENT) }
-        // Tachiyomi, Mihon and Anikku backups share one importer, so they share one card.
+        // Both rows use the file picker and the same format-detecting backup manager.
+        SyncRowCard(
+            iconRes = R.drawable.ic_play_circle,
+            accent = MaterialTheme.colorScheme.primary,
+            title = stringResource(R.string.onboarding_import_anime),
+            subtitle = stringResource(R.string.onboarding_import_anime_summary),
+            enabled = enabled,
+            onClick = actions.onRestoreTachiyomi,
+        ) { ImportPill(MaterialTheme.colorScheme.primary) }
         SyncRowCard(
             iconRes = R.drawable.ic_explore_normal,
             accent = TACHI_ACCENT,
-            title = stringResource(R.string.onboarding_restore_tachiyomi),
-            subtitle = stringResource(R.string.onboarding_restore_tachiyomi_summary),
+            title = stringResource(R.string.onboarding_import_manga),
+            subtitle = stringResource(R.string.onboarding_import_manga_summary),
             enabled = enabled,
             onClick = actions.onRestoreTachiyomi,
         ) { ImportPill(TACHI_ACCENT) }
 
+        }
+        }
         // Footer: reassurance + skip.
         Spacer(Modifier.height(4.dp))
         Row(
@@ -693,9 +721,7 @@ private fun SyncSlide(
                 modifier = Modifier.weight(1f),
             )
         }
-        TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text(stringResource(R.string.onboarding_skip_restore))
-        }
+
     }
     if (showWebDav) {
         WebDavDialog(
@@ -772,7 +798,7 @@ private fun SyncRowCard(
     badge: String? = null,
     trailing: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = CARD_SHAPE
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -863,7 +889,7 @@ private fun FinishSlide(actions: OnboardingActions) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(R.string.onboarding_finish_description),
+            text = "You can change your interface in Plugins and your theme in Appearance. Find help and updates below.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -921,7 +947,7 @@ private fun ThemedActionButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = CARD_SHAPE,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

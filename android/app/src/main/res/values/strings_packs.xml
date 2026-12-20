@@ -33,7 +33,7 @@
 	<string name="ds_list_anim_zoom">Zoom</string>
 	<string name="ds_performance_mode">Performance mode</string>
 	<string name="ds_performance_mode_summary">For slow phones: no bar blur, list animations or startup animation</string>
-	<string name="ds_system_intro">Reset the UI and see what is coming.</string>
+	<string name="ds_system_intro">Import UI plugins, fonts, icons and animations, or reset the UI.</string>
 	<string name="ds_system_reset">Reset to Yugen</string>
 	<string name="ds_system_reset_summary">Yugen UI, default font, icons and startup screen</string>
 	<string name="ds_system_community">Community browser</string>
@@ -44,6 +44,10 @@
 	<string name="ds_group_reading">Reading &amp; playback</string>
 	<string name="ds_group_general">General</string>
 	<string name="ds_reader_glass_group">Reader</string>
+	<string name="ds_frost_group">Frosted glass</string>
+	<string name="ds_top_glass">Frosted glass on top controls</string>
+	<string name="ds_top_glass_summary">Logo, search, downloads and settings buttons get a dark accent-tinted glass with a soft rim. Needs the dock finish set to Frosted glass.</string>
+	<string name="ds_import_group">Import</string>
 	<string name="ds_reader_glass">Frosted glass in reader</string>
 	<string name="ds_reader_glass_summary">Blurred bar and quick settings. Off makes them plain black. Getsu keeps its own style.</string>
 </resources>

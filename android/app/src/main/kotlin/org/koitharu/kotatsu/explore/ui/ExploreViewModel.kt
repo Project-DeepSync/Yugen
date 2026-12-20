@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSourceInfo
+import org.koitharu.kotatsu.core.model.isInMode
+import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.core.model.contentMode
 import org.koitharu.kotatsu.core.model.isInStreamingKind
 import org.koitharu.kotatsu.home.ui.model.HomeMode
@@ -294,7 +296,11 @@ class ExploreViewModel @Inject constructor(
 		}
 		when {
 			shown.isNotEmpty() -> shown.mapTo(result) {
-				val pkgName = (it.mangaSource as? MihonMangaSource)?.pkgName
+				val pkgName = when (val source = it.mangaSource) {
+					is MihonMangaSource -> source.pkgName
+					is org.koitharu.kotatsu.anime.AnimeMangaSource -> source.pkgName
+					else -> null
+				}
 				MangaSourceItem(it, isGrid, hasUpdate = pkgName != null && pkgName in packagesWithUpdates)
 			}
 			// Novels can also come from extension APKs now, so the spinner belongs on both tabs —
@@ -348,17 +354,19 @@ class ExploreViewModel @Inject constructor(
 			return@flatMapLatest flowOf(emptyList())
 		}
 		// Suggestions belong to the active mode: manga mode shows manga, novel mode novels, anime mode anime.
-		modeFlow.flatMapLatest { mode ->
-			// Observe the suggestions reactively so the carousel refreshes in place when suggestions
-			// are regenerated (e.g. from the Suggestions screen) instead of staying stale until restart.
-			suggestionRepository.observeAll()
-				.distinctUntilChangedBy { list -> list.mapTo(HashSet(list.size)) { it.id } }
-				.map { list ->
-					list.filter { it.source.contentMode == mode }.shuffled().take(SUGGESTIONS_COUNT)
-						// The suggestion worker only learns from manga reading, so a mode without any falls
-						// back to what is trending on that mode's own sources.
-						.ifEmpty { trendingFor(mode) }
-				}
+		modeAndKindFlow.flatMapLatest { (mode, kind) ->
+			combine(
+				suggestionRepository.observeAll(),
+				sourcesRepository.observeEnabledSources(),
+				settings.observeAsFlow(AppSettings.KEY_HOME_HIDE_NSFW) { isHomeHideNsfw },
+				settings.observeAsFlow(AppSettings.KEY_SUGGESTIONS_EXCLUDE_NSFW) { isSuggestionsExcludeNsfw },
+				settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { isNsfwContentDisabled },
+			) { list, enabled, homeSafe, suggestionSafe, globalSafe ->
+				val names = enabled.mapTo(HashSet()) { it.name }
+				val safe = homeSafe || suggestionSafe || globalSafe
+				list.filter { it.source.name in names && it.source.isInMode(mode, kind) && !(safe && it.isNsfw()) }
+			}.distinctUntilChangedBy { list -> list.map { it.id } }
+				.map { list -> list.take(SUGGESTIONS_COUNT).ifEmpty { trendingFor(mode) } }
 				.catch { emit(emptyList()) }
 				.onStart<List<Manga>?> { emit(null) }
 		}
@@ -368,7 +376,7 @@ class ExploreViewModel @Inject constructor(
 		exploreRepository.getTrending(
 			limit = SUGGESTIONS_COUNT,
 			sourcesLimit = 3,
-			query = HomeQuery(mode = mode, hideNsfw = settings.isSuggestionsExcludeNsfw, streamingKind = settings.streamingKind),
+			query = HomeQuery(mode = mode, hideNsfw = settings.isSuggestionsExcludeNsfw || settings.isHomeHideNsfw, streamingKind = settings.streamingKind),
 		)
 	}.getOrDefault(emptyList())
 

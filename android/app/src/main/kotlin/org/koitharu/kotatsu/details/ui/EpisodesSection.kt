@@ -117,7 +117,7 @@ internal fun EpisodesSection(
 @Composable
 private fun AudioPresetToggle(preset: String, accent: Color, onChange: (String) -> Unit) {
 	Row(
-		Modifier.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+		Modifier.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		listOf("sub" to "Sub", "dub" to "Dub").forEach { (key, label) ->
@@ -129,7 +129,7 @@ private fun AudioPresetToggle(preset: String, accent: Color, onChange: (String) 
 				color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface,
 				modifier = Modifier
 					.padding(4.dp)
-					.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 11.dp))
+					.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else 11.dp))
 					.background(if (selected) accent else Color.Transparent)
 					.clickable { onChange(key) }
 					.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -142,7 +142,7 @@ private fun AudioPresetToggle(preset: String, accent: Color, onChange: (String) 
 private fun HeaderChip(text: String, leading: Int? = null, trailing: Int? = null, onClick: () -> Unit) {
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else 12.dp),
 		color = MaterialTheme.colorScheme.surfaceContainerHigh,
 	) {
 		Row(
@@ -178,12 +178,12 @@ private fun EpisodeCard(
 
 	Surface(
 		onClick = onClick,
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 24.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else 24.dp),
 		color = MaterialTheme.colorScheme.surfaceContainer,
 		modifier = Modifier.fillMaxWidth(),
 	) {
 		Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-			Box(Modifier.width(132.dp).height(76.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp))) {
+			Box(Modifier.width(132.dp).height(76.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularDetails) 0.dp else 12.dp))) {
 				AsyncImage(
 					model = request,
 					imageLoader = imageLoader,

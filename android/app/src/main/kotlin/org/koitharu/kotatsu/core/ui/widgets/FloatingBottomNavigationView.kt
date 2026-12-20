@@ -1,4 +1,5 @@
 package org.koitharu.kotatsu.core.ui.widgets
+import org.koitharu.kotatsu.core.prefs.DockFinish
 
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
@@ -85,7 +86,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 				val homeMode by homeModeState.collectAsState()
 				val streamingKind by streamingKindState.collectAsState()
 				val streamingDefault by streamingDefaultState.collectAsState()
-                if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+                if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded) {
                     org.koitharu.kotatsu.main.ui.nav.GetsuDock(items, selectedId,
                         resumeTitle.collectAsState().value, dockBottomPixels.collectAsState().value,
                         onSelect = { id -> this@FloatingBottomNavigationView.selectedItemId = id },
@@ -141,7 +142,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		// our composeView gets added — we can't reference BottomNavigationMenuView directly
 		// because it's @RestrictTo(LIBRARY_GROUP), so we identify it by exclusion instead.
 		hideNativeChildren()
-        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) minimumHeight = 0
+        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded) minimumHeight = 0
 		addView(
 			composeView,
 			ViewGroup.LayoutParams(
@@ -287,25 +288,46 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		elevation = if (useLegacyNavigation) legacyElevation else 0f
 	}
 
-	private fun readNavColors(): FloatingNavBarColors {
-		val unselectedState = intArrayOf(android.R.attr.state_enabled, -android.R.attr.state_checked)
-		val fallbackContainer = context.getThemeColor(materialR.attr.colorSurfaceContainer)
-		val fallbackUnselectedContent = context.getThemeColor(materialR.attr.colorOnSurfaceVariant)
-		// The theme's own active indicator (colorSecondaryContainer) is nearly the same tone as the
-		// bar itself, so the selected item barely reads as selected. The primary container pair is
-		// the strongest on-theme option and carries its own guaranteed-contrast content colour.
-		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
-		return FloatingNavBarColors(
-			// Yugen lets the active cover show through the glass dock; Getsu keeps its hard obsidian surface.
-			container = if (getsu) context.getThemeColor(materialR.attr.colorSurface) else android.graphics.Color.argb(174, 24, 28, 40),
-			selectedContainer = if (getsu) context.getThemeColor(materialR.attr.colorPrimaryContainer) else android.graphics.Color.argb(210, 255, 255, 255),
-			selectedContent = if (getsu) context.getThemeColor(materialR.attr.colorOnPrimaryContainer) else android.graphics.Color.rgb(12, 14, 20),
-			unselectedContent = if (getsu) android.graphics.Color.rgb(142, 149, 168) else android.graphics.Color.rgb(225, 228, 238),
-		)
-	}
+	private fun readNavColors() = dockColors(context, org.koitharu.kotatsu.core.prefs.UiPackRuntime.dock)
 
 	companion object {
 		const val MAX_RENDERED_ITEMS = 5
 		private const val LEGACY_ITEM_OFFSET_DP = 8f
 	}
+}
+
+internal fun dockColors(context: android.content.Context, finish: DockFinish): FloatingNavBarColors {
+	val fallbackContainer = context.getThemeColor(materialR.attr.colorSurfaceContainer)
+		val primary = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+	val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+	if (pack.tonalDock && finish == DockFinish.SOLID) {
+		return FloatingNavBarColors(
+			container = fallbackContainer,
+			selectedContainer = context.getThemeColor(materialR.attr.colorPrimaryContainer),
+			selectedContent = context.getThemeColor(materialR.attr.colorOnPrimaryContainer),
+			unselectedContent = context.getThemeColor(materialR.attr.colorOnSurfaceVariant),
+		)
+	}
+	val base = when (finish) {
+		DockFinish.SOLID -> when {
+			(context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES -> android.graphics.Color.WHITE
+			pack.amoled -> android.graphics.Color.BLACK
+			else -> context.getThemeColor(materialR.attr.colorSurface)
+		}
+		DockFinish.GLASS -> {
+			// Let the blurred artwork supply the colour. A heavy primary wash turns white schemes grey.
+			val dark = androidx.core.graphics.ColorUtils.calculateLuminance(fallbackContainer) < .5
+			val neutral = if (dark) android.graphics.Color.rgb(16, 20, 31) else android.graphics.Color.rgb(248, 250, 255)
+			val wash = androidx.core.graphics.ColorUtils.blendARGB(neutral, primary, pack.tint * .30f)
+			androidx.core.graphics.ColorUtils.setAlphaComponent(wash, if (android.os.Build.VERSION.SDK_INT >= 31) 147 else 206)
+		}
+	}
+	val opaque = androidx.core.graphics.ColorUtils.setAlphaComponent(base, 255)
+	val ink = if (androidx.core.graphics.ColorUtils.calculateLuminance(opaque) > .4) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+	val low = androidx.core.graphics.ColorUtils.calculateContrast(primary, opaque) < 2.0
+	return FloatingNavBarColors(
+		container = base, selectedContainer = if (low) ink else primary,
+		selectedContent = if (low) opaque else context.getThemeColor(materialR.attr.colorOnPrimary),
+		unselectedContent = androidx.core.graphics.ColorUtils.blendARGB(ink, primary, .19f),
+	)
 }

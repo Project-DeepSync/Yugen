@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "studio.lagoon",
+  "name": "Lagoon",
+  "radius": 18,
+  "tint": 0.23,
+  "dock": "GLASS",
+  "scheme": "MIKU",
+  "font": "LEXEND",
+  "icons": "LUCIDE",
+  "banner": "SPOTLIGHT",
+  "shelf": "TONAL",
+  "motion": "FADE",
+  "coverTitle": false,
+  "coverRadius": 18,
+  "exploreLayout": "INLINE"
+}

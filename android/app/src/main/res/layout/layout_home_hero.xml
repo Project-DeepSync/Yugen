@@ -85,7 +85,7 @@
 					android:letterSpacing="0.08"
 					android:paddingHorizontal="10dp"
 					android:paddingVertical="4dp"
-					android:textColor="#000000"
+					android:textColor="?attr/colorOnPrimary"
 					android:textSize="11sp"
 					android:textStyle="bold"
 					tools:text="#1 TRENDING" />
@@ -142,10 +142,10 @@
 					android:layout_gravity="bottom|end"
 					android:layout_margin="12dp"
 					android:background="@drawable/bg_home_hero_badge"
-					android:backgroundTint="#FFFFFFFF"
+					android:backgroundTint="?attr/colorPrimary"
 					android:contentDescription="@string/read"
 					android:src="@drawable/ic_read"
-					app:tint="#FF000000" />
+					app:tint="?attr/colorOnPrimary" />
 
 			</FrameLayout>
 

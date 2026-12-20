@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "builtin.getsu",
+  "name": "Getsu",
+  "shape": "ANGULAR",
+  "dock": "SOLID",
+  "grounded": true,
+  "radius": 4,
+  "legacyKey": "GETSU",
+  "startup": "LUNAR",
+  "scheme": "GETSU",
+  "font": "INTER",
+  "description": "Sharp panels and a grounded dock"
+}

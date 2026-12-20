@@ -1,0 +1,6 @@
+<resources>
+    <color name="expressive_primary">#36393C</color>
+    <color name="expressive_on_primary">#FFFFFF</color>
+    <color name="expressive_container">#E9E9ED</color>
+    <color name="expressive_secondary">#595B60</color>
+</resources>

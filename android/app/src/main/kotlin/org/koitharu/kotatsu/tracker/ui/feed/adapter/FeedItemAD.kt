@@ -31,7 +31,7 @@ fun feedItemAD(
 	{ inflater, parent -> ItemFeedBinding.inflate(inflater, parent, false) },
 ) {
 	val density = context.resources.displayMetrics.density
-	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 	val cornerLarge = if (getsu) 2f * density else 20f * density
 	val cornerSmall = if (getsu) 0f else 6f * density
 	val gapSeam = (3f * density).toInt()

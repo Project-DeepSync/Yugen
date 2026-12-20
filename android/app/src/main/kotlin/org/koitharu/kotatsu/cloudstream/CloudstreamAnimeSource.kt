@@ -30,6 +30,11 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -86,7 +91,7 @@ class CloudstreamAnimeSource(
 		}
 		val key = text.lowercase()
 		if (page > (terminalPages["s|$key"] ?: Int.MAX_VALUE)) return AnimesPage(emptyList(), false)
-		val result = CloudstreamRequestScope.call(api, REQUEST_TIMEOUT_MS) { api.search(text, page) }
+		val result = CloudstreamRequestScope.call(REQUEST_TIMEOUT_MS) { api.search(text, page) }
 			?: error("${api.name}: search returned nothing")
 		if (!result.hasNext) terminalPages["s|$key"] = page
 		return AnimesPage(result.items.map { it.toSAnime() }, result.hasNext)
@@ -130,7 +135,7 @@ class CloudstreamAnimeSource(
 		val key = "h|${data.name}|${data.data}"
 		if (page > (terminalPages[key] ?: Int.MAX_VALUE)) return null
 		val request = MainPageRequest(data.name, data.data, data.horizontalImages)
-		val response = CloudstreamRequestScope.call(api, REQUEST_TIMEOUT_MS) { api.getMainPage(page, request) }
+		val response = CloudstreamRequestScope.call(REQUEST_TIMEOUT_MS) { api.getMainPage(page, request) }
 			?: return null
 		if (!response.hasNext) terminalPages[key] = page
 		return HomeEntry(response.items.flatMap { it.list }, response.hasNext)
@@ -171,7 +176,7 @@ class CloudstreamAnimeSource(
 		val cached = loadCache[url]
 		if (cached != null && System.currentTimeMillis() - cached.first < LOAD_CACHE_TTL_MS) return cached.second
 		if (url.isBlank() || url == "[]" || url == "about:blank") error("${api.name}: invalid address")
-		val response = CloudstreamRequestScope.call(api, REQUEST_TIMEOUT_MS) { api.load(api.fixUrl(url)) }
+		val response = CloudstreamRequestScope.call(REQUEST_TIMEOUT_MS) { api.load(api.fixUrl(url)) }
 			?: error("${api.name}: could not load $url")
 		response.tags = response.tags?.filter { it.isNotBlank() }
 		loadCache[url] = System.currentTimeMillis() to response
@@ -240,10 +245,12 @@ class CloudstreamAnimeSource(
 	override suspend fun getVideoList(episode: SEpisode): List<Video> {
 		val links = LinkedHashMap<String, ExtractorLink>()
 		val subtitles = LinkedHashMap<String, SubtitleFile>()
-		var failure: Throwable? = null
-		try {
-			// A timeout is no failure: providers that are slow still hand over what they found so far.
-			CloudstreamRequestScope.callOrNull(api, LOAD_LINKS_TIMEOUT_MS) {
+		// A plugin can block in a synchronous host request even after cancellation.
+		// Own the worker explicitly so the player never joins a stalled host.
+		val ready = CompletableDeferred<Unit>()
+		val done = CompletableDeferred<Throwable?>()
+		val worker = CoroutineScope(Dispatchers.IO).launch {
+			try {
 				api.loadLinks(
 					episode.url,
 					false,
@@ -251,16 +258,29 @@ class CloudstreamAnimeSource(
 						if (subtitle.url.isNotBlank()) synchronized(subtitles) { subtitles.putIfAbsent(subtitle.url, subtitle) }
 					},
 					{ link ->
-						if (link.url.isNotBlank() && link.url != "null") {
+						if (link.type in PLAYABLE_TYPES && link.url.isNotBlank() && link.url != "null" &&
+							!link.url.substringBefore('?').endsWith(".css", ignoreCase = true)
+						) {
 							synchronized(links) { links.putIfAbsent(link.url, link) }
+							ready.complete(Unit)
 						}
 					},
 				)
+				done.complete(null)
+			} catch (error: Throwable) {
+				done.complete(error)
+			} finally {
+				ready.complete(Unit)
 			}
-		} catch (cancellation: kotlinx.coroutines.CancellationException) {
-			throw cancellation
-		} catch (error: Throwable) {
-			failure = error
+		}
+		val failure = try {
+			withTimeoutOrNull(LOAD_LINKS_TIMEOUT_MS) {
+				ready.await()
+				// Collect sibling qualities and subtitles without waiting for every mirror.
+				withTimeoutOrNull(2_000L) { done.await() }
+			}
+		} finally {
+			worker.cancel()
 		}
 		val tracks = synchronized(subtitles) {
 			subtitles.values.map { Track(url = it.url, lang = it.lang.ifBlank { "Subtitles" }) }

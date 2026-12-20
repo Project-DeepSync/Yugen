@@ -21,6 +21,21 @@ import org.koitharu.kotatsu.core.util.ext.copyToClipboard
  */
 class CrashDialogActivity : ComponentActivity() {
 
+	private var helper: CrashReportDialogHelper? = null
+
+	/**
+	 * The report used to be discarded only by the corner Close button. Leaving any other way (home, recents, the
+	 * system back gesture) kept it, so the same old crash came back at the next launch. Once this screen has been
+	 * seen and left, the report is done with. The details were already copyable while it was open.
+	 */
+	override fun onStop() {
+		super.onStop()
+		if (!isChangingConfigurations) {
+			runCatching { helper?.cancelReports() }
+			finish()
+		}
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		val settings = AppSettings(this)
 		setTheme(settings.colorScheme.styleResId)
@@ -29,7 +44,7 @@ class CrashDialogActivity : ComponentActivity() {
 		}
 		super.onCreate(savedInstanceState)
 		val helper = try {
-			CrashReportDialogHelper(this, intent)
+			CrashReportDialogHelper(this, intent).also { this.helper = it }
 		} catch (e: IllegalArgumentException) {
 			finish()
 			return

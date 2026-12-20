@@ -140,6 +140,7 @@ class WebDavApi @Inject constructor(
 			} catch (e: IOException) {
 				e
 			}
+			if (failure is java.net.SocketTimeoutException && request.method == "PROPFIND" && request.header("Depth") == "0") throw failure
 			if (++attempt >= MAX_ATTEMPTS) throw failure
 			delay(RETRY_DELAY_MS shl (attempt - 1))
 		}

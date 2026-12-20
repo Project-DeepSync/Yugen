@@ -148,7 +148,7 @@ class CapsuleSliderView @JvmOverloads constructor(
 		rail.alpha = if (isEnabled) 255 else 150
 		val range = valueTo - valueFrom
 		val fraction = if (isEnabled && range > 0f) ((value - valueFrom) / range).coerceIn(0f, 1f) else 0f
-		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader) {
 			val half = (2f + swell) * density
 			val position = left + width * fraction
 			canvas.drawRect(left, centerY - half, left + width, centerY + half, rail)

@@ -3,6 +3,13 @@ package org.koitharu.kotatsu.core.ui.util
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.Animation
+import android.view.animation.AnimationSet
+import android.view.animation.AlphaAnimation
+import android.view.animation.ScaleAnimation
+import android.view.animation.TranslateAnimation
+import androidx.recyclerview.widget.GridLayoutManager
+import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.recyclerview.widget.RecyclerView
@@ -33,31 +40,48 @@ object ListEntrance : FragmentManager.FragmentLifecycleCallbacks() {
 	}
 
 	private class Reveal(private val rv: RecyclerView) : RecyclerView.OnChildAttachStateChangeListener {
-		private val revealed = HashSet<Int>()
+		private val revealed = android.util.SparseBooleanArray()
+		private val easing = DecelerateInterpolator()
 
 		override fun onChildViewAttachedToWindow(view: View) {
-			if (!UiPackRuntime.listAnimations) return
+			if (!UiPackRuntime.listAnimations || !view.context.isAnimationsEnabled) return
 			val pos = rv.getChildAdapterPosition(view)
-			if (pos == RecyclerView.NO_POSITION || !revealed.add(pos)) return
-			val d = view.resources.displayMetrics.density
-			val order = (pos % 8)
-			view.alpha = 0f
-			when (UiPackRuntime.listAnimStyle) {
-				ListAnimStyle.RISE -> view.translationY = 22 * d
-				ListAnimStyle.ZOOM -> { view.scaleX = .86f; view.scaleY = .86f }
-				ListAnimStyle.FADE -> Unit
+			if (pos == RecyclerView.NO_POSITION || revealed[pos] || view.animation != null) return
+			revealed.put(pos, true)
+			val grid = rv.layoutManager as? GridLayoutManager
+			val row = pos / (grid?.spanCount ?: 1)
+			// RecyclerView owns the translation and scale properties. A drawing animation cannot
+			// strand an offset on a recycled holder when a diff or span change interrupts it.
+			val animation = Entrance().apply {
+				val custom = org.koitharu.kotatsu.core.prefs.Components.motion
+				addAnimation(AlphaAnimation(custom?.alpha ?: 0f, 1f))
+				val relative = Animation.RELATIVE_TO_SELF
+				if (custom != null) {
+					addAnimation(ScaleAnimation(custom.scale, 1f, custom.scale, 1f, relative, .5f, relative, .5f))
+					if (rv.layoutManager !is androidx.recyclerview.widget.GridLayoutManager)
+						addAnimation(android.view.animation.RotateAnimation(custom.rotation, 0f, relative, .5f, relative, .5f))
+				} else when (UiPackRuntime.listAnimStyle) {
+					ListAnimStyle.RISE -> if (grid == null) {
+						addAnimation(TranslateAnimation(0f, 0f, 16 * view.resources.displayMetrics.density, 0f))
+					} else {
+						addAnimation(ScaleAnimation(.97f, 1f, .93f, 1f, relative, .5f, relative, 1f))
+					}
+					ListAnimStyle.ZOOM -> addAnimation(ScaleAnimation(.9f, 1f, .9f, 1f, relative, .5f, relative, .5f))
+					ListAnimStyle.FADE -> Unit
+				}
+				duration = custom?.duration ?: 205L
+				startOffset = (row % 5) * 16L
+				interpolator = easing
 			}
-			view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-				.setStartDelay(order * 28L).setDuration(260).setInterpolator(DecelerateInterpolator())
-				.withEndAction { view.alpha = 1f; view.translationY = 0f; view.scaleX = 1f; view.scaleY = 1f }
-				.start()
+			view.startAnimation(animation)
 		}
 
 		override fun onChildViewDetachedFromWindow(view: View) {
-			view.animate().cancel()
-			view.alpha = 1f; view.translationY = 0f; view.scaleX = 1f; view.scaleY = 1f
+			if (view.animation is Entrance) view.clearAnimation()
 		}
 	}
+
+	private class Entrance : AnimationSet(true)
 
 	private const val TAG = 0x7f0a_f00d
 }

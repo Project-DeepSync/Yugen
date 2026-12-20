@@ -39,7 +39,7 @@ fun mangaGridItemAD(
 	// The overlay title is the one that adapts to the grid size (white, on the scrim).
 	sizeResolver.attachToView(itemView, binding.textViewTitleOverlay, binding.corners.progressView, binding.corners.iconsView)
 
-	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularCovers) {
         binding.textViewTitle.typeface = android.graphics.Typeface.DEFAULT_BOLD
         binding.textViewTitleOverlay.typeface = android.graphics.Typeface.DEFAULT_BOLD
         binding.textViewTitleOverlay.letterSpacing = .025f
@@ -64,7 +64,8 @@ fun mangaGridItemAD(
 			ColorUtils.setAlphaComponent(darkAccent, 0x00),
 		),
 	).apply {
-		val r = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0f else 16f * density
+		val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+		val r = (pack.coverRadius ?: if (pack.angularCovers) 0 else 16) * density
 		cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
 	}
 

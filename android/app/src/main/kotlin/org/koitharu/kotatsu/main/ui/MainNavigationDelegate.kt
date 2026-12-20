@@ -48,7 +48,6 @@ import org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerFragment
 import org.koitharu.kotatsu.history.ui.HistoryListFragment
 import org.koitharu.kotatsu.home.ui.HomeFragment
 import org.koitharu.kotatsu.local.ui.LocalListFragment
-import org.koitharu.kotatsu.suggestions.ui.SuggestionsFragment
 import org.koitharu.kotatsu.tracker.ui.feed.FeedFragment
 import org.koitharu.kotatsu.core.ui.util.PredictiveBackCallback
 import org.koitharu.kotatsu.tracker.ui.updates.UpdatesFragment
@@ -139,7 +138,9 @@ class MainNavigationDelegate(
 		}
 		observeSettings(lifecycleOwner)
 		val fragment = primaryFragment
-		if (fragment != null) {
+		if (fragment != null && navBar.menu.findItem(getItemId(fragment)) == null) {
+			onNavigationItemSelected(firstItem()?.itemId ?: return)
+		} else if (fragment != null) {
 			normalizeFragmentLifecycles(fragment)
 			onFragmentChanged(fragment, fromUser = false)
 			val itemId = getItemId(fragment)
@@ -224,7 +225,6 @@ class MainNavigationDelegate(
 			R.id.nav_explore -> ExploreFragment::class.java
 			R.id.nav_feed -> FeedFragment::class.java
 			R.id.nav_local -> LocalListFragment::class.java
-			R.id.nav_suggestions -> SuggestionsFragment::class.java
 			R.id.nav_bookmarks -> AllBookmarksFragment::class.java
 			R.id.nav_updated -> UpdatesFragment::class.java
 			else -> return false
@@ -243,7 +243,6 @@ class MainNavigationDelegate(
 		is ExploreFragment -> R.id.nav_explore
 		is FeedFragment -> R.id.nav_feed
 		is LocalListFragment -> R.id.nav_local
-		is SuggestionsFragment -> R.id.nav_suggestions
 		is AllBookmarksFragment -> R.id.nav_bookmarks
 		is UpdatesFragment -> R.id.nav_updated
 		else -> 0
@@ -423,7 +422,6 @@ class MainNavigationDelegate(
 			AppSettings.KEY_NAV_LEGACY,
 		)
 			.onEach {
-				setItemVisibility(R.id.nav_suggestions, settings.isSuggestionsEnabled)
 				setItemVisibility(R.id.nav_feed, settings.isTrackerEnabled)
 				setNavbarIsLabeled(settings.isNavLabelsVisible)
 				(navBar as? FloatingBottomNavigationView)?.setUseLegacyNavigation(settings.isLegacyNavigationBar)

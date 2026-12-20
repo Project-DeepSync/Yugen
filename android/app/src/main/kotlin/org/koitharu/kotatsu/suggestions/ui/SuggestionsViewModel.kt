@@ -6,6 +6,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import org.koitharu.kotatsu.suggestions.domain.SuggestionPager
+import org.koitharu.kotatsu.suggestions.domain.TagsBlacklist
+import org.koitharu.kotatsu.list.ui.model.LoadingFooter
+import org.koitharu.kotatsu.parsers.model.Manga
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -32,33 +42,78 @@ import kotlinx.coroutines.flow.SharedFlow
 @HiltViewModel
 class SuggestionsViewModel @Inject constructor(
 	repository: SuggestionRepository,
-	settings: AppSettings,
+	private val prefs: AppSettings,
+	private val history: org.koitharu.kotatsu.history.data.HistoryRepository,
+	private val favourites: org.koitharu.kotatsu.favourites.domain.FavouritesRepository,
+	private val sources: org.koitharu.kotatsu.explore.data.MangaSourcesRepository,
+	private val factory: org.koitharu.kotatsu.core.parser.MangaRepository.Factory,
 	private val mangaListMapper: MangaListMapper,
 	private val quickFilter: SuggestionsListQuickFilter,
 	private val suggestionsScheduler: SuggestionsWorker.Scheduler,
 	mangaDataRepository: MangaDataRepository,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
-) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), QuickFilterListener by quickFilter {
+) : MangaListViewModel(prefs, mangaDataRepository, localStorageChanges), QuickFilterListener by quickFilter {
 
-	override val listMode = settings.observeAsFlow(AppSettings.KEY_LIST_MODE_SUGGESTIONS) { suggestionsListMode }
-		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, settings.suggestionsListMode)
+	override val listMode = prefs.observeAsFlow(AppSettings.KEY_LIST_MODE_SUGGESTIONS) { suggestionsListMode }
+		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, prefs.suggestionsListMode)
+
+	private val genreKey = prefs.suggestionGenreKey()
+	private val preferred = MutableStateFlow(prefs.preferredGenres(genreKey))
+	val preferredGenres get() = preferred.value
+	private val more = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+
+	fun loadNext(manual: Boolean = false) { more.tryEmit(manual) }
+
+	fun setGenres(values: Set<String>) {
+		prefs.savePreferredGenres(genreKey, values)
+		preferred.value = values.toSet()
+	}
+
+	private data class Page(val items: List<Manga>, val loading: Boolean, val manual: Boolean = false)
+	private val pages = combine(
+		quickFilter.appliedOptions.combineWithSettings().flatMapLatest { filters ->
+			repository.observeAll(0, filters).map { filters to it }
+		}.distinctUntilChanged(),
+		sources.observeEnabledSources(),
+		preferred,
+		prefs.observeAsFlow(AppSettings.KEY_SUGGESTIONS_EXCLUDE_NSFW) { isSuggestionsExcludeNsfw },
+		prefs.observeAsFlow(AppSettings.KEY_SUGGESTIONS_EXCLUDE_TAGS) { suggestionsTagsBlacklist },
+	) { cached, enabled, genres, excludeAdult, excluded ->
+		flow {
+			val mode = prefs.homeMode
+			val kind = prefs.streamingKind
+			fun active(items: List<Manga>) = items.filter { it.source.isInMode(mode, kind) }
+			val pager = SuggestionPager(
+				factory, enabled.map { it.mangaSource }.filter { it.isInMode(mode, kind) },
+				cached.first, TagsBlacklist(excluded, .4f), excludeAdult || prefs.isNsfwContentDisabled || prefs.isHomeHideNsfw,
+				genres, active(history.getList(0, 100)), active(favourites.getLastManga(100)),
+			)
+			var items = pager.rank(active(cached.second))
+			if (items.isNotEmpty()) emit(Page(items, false))
+			var manual = false
+			while (pager.hasMore) {
+				if (manual || items.isNotEmpty()) more.first { !manual || it }
+				emit(Page(items, true))
+				val batch = pager.next()
+				items = items + batch
+				manual = batch.isEmpty() && pager.hasMore
+				emit(Page(items, false, manual))
+			}
+			if (items.isEmpty() && !pager.hasMore) emit(Page(items, false))
+		}
+	}.flatMapLatest { it }
 
 	override val content = combine(
-		combine(
-			quickFilter.appliedOptions.combineWithSettings().flatMapLatest { repository.observeAll(0, it) },
-			settings.observeAsFlow(AppSettings.KEY_HOME_MODE) { homeMode },
-			settings.observeAsFlow(AppSettings.KEY_STREAMING_KIND) { streamingKind },
-		) { all, homeMode, kind ->
-			// Suggestions are kept apart per mode: manga, novels and anime each see only their own
-			all.filter { it.source.isInMode(homeMode, kind) }
-		},
+		pages,
 		observeListModeWithTriggers(),
-	) { list, mode ->
+	) { page, mode ->
+		val list = page.items
 		// Read here rather than combined in: the query above already re-runs on every filter change, and
 		// a second input would render the chips one frame ahead of their results.
 		val filters = quickFilter.appliedOptions.value
 		when {
-			list.isEmpty() -> if (filters.isEmpty()) {
+			list.isEmpty() && page.loading -> listOf(LoadingState)
+			list.isEmpty() && !page.manual -> if (filters.isEmpty()) {
 				listOf(
 					EmptyState(
 						icon = R.drawable.ic_empty_common,
@@ -82,6 +137,8 @@ class SuggestionsViewModel @Inject constructor(
 			else -> buildList(list.size + 1) {
 				quickFilter.filterItem(filters)?.let(::add)
 				mangaListMapper.toListModelList(this, list, mode)
+				if (page.loading) add(LoadingFooter())
+				if (page.manual) add(org.koitharu.kotatsu.list.ui.model.ButtonFooter(R.string.more))
 			}
 		}
 	}.onStart {

@@ -80,6 +80,7 @@ import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SliderSettingsItem
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.TextInputDialog
+import org.koitharu.kotatsu.reader.ui.epub.NovelExclusions
 import org.koitharu.kotatsu.settings.reader.NovelBarSettingsFragment
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.rememberIntPref
@@ -214,6 +215,8 @@ private fun NovelReaderScreen(
 	val hasBackground = backgroundPath.isNotEmpty() && File(backgroundPath).isFile
 	var presets by remember { mutableStateOf(NovelPresetStore.load(settings)) }
 	var showCreatePreset by remember { mutableStateOf(false) }
+	var smartExclude by rememberBooleanPref(AppSettings.KEY_NOVEL_SMART_EXCLUDE, true)
+	var exclusions by remember { mutableStateOf(NovelExclusions.load(settings)) }
 	val isScroll = readingMode == "scroll"
 
 	Column(modifier = Modifier.fillMaxSize()) {
@@ -546,6 +549,59 @@ private fun NovelReaderScreen(
 								shape = pos.shape,
 								onClick = onCustomizeBars,
 							)
+						}
+					}
+				}
+				item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+				item {
+					SettingsGroup(title = stringResource(R.string.novel_excluded_title)) {
+						item { pos ->
+							SwitchSettingsItem(
+								title = stringResource(R.string.novel_smart_exclude),
+								subtitle = stringResource(R.string.novel_smart_exclude_summary),
+								checked = smartExclude,
+								onCheckedChange = { smartExclude = it },
+								shape = pos.shape,
+							)
+						}
+						if (exclusions.isEmpty()) {
+							item { pos ->
+								SettingsItem(
+									title = stringResource(R.string.novel_excluded_empty),
+									shape = pos.shape,
+								)
+							}
+						}
+						exclusions.forEach { snippet ->
+							item { pos ->
+								SettingsItem(
+									title = snippet.take(120) + if (snippet.length > 120) "\u2026" else "",
+									icon = R.drawable.ic_eye_off,
+									shape = pos.shape,
+									trailing = {
+										IconButton(onClick = {
+											NovelExclusions.remove(settings, snippet)
+											exclusions = NovelExclusions.load(settings)
+										}) {
+											Icon(painterResource(R.drawable.ic_delete), contentDescription = null)
+										}
+									},
+								)
+							}
+						}
+						if (exclusions.isNotEmpty()) {
+							item { pos ->
+								ActionSettingsItem(
+									title = stringResource(R.string.novel_excluded_clear),
+									icon = R.drawable.ic_delete_all,
+									shape = pos.shape,
+									accentColor = MaterialTheme.colorScheme.error,
+									onClick = {
+										NovelExclusions.clear(settings)
+										exclusions = emptyList()
+									},
+								)
+							}
 						}
 					}
 				}

@@ -1231,6 +1231,15 @@
 	<string name="highlight_in_novels">Highlight when reading novels</string>
 	<string name="tap_sentence_to_highlight">Tap a sentence to highlight it</string>
 	<string name="highlight_added">Highlight added</string>
+	<string name="exclude_text">Exclude</string>
+	<string name="exclude_text_added">Excluded from every chapter</string>
+	<string name="exclude_text_too_short">Select a longer piece of text to exclude</string>
+	<string name="exclude_text_already">Already excluded</string>
+	<string name="novel_smart_exclude">Remove ads automatically</string>
+	<string name="novel_smart_exclude_summary">Cuts promo sentences such as \"read at site.com\", support or rating prompts and star icons out of chapters, even when they are attached to a paragraph</string>
+	<string name="novel_excluded_title">Excluded text</string>
+	<string name="novel_excluded_empty">Nothing excluded yet. Select text in the novel reader and choose Exclude</string>
+	<string name="novel_excluded_clear">Clear all</string>
 	<string name="remove_highlight">Remove highlight?</string>
 	<string name="remove_highlight_action">Remove highlight</string>
 	<string name="highlights">Highlights</string>
@@ -1888,4 +1897,11 @@
     <string name="ds_getsu_bento">Bento Index</string>
     <string name="ds_getsu_cinema">Cinema Strip</string>
 <string name="home_edge_details">View Details</string>
+    <string name="preferred_genres">Preferred genres</string>
+    <string name="preferred_genres_count">Preferred genres · %1$d</string>
+    <string name="preferred_genres_help">Choose genres to see more of in this mode. Leave all unchecked to use your history and favourites.</string>
+    <string name="onboarding_import_anime">Anikku / Aniyomi</string>
+    <string name="onboarding_import_anime_summary">Import your anime library, episode progress, history and tracking from Anikku or a compatible legacy Aniyomi backup.</string>
+    <string name="onboarding_import_manga">Tachiyomi / Mihon</string>
+    <string name="onboarding_import_manga_summary">Import your manga library and reading progress.</string>
 </resources>

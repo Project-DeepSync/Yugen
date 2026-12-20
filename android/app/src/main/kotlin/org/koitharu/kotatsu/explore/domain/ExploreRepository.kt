@@ -62,7 +62,7 @@ class ExploreRepository @Inject constructor(
 		// broken one: anime and novel hosts are slower and fail more often than manga ones.
 		for (i in 0 until minOf(sources.size * 2, 8)) {
 			val list = getList(sources[i % sources.size], tags, tagsBlacklist)
-				.filterNot { settings.isSuggestionsExcludeNsfw && it.isNsfw() }
+				.filterNot { (settings.isSuggestionsExcludeNsfw || settings.isNsfwContentDisabled || settings.isHomeHideNsfw) && it.isNsfw() }
 			val manga = list.randomOrNull() ?: continue
 			// Details take several requests for anime and novels; the details screen loads them again anyway,
 			// so a title whose details time out is still a fine answer.
@@ -71,7 +71,7 @@ class ExploreRepository @Inject constructor(
 					mangaRepositoryFactory.create(manga.source).getDetails(manga)
 				}.getOrNull()
 			} ?: return manga
-			if ((settings.isSuggestionsExcludeNsfw && details.isNsfw()) || details in tagsBlacklist) {
+			if (((settings.isSuggestionsExcludeNsfw || settings.isNsfwContentDisabled || settings.isHomeHideNsfw) && details.isNsfw()) || details in tagsBlacklist) {
 				continue
 			}
 			return details
@@ -81,7 +81,7 @@ class ExploreRepository @Inject constructor(
 
 	suspend fun findRandomManga(source: MangaSource, tagsLimit: Int): Manga {
 		val tagsBlacklist = TagsBlacklist(settings.suggestionsTagsBlacklist, 0.4f)
-		val skipNsfw = settings.isSuggestionsExcludeNsfw && !source.isNsfw()
+		val skipNsfw = settings.isNsfwContentDisabled || settings.isHomeHideNsfw || settings.isSuggestionsExcludeNsfw
 		val tags = historyRepository.getPopularTags(tagsLimit).mapNotNull {
 			if (it in tagsBlacklist) null else it.title
 		}
@@ -115,7 +115,7 @@ class ExploreRepository @Inject constructor(
 			order = order,
 			filter = MangaListFilter(tags = setOfNotNull(tag)),
 		).asArrayList()
-		if (settings.isSuggestionsExcludeNsfw) {
+		if ((settings.isSuggestionsExcludeNsfw || settings.isNsfwContentDisabled || settings.isHomeHideNsfw)) {
 			list.removeAll { it.isNsfw() }
 		}
 		if (blacklist.isNotEmpty()) {

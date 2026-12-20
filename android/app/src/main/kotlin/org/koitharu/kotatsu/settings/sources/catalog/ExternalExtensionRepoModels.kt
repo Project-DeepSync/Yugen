@@ -35,7 +35,11 @@ data class ExternalExtensionRepoEntry(
 ) {
 
 	val contentWarning: ContentWarning
-		get() = storeContentWarning ?: if (nsfw == 1) ContentWarning.NSFW else ContentWarning.SAFE
+		get() = storeContentWarning ?: when {
+			isAnimeExtension -> org.koitharu.kotatsu.anime.legacyAnimeWarning(packageName, nsfw == 1)
+			nsfw == 1 -> ContentWarning.NSFW
+			else -> ContentWarning.SAFE
+		}
 }
 
 /**

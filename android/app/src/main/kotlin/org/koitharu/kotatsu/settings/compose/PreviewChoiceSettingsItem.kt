@@ -130,7 +130,7 @@ internal fun PreviewTile(
 		motion.fastEffectsSpec(),
 		label = "tileBorderColor",
 	)
-	val tileShape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp)
+	val tileShape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 16.dp)
 	Column(
 		modifier = modifier
 			.alpha(if (enabled) 1f else 0.38f)

@@ -17,7 +17,7 @@ import org.koitharu.kotatsu.metadata.MetadataRepository
 
 /**
  * Where a search goes. There is no strip under the search field any more: the Discover | Sources choice and
- * the tracker / source options live in one preferences sheet, opened from the search bar's menu.
+ * the tracker / source options live in one preferences sheet, opened directly from the sliders icon.
  *
  * Discover searches the trackers (AniList, MyAnimeList, MangaBaka) and Sources searches the installed
  * extensions. The state is [AppSettings.globalSearchTrackers] (any tracker on means Discover), and the
@@ -73,7 +73,7 @@ class SearchScopeBar(
 
 	// ---- preferences sheet --------------------------------------------------------------------------
 
-	fun showPreferences() {
+	fun showPreferences(onClear: () -> Unit) {
 		val sheet = BottomSheetDialog(context)
 		val root = LinearLayout(context).apply {
 			orientation = LinearLayout.VERTICAL
@@ -97,9 +97,19 @@ class SearchScopeBar(
 				),
 			)
 			if (discover) buildTrackerChips(root) else buildSourceChips(root)
+			root.addView(com.google.android.material.button.MaterialButton(context, null, materialR.attr.materialButtonOutlinedStyle).apply {
+				setText(org.koitharu.kotatsu.R.string.clear_search_history)
+				setIconResource(org.koitharu.kotatsu.R.drawable.ic_clear_all)
+				isAllCaps = false
+				cornerRadius = dp(org.koitharu.kotatsu.core.prefs.UiPackRuntime.radius)
+				setOnClickListener {
+					sheet.dismiss()
+					onClear()
+				}
+			}, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
 		}
 		render()
-		sheet.setContentView(root)
+		sheet.setContentView(androidx.core.widget.NestedScrollView(context).apply { addView(root) })
 		sheet.show()
 	}
 

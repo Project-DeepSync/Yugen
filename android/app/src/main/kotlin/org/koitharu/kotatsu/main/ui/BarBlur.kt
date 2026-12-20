@@ -27,7 +27,7 @@ class BarBlur(
 		setColorUniform("topColor", Color.valueOf(color(materialR.attr.colorSurface)))
 		setColorUniform("bottomColor", Color.valueOf(color(materialR.attr.colorSurfaceContainer)))
 	}
-	private var last = FloatArray(3) { Float.NaN }
+	private var last = FloatArray(4) { Float.NaN }
 
 	var isEnabled = false
 		set(value) {
@@ -55,13 +55,16 @@ class BarBlur(
 		// Screen edges, in the content view's own coordinates (it is offset by the collapsing appbar).
 		val top = -(content.top + content.translationY)
 		val bottom = parent.height + top
-		val bottomZone = if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu && bar != null && bar.dockCover.value == null && bar.isFloating && bar.isShown) {
+		val bottomZone = if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation && bar != null && bar.dockCover.value == null && bar.isFloating && bar.isShown) {
 			(parent.height - bar.top - bar.translationY).coerceAtLeast(0f) * BOTTOM_HEIGHT_FACTOR
 		} else {
 			0f
 		}
-		if (top == last[0] && statusBarZone == last[1] && bottomZone == last[2]) return true
-		last = floatArrayOf(top, statusBarZone, bottomZone)
+		// Below the app bar the page starts under the bar, not under the status bar: the fade must grow from the
+		// page's own top edge instead of being cut off there, which is what drew a visible line.
+		val edge = if (top < -0.5f) 1f else 0f
+		if (top == last[0] && statusBarZone == last[1] && bottomZone == last[2] && edge == last[3]) return true
+		last = floatArrayOf(top, statusBarZone, bottomZone, edge)
 		content.setRenderEffect(
 			if (statusBarZone < 1f && bottomZone < 1f) {
 				null
@@ -70,6 +73,7 @@ class BarBlur(
 				shader.setFloatUniform("topHeight", statusBarZone)
 				shader.setFloatUniform("bottom", bottom)
 				shader.setFloatUniform("bottomHeight", bottomZone)
+				shader.setFloatUniform("edge", edge)
 				RenderEffect.createRuntimeShaderEffect(shader, "content")
 			},
 		)
@@ -89,6 +93,7 @@ class BarBlur(
 			uniform float topHeight;
 			uniform float bottom;
 			uniform float bottomHeight;
+			uniform float edge;
 			layout(color) uniform half4 topColor;
 			layout(color) uniform half4 bottomColor;
 
@@ -104,6 +109,10 @@ class BarBlur(
 
 			half4 main(float2 fragCoord) {
 				float tTop = zone(fragCoord.y - top, topHeight);
+				// Ease the top fade in from the page's own top edge when an app bar sits above it
+				if (edge > 0.5) {
+					tTop *= smoothstep(0.0, max(topHeight * 0.6, 1.0), fragCoord.y);
+				}
 				float tBottom = zone(bottom - fragCoord.y, bottomHeight);
 				float t = max(tTop, tBottom);
 				if (t <= 0.0) {

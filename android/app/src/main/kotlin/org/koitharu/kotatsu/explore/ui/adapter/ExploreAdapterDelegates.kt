@@ -54,13 +54,32 @@ fun exploreButtonsAD(
 	binding.root.setPadding(0, (10 * density).toInt(), 0, (8 * density).toInt())
 	listOf(binding.buttonBookmarks, binding.buttonDownloads, binding.buttonLocal).forEach {
 		it.styleSourceControl()
-		it.cornerRadius = ((if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 4 else 18) * density).toInt()
+		it.cornerRadius = ((if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 4 else 18) * density).toInt()
 		it.iconSize = (22 * density).toInt()
 		it.setTypeface(it.typeface, android.graphics.Typeface.BOLD)
 	}
 	binding.buttonBookmarks.setOnClickListener(clickListener)
 	binding.buttonDownloads.setOnClickListener(clickListener)
 	binding.buttonLocal.setOnClickListener(clickListener)
+	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.joinedActions) {
+		val row = androidx.compose.ui.platform.ComposeView(context)
+		val buttons = listOf(binding.buttonLocal, binding.buttonBookmarks, binding.buttonDownloads)
+		buttons.forEach { it.visibility = View.GONE }
+		row.id = View.generateViewId()
+		binding.root.addView(row, androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+			android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+		).apply { topToTop = 0; startToStart = 0; endToEnd = 0 })
+		row.setContent {
+			org.koitharu.kotatsu.settings.compose.DropSauceTheme {
+				LibraryActions(
+					isWide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600,
+					local = { clickListener.onClick(buttons[0]) },
+					bookmarks = { clickListener.onClick(buttons[1]) },
+					downloads = { clickListener.onClick(buttons[2]) },
+				)
+			}
+		}
+	}
 }
 
 fun exploreRecommendationItemAD(
@@ -173,7 +192,7 @@ fun exploreSourceListItemAD(
 	binding.buttonSettings.setOnClickListener { actionListener.onSourceSettingsClick(item) }
 	binding.buttonWebsite.styleSourceControl()
 	binding.buttonSettings.styleSourceControl()
-	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 	val density = context.resources.displayMetrics.density
 	val outerCornerSize = if (getsu) 4f * density else context.resources.getDimensionPixelSize(R.dimen.extension_action_button_size) / 2f
 	val innerCornerSize = (if (getsu) 2f else 6f) * density
@@ -186,7 +205,11 @@ fun exploreSourceListItemAD(
 		binding.textViewTitle.text = item.source.getTitle(context)
 		binding.textViewTitle.drawableStart = if (item.source.isPinned) iconPinned else null
 		binding.textViewSubtitle.text = item.source.getSummary(context) +
-			(item.source.mangaSource as? MihonMangaSource)?.contentWarning?.descriptionSuffix(context).orEmpty()
+			when (val src = item.source.mangaSource) {
+				is MihonMangaSource -> src.contentWarning
+				is org.koitharu.kotatsu.anime.AnimeMangaSource -> src.contentWarning
+				else -> null
+			}?.descriptionSuffix(context).orEmpty()
 		updateBadge = binding.imageViewIcon.bindBadge(updateBadge, if (item.hasUpdate) "" else null)
 		// Re-applied after layout too, like the Manage extensions rows: the group restyles its children
 		binding.buttonGroupActions.applyConnectedActionShapes(outerCornerSize, innerCornerSize)
@@ -248,10 +271,10 @@ internal fun sourceIconInsetPx(iconSizePx: Int, isNovel: Boolean): Int =
 private fun com.google.android.material.button.MaterialButton.styleSourceControl() {
 	val surface = context.getThemeColor(paletteR.attr.colorSurface)
 	val ink = context.getThemeColor(paletteR.attr.colorOnSurface)
-	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
-	val glass = !getsu && androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
-	val tint = if (getsu) context.getThemeColor(androidx.appcompat.R.attr.colorPrimary) else ink
-	val fill = if (glass) 0x80202634.toInt() else context.getThemeColor(paletteR.attr.colorSurfaceContainer)
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
+	val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+	val tint = if (androidx.core.graphics.ColorUtils.calculateContrast(accent, surface) >= 3.0) accent else ink
+	val fill = androidx.core.graphics.ColorUtils.blendARGB(surface, tint, if (getsu) .13f else .09f)
 	backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
 	strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
 	strokeColor = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, if (getsu) 76 else 38))

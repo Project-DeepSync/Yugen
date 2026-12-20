@@ -15,7 +15,7 @@ internal class ReaderDockPalette(surface: Int, ink: Int, val accent: Int, val on
 		context.getThemeColor(materialR.attr.colorOnPrimary),
 	)
 
-	private val getsu = UiPackRuntime.isGetsu
+	private val getsu = UiPackRuntime.angularReader
 	private val base = if (!getsu && ColorUtils.calculateLuminance(surface) < .5) {
 		ColorUtils.blendARGB(surface, 0xFF101623.toInt(), .64f)
 	} else surface

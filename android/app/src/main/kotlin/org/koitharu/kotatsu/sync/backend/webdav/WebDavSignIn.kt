@@ -25,6 +25,10 @@ class WebDavSignIn @Inject constructor(
 		val credentials = WebDavCredentials(url, user.trim(), password)
 		try {
 			api.connect(credentials)
+		} catch (e: java.net.SocketTimeoutException) {
+			throw WebDavSignInException("WebDAV timed out. Check the server address, Wi-Fi or VPN, and Android local network access.")
+		} catch (e: java.net.ConnectException) {
+			throw WebDavSignInException("Cannot reach the WebDAV server. Check the host, port and network access.")
 		} catch (e: SyncApiException) {
 			throw WebDavSignInException(e.message ?: "Couldn't connect to the server.")
 		}
@@ -34,6 +38,15 @@ class WebDavSignIn @Inject constructor(
 	}
 
 	companion object {
+
+		suspend fun needsLocalAccess(address: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+			val host = runCatching { normalize(address).toHttpUrlOrNull()?.host }.getOrNull() ?: return@withContext false
+			isLocalHost(host) || try {
+				java.net.InetAddress.getAllByName(host).any {
+					it.isSiteLocalAddress || it.isLinkLocalAddress || (it is java.net.Inet6Address && (it.address[0].toInt() and 254) == 252)
+				}
+			} catch (_: java.net.UnknownHostException) { false }
+		}
 
 		/** Adds a missing `https://`, drops the trailing slash, and refuses a password over plain http on the open internet. */
 		fun normalize(address: String): String {

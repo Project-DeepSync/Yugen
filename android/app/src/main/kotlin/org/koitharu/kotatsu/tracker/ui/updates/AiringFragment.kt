@@ -8,7 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
-import org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -84,11 +84,11 @@ class AiringFragment : Fragment() {
 		val dayFormat = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
 		val time = android.text.format.DateFormat.getTimeFormat(requireContext())
 		val colors = MaterialTheme.colorScheme
-		val tile = RoundedCornerShape(if (isGetsu) 2.dp else 20.dp)
+		val tile = RoundedCornerShape(if (angularLibrary) 2.dp else 20.dp)
 		Column(Modifier.navigationBarsPadding().padding(top = 8.dp)) {
 			LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				items(7) { i ->
-					FilterChip(shape = RoundedCornerShape(if (isGetsu) 3.dp else 22.dp),
+					FilterChip(shape = RoundedCornerShape(if (angularLibrary) 3.dp else 22.dp),
 						colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.primary,
 							selectedLabelColor = colors.onPrimary, containerColor = colors.surfaceContainer),
 						selected = day == i, onClick = { day = i }, label = { Text(dayFormat.format(days[i].time)) })
@@ -109,7 +109,7 @@ class AiringFragment : Fragment() {
 							verticalAlignment = Alignment.CenterVertically,
 						) {
 							Text(time.format(Date(a.at * 1000)), color = colors.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(68.dp))
-							AsyncImage(a.cover, null, Modifier.size(52.dp, 74.dp).clip(RoundedCornerShape(if (isGetsu) 0.dp else 10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
+							AsyncImage(a.cover, null, Modifier.size(52.dp, 74.dp).clip(RoundedCornerShape(if (angularLibrary) 0.dp else 10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
 							Column(Modifier.weight(1f)) {
 								Text(a.title, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
 								Text("EP ${a.episode}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)

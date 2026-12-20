@@ -67,7 +67,7 @@ internal fun InlineSliderSettingsRow(
 
 	Surface(
 		modifier = modifier,
-		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 22.dp),
+		shape = if (LocalSettingsFlat.current) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 22.dp),
         border = if (LocalSettingsFlat.current) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)),
         color = settingsCardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,

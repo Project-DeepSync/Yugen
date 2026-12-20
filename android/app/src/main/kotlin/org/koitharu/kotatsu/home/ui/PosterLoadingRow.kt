@@ -44,7 +44,7 @@ class PosterLoadingRow(context: Context, attrs: AttributeSet) : View(context, at
             canvas.scale(-1f, 1f)
         }
         canvas.translate(16f * density, 0f)
-        val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+        val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularCovers
         val radius = if (getsu) 0f else 18f * density
         val w = if (getsu) (width - 48f * density) / 3 else 128f * density
         repeat(if (getsu) 3 else (width / (138 * density)).toInt() + 1) {

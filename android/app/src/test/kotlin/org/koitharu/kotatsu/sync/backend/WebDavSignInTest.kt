@@ -39,6 +39,15 @@ class WebDavSignInTest {
 		assertFalse(WebDavSignIn.isLocalHost("1.2.3"))
 	}
 
+	@Test
+	fun localServerPermission() = kotlinx.coroutines.runBlocking {
+		assertTrue(WebDavSignIn.needsLocalAccess("https://192.168.0.234/dav/spaces/123/Media/Deepsync"))
+		assertTrue(WebDavSignIn.needsLocalAccess("https://[fd00::a]/dav"))
+		assertTrue(WebDavSignIn.needsLocalAccess("nas.local/dav"))
+		assertFalse(WebDavSignIn.needsLocalAccess("https://8.8.8.8/dav"))
+		assertFalse(WebDavSignIn.needsLocalAccess(""))
+	}
+
 	private fun assertThrowsWebDav(block: () -> Unit) {
 		try {
 			block()

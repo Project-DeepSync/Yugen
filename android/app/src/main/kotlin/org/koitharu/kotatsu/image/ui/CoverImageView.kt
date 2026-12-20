@@ -82,8 +82,8 @@ class CoverImageView @JvmOverloads constructor(
 
 	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
-            strokeColor = android.content.res.ColorStateList.valueOf(0x668F96A1)
+        if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularCovers) {
+            strokeColor = android.content.res.ColorStateList.valueOf(ColorUtils.setAlphaComponent(context.getThemeColor(materialR.attr.colorOutline), 100))
             strokeWidth = if (h > w && w > 0) resources.displayMetrics.density else 0f
         }
     }
@@ -95,9 +95,12 @@ class CoverImageView @JvmOverloads constructor(
 			trimImage = getBoolean(R.styleable.CoverImageView_trimImage, trimImage)
 			isAdaptiveCover = getBoolean(R.styleable.CoverImageView_adaptiveCover, isAdaptiveCover)
 		}
-		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) {
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularCovers) {
             shapeAppearanceModel = shapeAppearanceModel.withCornerSize(0f)
         }
+		org.koitharu.kotatsu.core.prefs.UiPackRuntime.coverRadius?.let { radius ->
+			shapeAppearanceModel = shapeAppearanceModel.withCornerSize(radius * resources.displayMetrics.density)
+		}
         if (placeholderDrawable == null) {
 			placeholderDrawable = AnimatedPlaceholderDrawable(context)
 		}
@@ -124,13 +127,13 @@ class CoverImageView @JvmOverloads constructor(
 		when {
 			isExactHeight && isExactWidth -> Unit
 			isExactHeight -> setMeasuredDimension(
-				/* measuredWidth = */ measuredHeight * ratioWidth / ratioHeight,
+				/* measuredWidth = */ resolveSize(measuredHeight * ratioWidth / ratioHeight, widthMeasureSpec),
 				/* measuredHeight = */ measuredHeight,
 			)
 
 			isExactWidth -> setMeasuredDimension(
 				/* measuredWidth = */ measuredWidth,
-				/* measuredHeight = */ measuredWidth * ratioHeight / ratioWidth,
+				/* measuredHeight = */ resolveSize(measuredWidth * ratioHeight / ratioWidth, heightMeasureSpec),
 			)
 		}
 	}
@@ -221,6 +224,9 @@ class CoverImageView @JvmOverloads constructor(
 			loadedImageWidth = 0
 			loadedImageHeight = 0
 			loadedCoverUrl = null
+			if (isAdaptiveCover) {
+				setWideCover(appSettings.isAdaptiveCoversEnabled && CoverShapeCache.isLandscape(request.data as? String))
+			}
 		}
 
 		override fun onError(request: ImageRequest, result: ErrorResult) {

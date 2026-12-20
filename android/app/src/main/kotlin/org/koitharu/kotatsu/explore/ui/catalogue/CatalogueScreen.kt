@@ -240,7 +240,7 @@ private fun EpisodeCard(
 				.fillMaxWidth()
 				.padding(horizontal = 8.dp)
 				.aspectRatio(16f / 9f)
-				.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp))
+				.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 16.dp))
 				.background(MaterialTheme.colorScheme.surfaceContainerHighest),
 		) {
 			AsyncImage(
@@ -276,7 +276,7 @@ private fun EpisodeCard(
 					modifier = Modifier
 						.align(Alignment.BottomEnd)
 						.padding(8.dp)
-						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 6.dp))
+						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 6.dp))
 						.background(Color(0xB3000000))
 						.padding(horizontal = 6.dp, vertical = 2.dp),
 				)
@@ -376,7 +376,7 @@ private fun MangaShort(card: CatalogueCard, imageLoader: ImageLoader, actions: C
 					color = Color.White,
 					fontSize = 12.sp,
 					modifier = Modifier.align(Alignment.TopStart).padding(16.dp)
-						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
+						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 8.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
 				)
 			}
 		}
@@ -437,7 +437,7 @@ private fun NovelShort(card: CatalogueCard, imageLoader: ImageLoader, actions: C
 					imageLoader = imageLoader,
 					contentDescription = null,
 					contentScale = ContentScale.Crop,
-					modifier = Modifier.width(72.dp).height(104.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 10.dp))
+					modifier = Modifier.width(72.dp).height(104.dp).clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 10.dp))
 						.background(MaterialTheme.colorScheme.surfaceContainerHighest),
 				)
 				Spacer(Modifier.width(14.dp))

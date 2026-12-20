@@ -152,27 +152,6 @@ internal fun HomeLayoutSettingsContent() {
 		// The two design systems are independent of the media mode and persist app-wide.
 		item {
 			SettingsGroup {
-				item { pos ->
-					SegmentedSettingsItem(
-						title = stringResource(R.string.ds_theme_description),
-                        labels = listOf(stringResource(R.string.ds_theme_yugen), stringResource(R.string.ds_theme_getsu)),
-						selectedIndex = visualTheme.ordinal,
-						onSelected = { index ->
-							visualTheme = HomeVisualTheme.entries[index]
-							// The design-system selector is app-wide: switch the global UI pack as well as Home.
-							settings.applyUiPack(
-								if (visualTheme == HomeVisualTheme.GETSU) {
-									org.koitharu.kotatsu.core.prefs.UiPack.GETSU
-								} else {
-									org.koitharu.kotatsu.core.prefs.UiPack.YUGEN
-								},
-							)
-							entryPoint.recreationHandle().recreateAll()
-						},
-						icon = R.drawable.ic_appearance,
-						shape = pos.shape,
-					)
-				}
 				if (visualTheme == HomeVisualTheme.GETSU) {
 					item { pos ->
 						SegmentedSettingsItem(

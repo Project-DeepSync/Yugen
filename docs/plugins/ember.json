@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "studio.ember",
+  "name": "Ember",
+  "radius": 10,
+  "grounded": true,
+  "dock": "SOLID",
+  "scheme": "AMBER",
+  "font": "INTER",
+  "icons": "TABLER",
+  "editorialBanner": "BENTO",
+  "shelf": "HERO",
+  "motion": "ZOOM",
+  "coverRadius": 10,
+  "exploreLayout": "STACKED",
+  "shape": "ANGULAR"
+}

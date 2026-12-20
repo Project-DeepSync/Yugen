@@ -155,7 +155,23 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
                 val storage by viewModel.storageSummary.collectAsState()
                 val loading by viewModel.isLoading.collectAsState()
                 val githubChallenge by viewModel.githubChallenge.collectAsState()
+                val dark = androidx.compose.foundation.isSystemInDarkTheme()
+                val themed = androidx.compose.runtime.remember(colorScheme, dark, amoled) {
+                    androidx.appcompat.view.ContextThemeWrapper(this@OnboardingActivity, colorScheme.styleResId).apply {
+                        if (dark && amoled) this.theme.applyStyle(R.style.ThemeOverlay_Kotatsu_Amoled, true)
+                    }
+                }
+                val palette = androidx.compose.runtime.remember(themed) {
+                    org.koitharu.kotatsu.main.ui.nav.composeColorSchemeFromTheme(themed, dark)
+                }
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalContext provides themed) {
+                androidx.compose.material3.MaterialTheme(colorScheme = palette) {
                 OnboardingScreen(
+                    preferences = viewModel.settings,
+                    onStyleChanged = {
+                        viewModel.selectedColorScheme.value = viewModel.settings.colorScheme
+                        recreate()
+                    },
                     selectedTheme = theme,
                     selectedColorScheme = colorScheme,
                     isAmoledEnabled = amoled,
@@ -174,7 +190,6 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
                             val scheme = ColorScheme.entries.find { it.name == name }
                             if (scheme != null && viewModel.selectedColorScheme.value != scheme) {
                                 viewModel.setColorScheme(scheme)
-                                recreate()
                             }
                         },
                         onAmoledChange = { enabled ->
@@ -215,6 +230,8 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
                         },
                     ),
                 )
+                }
+                }
             }
         }
     }

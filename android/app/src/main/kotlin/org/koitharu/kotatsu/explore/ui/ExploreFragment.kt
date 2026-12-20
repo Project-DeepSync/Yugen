@@ -109,7 +109,7 @@ class ExploreFragment :
 			val density = resources.displayMetrics.density
 			val inset = (6 * density).toInt()
 			val pill = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(context).apply {
-				cornerRadius = density * (if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 4 else 22)
+				cornerRadius = density * (if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 4 else 22)
 				setStroke(density.toInt().coerceAtLeast(1), androidx.core.graphics.ColorUtils.setAlphaComponent(currentTextColor, 46))
 			}
 			background = android.graphics.drawable.InsetDrawable(pill, inset, inset, inset, inset)
@@ -237,7 +237,7 @@ class ExploreFragment :
 		binding.metadataCompose.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		// Include the status bar inset and side gutters, then fade to the surface at the header edge.
 		binding.exploreHeader.addOnLayoutChangeListener { view, _, _, _, bottom, _, _, _, oldBottom ->
-			if (bottom > 0 && bottom != oldBottom) {
+			if (bottom > 0 && bottom != oldBottom && org.koitharu.kotatsu.core.prefs.UiPackRuntime.exploreLayout != "SEARCH") {
 				val gradient = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(view.context)
 				binding.layoutContent.background = android.graphics.drawable.LayerDrawable(arrayOf(gradient)).apply {
 					setLayerHeight(0, bottom)
@@ -405,9 +405,9 @@ class ExploreFragment :
 			}
 		}
 		// Feed the Catalogue the same extension list the Sources tab shows, so mode and TV & Movies agree
-		val chosenSources = metaViewModel.quickPrefs.map { it.catalogueSources }.distinctUntilChanged()
+		val chosenSources = metaViewModel.quickPrefs.map { it.catalogueSources to it.hideAdult }.distinctUntilChanged()
 		kotlinx.coroutines.flow.combine(viewModel.visibleSources, viewModel.modeAndKindFlow, chosenSources) { list, modeKind, chosen ->
-			listOf(list, modeKind.first, modeKind.second, chosen)
+			listOf(list, modeKind.first, modeKind.second, chosen.first)
 		}.observe(viewLifecycleOwner) { args ->
 			val list = args[0] as List<*>
 			val mode = args[1] as org.koitharu.kotatsu.home.ui.model.HomeMode

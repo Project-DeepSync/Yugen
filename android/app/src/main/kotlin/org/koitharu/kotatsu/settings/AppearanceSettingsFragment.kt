@@ -265,7 +265,7 @@ private fun AppearanceScreen(
 	}
 
 	// Bound preferences
-	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings
 	val baseColor by rememberStringPref(AppSettings.KEY_COLOR_THEME, ColorScheme.default.name)
 	var colorScheme by rememberStringPref(
 		if (getsu) AppSettings.KEY_GETSU_COLOR else AppSettings.KEY_COLOR_THEME,

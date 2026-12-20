@@ -20,7 +20,7 @@ fun listHeaderAD(
 ) = adapterDelegateViewBinding<ListHeader, ListModel, ItemHeaderBinding>(
 	{ inflater, parent -> ItemHeaderBinding.inflate(inflater, parent, false) },
 ) {
-	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 	binding.textViewTitle.apply {
 		textSize = if (getsu) 14f else 18f
 		isAllCaps = getsu

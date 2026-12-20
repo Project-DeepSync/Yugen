@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.main.ui
 
+
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
@@ -146,7 +147,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			UiPackSplash.show(this, settings)
 		}
 		setSupportActionBar(viewBinding.searchBar)
-		val getsuHeader = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+		val getsuHeader = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation
 		val density = resources.displayMetrics.density
 		val surface = getThemeColor(com.google.android.material.R.attr.colorSurface)
 		val onSurface = getThemeColor(com.google.android.material.R.attr.colorOnSurface)
@@ -156,22 +157,19 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		val radius = ((if (getsuHeader) 4 else 24) * density).toInt()
 		val actions = viewBinding.libraryActions
 		val dark = androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
-		val glass = !getsuHeader && dark
+		val glass = !getsuHeader
 		viewBinding.appbar.background = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(this)
-		val controlsTint = when {
-			getsuHeader -> accent
-			glass -> android.graphics.Color.WHITE
-			else -> onSurface
-		}
-		actions?.background = if (glass) androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_yugen_frost_pill)
-			else android.graphics.drawable.GradientDrawable().apply {
+		val controlsTint = accent
+		actions?.background = if (glass) {
+			actions?.let { org.koitharu.kotatsu.core.ui.widgets.topControlGlass(it) } ?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(this)
+		} else android.graphics.drawable.GradientDrawable().apply {
 				setColor(headerFill)
 				cornerRadius = radius.toFloat()
 				setStroke(density.toInt().coerceAtLeast(1), border)
 			}
 		// The expanded search toolbar is shared by Home, Explore and the library tabs.
 		val field = if (glass) {
-			requireNotNull(androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_yugen_frost_pill))
+			requireNotNull(org.koitharu.kotatsu.core.ui.widgets.themedGlass(this))
 		} else {
 			android.graphics.drawable.GradientDrawable().apply {
 				setColor(headerFill)
@@ -179,7 +177,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 				setStroke(density.toInt().coerceAtLeast(1), border)
 			}
 		}
-		val gutter = (16 * density).toInt()
+		val gutter = (6 * density).toInt()
 		val inset = (5 * density).toInt()
 		viewBinding.searchView.toolbar.apply {
 			background = android.graphics.drawable.InsetDrawable(field, gutter, inset, gutter, inset)
@@ -190,12 +188,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			textSize = 16f
 			setTextColor(onSurface)
 			setHintTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onSurface, 180))
-			val icon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_search)?.mutate()
-			val size = (19 * density).toInt()
-			icon?.setBounds(0, 0, size, size)
-			icon?.setTint(controlsTint)
-			setCompoundDrawablesRelative(icon, null, null, null)
-			compoundDrawablePadding = (10 * density).toInt()
+			setCompoundDrawablesRelative(null, null, null, null)
+			compoundDrawablePadding = 0
 		}
 		viewBinding.layoutSearch.setPaddingRelative((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
 		if (actions != null) {
@@ -227,16 +221,14 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		}
 		if (actions != null) viewBinding.buttonOverflow.apply {
 			iconSize = (22 * density).toInt()
-			setIconResource(if (getsuHeader) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo)
+			setIconResource(if (getsuHeader) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
 			viewBinding.libraryBrand?.setBackgroundResource(
 				if (getsuHeader || !glass) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 			)
-			if (!dark && !getsuHeader) {
-				viewBinding.libraryBrand?.background = android.graphics.drawable.GradientDrawable().apply {
-					shape = android.graphics.drawable.GradientDrawable.OVAL
-					setColor(headerFill)
-					setStroke(density.toInt().coerceAtLeast(1), border)
-				}
+			// The logo is the same glass as the buttons beside it: blurred when frosted, plain accent glass in solid mode
+			viewBinding.libraryBrand?.let { brand ->
+				if (glass) brand.background = org.koitharu.kotatsu.core.ui.widgets.topControlGlass(brand, circle = true)
+					?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(this@MainActivity, circle = true)
 			}
 		} else viewBinding.searchBar.textView.apply {
 			gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
@@ -251,6 +243,32 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			// search bar style's default, which would leave the pair mismatched.
 			setHintTextColor(topBarIconTint)
 			compoundDrawablePadding = resources.getDimensionPixelOffset(R.dimen.margin_small)
+		}
+
+		val updateBadge = androidx.compose.runtime.mutableStateOf(false)
+		if (settings.activeStyle?.searchHeader == true) {
+			val row = viewBinding.layoutSearch
+			for (index in 0 until row.childCount) row.getChildAt(index).visibility = View.GONE
+			row.setPadding(0, 0, 0, 0)
+			viewBinding.appbar.setBackgroundColor(surface)
+			val compose = androidx.compose.ui.platform.ComposeView(this)
+			row.addView(compose, android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+			compose.setContent {
+				org.koitharu.kotatsu.settings.compose.DropSauceTheme {
+					org.koitharu.kotatsu.main.ui.topbar.MainTopBar(
+						isWide = false,
+						tabTitle = "",
+						hasAppUpdate = updateBadge.value,
+						hideSearchPill = false,
+						startInset = androidx.compose.ui.unit.Dp(0f),
+						endInset = androidx.compose.ui.unit.Dp(0f),
+						onSettingsClick = { router.openSettings() },
+						onSearchClick = { openSearch() },
+						onOverflowClick = { showMainOverflowMenu(compose) },
+						onSearchPillBoundsChanged = {},
+					)
+				}
+			}
 		}
 
 		viewBinding.statusBarScrim.background = StatusBarScrim.drawable(this)
@@ -341,6 +359,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		}
 		viewModel.appUpdate.observe(this) { update ->
 			// The dot stays for as long as the update does; only the bubble honours the dismissal.
+			updateBadge.value = update != null
 			viewBinding.badgeSettingsUpdate.visibility = if (update != null) View.VISIBLE else View.GONE
 			viewBinding.layoutUpdatePrompt.isVisible =
 				update != null && update.name != settings.dismissedUpdateVersion
@@ -377,8 +396,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			viewBinding.fab?.setTextColor(onAccent)
 			viewBinding.fab?.iconTint = android.content.res.ColorStateList.valueOf(onAccent)
 		} else {
-			viewBinding.fab?.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(190, 35, 38, 48))
-			viewBinding.fab?.setTextColor(android.graphics.Color.WHITE)
+			viewBinding.fab?.backgroundTintList = android.content.res.ColorStateList.valueOf(getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+			viewBinding.fab?.setTextColor(getThemeColor(com.google.android.material.R.attr.colorOnPrimary))
 		}
 		if (getsu) {
 			window.statusBarColor = pageSurface
@@ -419,7 +438,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	 * bar instead. Decided from the tab that is actually shown, so the two tabs handing over cannot undo each other.
 	 */
 	fun syncAppBarVisibility(top: Fragment? = navigationDelegate.primaryFragment, forceShow: Boolean = false) {
-		val collapse = !forceShow && (top is HomeFragment || top is ExploreFragment)
+		val collapse = !forceShow && (top is HomeFragment || (top is ExploreFragment && settings.activeStyle?.exploreLayout != "SEARCH"))
 		val appBar = viewBinding.appbar
 		if (collapse) {
 			if (appBar.visibility == View.INVISIBLE && appBar.layoutParams.height == 0) return
@@ -516,7 +535,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			}
 		}
 		viewBinding.bottomNav?.let { bar ->
-            val edgeDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu && bar.isFloating
+            val edgeDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded && bar.isFloating
             bar.dockBottomPixels.value = if (edgeDock) barsInsets.bottom else 0
             bar.updatePadding(left = barsInsets.left, right = barsInsets.right,
                 bottom = if (edgeDock) 0 else barsInsets.bottom)
@@ -621,7 +640,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 	private fun refreshResumeTitle() {
         val bar = viewBinding.bottomNav ?: return
-        if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu || settings.isIncognitoModeEnabled) {
+        if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded || settings.isIncognitoModeEnabled) {
             bar.resumeTitle.value = null
             return
         }
@@ -667,8 +686,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private fun adjustAppbar(topFragment: Fragment) {
 		// Explore draws its own single-row header (feed pill, search, filters, preferences), so the
 		// global gear / search field / overflow row is hidden there instead of stacking a second row.
-		viewBinding.libraryDownloads?.isVisible = topFragment is FavouritesContainerFragment
-		viewBinding.layoutSearch.isVisible = topFragment !is ExploreFragment
+		viewBinding.libraryDownloads?.isVisible = topFragment is FavouritesContainerFragment && settings.activeStyle?.searchHeader != true
+		viewBinding.layoutSearch.isVisible = topFragment !is ExploreFragment || settings.activeStyle?.exploreLayout == "SEARCH"
 		syncAppBarVisibility(topFragment)
 		if (topFragment is FavouritesContainerFragment) {
 			fadingAppbarMediator.bind()
@@ -805,7 +824,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			AppSettings.KEY_HOME_CATALOGUE,
 			AppSettings.KEY_HOME_METADATA,
 		).observe(this) {
-			viewBinding.searchBar.setHint(R.string.search)
+			viewBinding.searchBar.setHint(if (settings.activeStyle?.searchHeader == true) R.string.search_manga else R.string.search)
 			viewBinding.searchBar.contentDescription = searchScopeBar.hint()
 		}
 

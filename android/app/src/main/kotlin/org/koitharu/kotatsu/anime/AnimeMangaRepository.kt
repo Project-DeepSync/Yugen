@@ -161,7 +161,16 @@ class AnimeMangaRepository(
 	suspend fun getStreams(chapter: MangaChapter): List<AnimeStream> = withContext(Dispatchers.IO) {
 		val episode = chapter.toSEpisode()
 		val http = anime as? AnimeHttpSource
-		val legacy = runCatching { anime.getVideoList(episode) }.getOrDefault(emptyList())
+		val legacy = try {
+			anime.getVideoList(episode)
+		} catch (e: kotlinx.coroutines.CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			if (anime is org.koitharu.kotatsu.cloudstream.CloudstreamAnimeSource) throw e
+			emptyList()
+		} catch (e: LinkageError) {
+			throw IllegalStateException("Extension is incompatible with this runtime", e)
+		}
 		val raw = legacy.ifEmpty {
 			anime.getHosterList(episode).flatMap { hoster ->
 				runCatching { anime.getVideoList(hoster) }.getOrDefault(emptyList())

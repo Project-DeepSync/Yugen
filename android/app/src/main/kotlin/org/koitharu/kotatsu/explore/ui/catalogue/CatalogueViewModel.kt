@@ -52,6 +52,7 @@ import org.koitharu.kotatsu.parsers.model.MangaListFilter
 import org.koitharu.kotatsu.parsers.model.MangaState
 import org.koitharu.kotatsu.parsers.model.MangaTag
 import org.koitharu.kotatsu.parsers.model.MangaSource
+import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.parsers.model.SortOrder
 import org.koitharu.kotatsu.reader.domain.DetectReaderModeUseCase
 import org.koitharu.kotatsu.reader.ui.tts.ReaderTts
@@ -154,7 +155,7 @@ class CatalogueViewModel @Inject constructor(
 	 * mode or the set of sources actually differs, so switching tabs back and forth keeps the feed.
 	 */
 	fun setSources(mode: HomeMode, tvMovies: Boolean, list: List<Pair<MangaSource, String>>) {
-		val key = "$mode|$tvMovies|${mutableFilters.value}|" + list.joinToString(",") { it.first.name }
+		val key = "$mode|$tvMovies|${settings.isNsfwContentDisabled}|${settings.isHomeHideNsfw}|${mutableFilters.value}|" + list.joinToString(",") { it.first.name }
 		sources = list
 		if (key == loadedKey) return
 		loadedKey = key
@@ -186,7 +187,7 @@ class CatalogueViewModel @Inject constructor(
 			if (!reset) mutableState.update { it.copy(isLoadingMore = true) }
 			// A handful of sources is plenty for a feed, and keeps the number of site requests small
 			val picked = sources.take(MAX_SOURCES)
-			val hideAdult = settings.isHomeHideNsfw
+			val hideAdult = settings.isNsfwContentDisabled || settings.isHomeHideNsfw
 			val batches: List<List<CatalogueCard>> = coroutineScope {
 				picked.map { (source, title) ->
 					async(Dispatchers.IO) {
@@ -204,7 +205,7 @@ class CatalogueViewModel @Inject constructor(
 									.ifEmpty { repo.getList(offset, orders[1], plan.filter) }
 								offsets[source.name] = offset + list.size
 								list.asSequence()
-									.filter { !(hideAdult && it.isNsfw) }
+									.filter { !(hideAdult && it.isNsfw()) }
 									.filter(plan::accepts)
 									.take(PER_SOURCE)
 									.map { CatalogueCard(key = "${source.name}|${it.id}", manga = it, sourceTitle = title) }

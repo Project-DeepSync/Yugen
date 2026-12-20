@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -40,9 +41,11 @@ private class FeedGlass(context: android.content.Context) : View(context), ViewT
     private val origin = IntArray(2)
     private val here = IntArray(2)
     init {
-        val radius = 6f * resources.displayMetrics.density
+        val radius = 11f * resources.displayMetrics.density
         setRenderEffect(android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP))
-        alpha = .63f
+        // The translucent surface is composited separately. Keep the blurred copy opaque
+        // so the sharp feed cannot bleed through it.
+        alpha = 1f
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     override fun onAttachedToWindow() {
@@ -72,13 +75,19 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
     onSelect: (Int) -> Unit, onResume: () -> Unit, onDetails: () -> Unit) {
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val colors = androidx.compose.material3.MaterialTheme.colorScheme
-    val ink = colors.surface
-    val silver = colors.onSurface
-    val line = colors.onSurface.copy(alpha = .13f)
+    val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+    val ink = when {
+        !androidx.compose.foundation.isSystemInDarkTheme() -> Color.White
+        pack.amoled -> Color.Black
+        else -> colors.surface
+    }
+    val silver = if (ink == Color.Black) Color.White else if (ink == Color.White) Color.Black else colors.onSurface
+    val line = silver.copy(alpha = .13f)
+    val marker = if (kotlin.math.abs(accent.luminance() - ink.luminance()) < .16f) androidx.compose.ui.graphics.lerp(accent, silver, .62f) else accent
     Column(Modifier.fillMaxWidth().background(ink)) {
         if (!resume.isNullOrBlank()) {
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(line))
-            Row(Modifier.fillMaxWidth().height(42.dp).background(colors.surfaceContainerLow)
+            Row(Modifier.fillMaxWidth().height(42.dp).background(ink)
                 .combinedClickable(onClick = onResume, onLongClick = onDetails).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("QUICK RESUME", color = accent, fontSize = 10.sp, fontFamily = FontFamily.Monospace,
@@ -96,7 +105,7 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
                 if (index > 0) Spacer(Modifier.width(1.dp).fillMaxHeight().background(line))
                 val current = item.id == active
                 val tint by androidx.compose.animation.animateColorAsState(
-                    if (current) accent else colors.onSurfaceVariant, label = "Getsu tab tint",
+                    if (current) marker else silver.copy(alpha = .72f), label = "Getsu tab tint",
                 )
                 val progress by androidx.compose.animation.core.animateFloatAsState(
                     if (current) 1f else 0f, label = "Getsu tab emphasis",
@@ -108,7 +117,7 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(item.id) }
                     .semantics { selected = current; role = Role.Tab }, contentAlignment = Alignment.Center) {
-                    Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().height((1f + progress).dp).background(androidx.compose.ui.graphics.lerp(line, accent, progress)))
+                    Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().height((1f + progress).dp).background(androidx.compose.ui.graphics.lerp(line, marker, progress)))
                     Column(Modifier.padding(bottom = safeBottom), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         NavIcon(item.icon, current, { tint }, Modifier.size(20.dp))
                         Text(label, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp,

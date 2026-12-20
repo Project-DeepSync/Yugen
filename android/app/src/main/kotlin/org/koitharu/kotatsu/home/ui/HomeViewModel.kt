@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import org.koitharu.kotatsu.core.model.isInMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -156,7 +157,7 @@ class HomeViewModel @Inject constructor(
 		val hero: HomeSectionState<HeroItem> = when {
 			!bannerOn -> HomeSectionState.Hidden
 			trending is HomeSectionState.Content -> HomeSectionState.Content(trending.items.take(HERO_SIZE))
-			else -> trending
+			else -> fallbackBanner(popular, recent) ?: trending
 		}
 		val trendingRow = HomeRow(
 			id = "trending",
@@ -407,6 +408,8 @@ class HomeViewModel @Inject constructor(
 				pref(AppSettings.KEY_SHELF) { shelfStyle },
                 pref(AppSettings.KEY_CONTINUE_STYLE) { continueStyle },
 				pref(AppSettings.KEY_HOME_VISUAL_THEME) { homeVisualTheme },
+				pref(AppSettings.KEY_ACTIVE_INTERFACE) { activeStyle },
+				pref(AppSettings.KEY_INSTALLED_INTERFACES) { activeStyle },
 				pref(AppSettings.KEY_GETSU_BANNER_STYLE) { getsuBannerStyle },
 				pref(AppSettings.KEY_HOME_BANNER_ROTATE) { isHomeBannerAutoRotate },
 				pref(AppSettings.KEY_HOME_HIDDEN_CAROUSELS) { homeHiddenCarousels },
@@ -417,13 +420,13 @@ class HomeViewModel @Inject constructor(
 	/** Pull-to-refresh: re-run the local tracker and suggestions, then reload every remote block. */
 	fun refresh() {
 		launchLoadingJob(Dispatchers.Default) {
+			refreshTick.value += 1
 			if (settings.isTrackerEnabled) {
 				trackScheduler.startNow()
 			}
 			if (settings.isSuggestionsEnabled) {
-				suggestionsScheduler.runNow()
+				suggestionsScheduler.startNow()
 			}
-			refreshTick.value += 1
 		}
 	}
 
@@ -771,27 +774,99 @@ class HomeViewModel @Inject constructor(
 	private fun Manga.isShownIn(cfg: HomeConfig): Boolean =
 		source.contentMode == cfg.mode && (cfg.mode != HomeMode.ANIME || source.isInStreamingKind(cfg.streamingKind))
 
-	private fun trendingFlow(): Flow<HomeSectionState<HeroItem>> = reloadTrigger().flatMapLatest {
-		flow {
-			emit(HomeSectionState.Loading)
-			val cfg = config.value
-			val fromAniList = if (isMetaActive(cfg)) loadMetaTrending(cfg) else emptyList()
-			var raw: List<Manga> = emptyList()
-			val list = fromAniList.ifEmpty {
-				raw = exploreRepository.getTrending(TRENDING_SIZE, query = cfg.query)
-				raw.map { it.toHero() }
-			}
-			emit(if (list.isEmpty()) HomeSectionState.Hidden else HomeSectionState.Content(list))
-			// Source lists carry no synopsis or genres, which left Spotlight's text pill empty. Show the
-			// banner straight away, then fill those in from each title's own page and publish it again.
-			if (fromAniList.isEmpty() && raw.isNotEmpty()) {
-				val detailed = withDetails(raw, DETAILED_HEROES)
-				if (detailed.any { it.description != null || it.genres.isNotEmpty() }) {
-					emit(HomeSectionState.Content(detailed + raw.drop(DETAILED_HEROES).map { it.toHero() }))
-				}
-			}
-		}.catch { emit(HomeSectionState.Hidden) }
+	// These filtered rows load concurrently with Trending. Reuse their artwork instead of
+	// blocking on a second network call or labelling their titles as trending.
+	private fun fallbackBanner(vararg rows: HomeRow): HomeSectionState.Content<HeroItem>? {
+		for (row in rows) {
+			val posters = (row.state as? HomeSectionState.Content)?.items ?: continue
+			val items = posters.asSequence().filter { !it.coverUrl.isNullOrBlank() }.take(HERO_SIZE).map {
+				HeroItem(
+					key = it.key, title = it.title, coverUrl = it.coverUrl, bannerUrl = null,
+					genres = it.manga?.tags?.map { tag -> tag.title }.orEmpty(),
+					badge = row.kind.name, manga = it.manga, names = it.altTitles, rating = it.rating, meta = it.meta,
+				)
+			}.toList()
+			if (items.isNotEmpty()) return HomeSectionState.Content(items)
+		}
+		return null
 	}
+
+	private data class BannerRequest(
+		val query: org.koitharu.kotatsu.explore.domain.HomeQuery,
+		val metadata: HomeMetadata,
+		val sources: Set<String>,
+		val filter: org.koitharu.kotatsu.core.model.ContentWarning,
+	) {
+		val slot get() = "home_cached_banner_${query.mode}_${query.streamingKind}"
+		// Tracker results do not depend on which extensions have finished initializing.
+		val signature get() = "$metadata|$filter|$query"
+	}
+
+	private fun readBanner(key: BannerRequest): List<HeroItem>? {
+		val json = settings.cachedBanner(key.slot, key.signature) ?: return null
+		val items = org.koitharu.kotatsu.home.ui.model.HeroSnapshot.decode(json).mapNotNull { snap ->
+			val id = snap.metaId ?: return@mapNotNull null
+			HeroItem(
+				key = "a${key.metadata.name}$id", title = snap.title, coverUrl = snap.coverUrl,
+				bannerUrl = snap.bannerUrl, genres = snap.genres, badge = snap.badge, rating = snap.rating,
+				description = snap.description, names = listOf(snap.title),
+				meta = org.koitharu.kotatsu.metadata.MetaRef(key.metadata, id, key.query.mode),
+			)
+		}
+		return items.takeIf { it.isNotEmpty() }?.also { banners.put(key, it) }
+	}
+
+	// Keep refreshes local to the same discovery settings. Never reuse another mode's artwork.
+	private val banners = android.util.LruCache<BannerRequest, List<HeroItem>>(4)
+
+	private fun trendingFlow(): Flow<HomeSectionState<HeroItem>> = combine(
+		config, sourcesRepository.observeEnabledSources(), refreshTick,
+		settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
+	) { cfg, sources, tick, filter ->
+		val names = sources.filter { it.isInMode(cfg.mode, cfg.streamingKind) }.mapTo(mutableSetOf()) { it.name }
+		Triple(BannerRequest(cfg.query, cfg.metadata, names, filter), tick, cfg)
+	}.distinctUntilChanged { old, new -> old.first == new.first && old.second == new.second }
+		.flatMapLatest { (key, _, cfg) ->
+			flow<HomeSectionState<HeroItem>> {
+				val previous = banners.get(key) ?: readBanner(key)
+				emit(previous?.let { HomeSectionState.Content(it) } ?: HomeSectionState.Loading)
+				var raw = emptyList<Manga>()
+				var items = emptyList<HeroItem>()
+				for (attempt in 0..1) {
+					if (attempt > 0) kotlinx.coroutines.delay(1500)
+					if (isMetaActive(cfg)) items = loadMetaTrending(cfg).filter { !it.coverUrl.isNullOrBlank() }
+					if (items.isNotEmpty()) break
+					raw = try {
+						exploreRepository.getTrending(TRENDING_SIZE, query = cfg.query).filter { !it.coverUrl.isNullOrBlank() }
+					} catch (e: kotlinx.coroutines.CancellationException) {
+						throw e
+					} catch (_: Exception) {
+						emptyList()
+					}
+					items = raw.map { it.toHero() }
+					if (items.isNotEmpty()) break
+
+				}
+				if (items.isEmpty()) {
+					if (previous == null) emit(HomeSectionState.Hidden)
+					return@flow
+				}
+				banners.put(key, items)
+				if (items.first().meta != null) {
+					settings.saveBanner(key.slot, key.signature, org.koitharu.kotatsu.home.ui.model.HeroSnapshot.encode(items))
+				}
+				emit(HomeSectionState.Content(items))
+				if (raw.isNotEmpty()) {
+					val detailed = withDetails(raw, DETAILED_HEROES)
+					val enriched = detailed + items.drop(DETAILED_HEROES)
+					banners.put(key, enriched)
+					if (enriched != items) emit(HomeSectionState.Content(enriched))
+				}
+			}.catch {
+				// A failed detail request must not remove an already rendered banner.
+				if (banners.get(key) == null) emit(HomeSectionState.Hidden)
+			}
+		}
 
 	/** The metadata provider's trending list with the Home filters applied. Empty on any failure so Home falls back to the sources. */
 	private suspend fun loadMetaTrending(cfg: HomeConfig): List<HeroItem> {

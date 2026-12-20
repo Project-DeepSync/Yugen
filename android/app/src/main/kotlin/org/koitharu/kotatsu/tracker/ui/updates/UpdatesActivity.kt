@@ -37,19 +37,19 @@ class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
 		val pill = layoutInflater.inflate(R.layout.view_updates_switch, toolbar, false) as MaterialButton
 		val density = resources.displayMetrics.density
 		val accent = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-		val getsu = UiPackRuntime.isGetsu
+		val getsu = UiPackRuntime.angularLibrary
 		val surface = getThemeColor(com.google.android.material.R.attr.colorSurface)
 		val dark = androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
 		val ink = surface
 		viewBinding.root.setBackgroundColor(ink)
 		appBar.setBackgroundColor(ink)
 		toolbar.setBackgroundColor(ink)
+		pill.iconTint = ColorStateList.valueOf(accent)
+		pill.setTextColor(accent)
+		pill.strokeColor = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 100))
 		if (getsu || !dark) {
 			pill.cornerRadius = ((if (getsu) 4 else 24) * density).toInt()
-			pill.setTextColor(getThemeColor(com.google.android.material.R.attr.colorOnSurface))
-			pill.iconTint = ColorStateList.valueOf(accent)
 			pill.backgroundTintList = ColorStateList.valueOf(if (getsu) getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer) else 0x10252A38)
-			pill.strokeColor = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 100))
 		}
 		fun showSchedule(value: Boolean) {
 			select(value)

@@ -193,7 +193,11 @@ class CloudstreamRuntime @Inject constructor(
 				name = plugin.manifest.name?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension,
 				versionName = "cs3-${plugin.manifest.version}",
 				versionCode = plugin.manifest.version.toLong(),
-				nsfw = plugin.providers.all { TvType.NSFW in it.supportedTypes },
+				contentWarning = when {
+					plugin.providers.all { TvType.NSFW in it.supportedTypes } -> org.koitharu.kotatsu.core.model.ContentWarning.NSFW
+					plugin.providers.any { TvType.NSFW in it.supportedTypes } -> org.koitharu.kotatsu.core.model.ContentWarning.MIXED
+					else -> org.koitharu.kotatsu.core.model.ContentWarning.SAFE
+				},
 				privateApk = file.absolutePath,
 				sources = plugin.providers.map { CloudstreamAnimeSource(it, pkg, this) },
 				providerTypes = plugin.providers.map { api -> api.supportedTypes.mapTo(HashSet()) { it.name } },
@@ -211,9 +215,9 @@ class CloudstreamRuntime @Inject constructor(
 			setContext(WeakReference(context as Any))
 			CloudStreamApp.context = context
 			val userAgent = com.lagradost.cloudstream3.USER_AGENT
-			CloudstreamRequestScope.userAgent = userAgent
 			app.baseClient = client.newBuilder()
-				.apply { interceptors().add(0, CloudstreamRequestScope.interceptor()) }
+				// Do not label uncompressed plugin POST bodies as gzip.
+				.apply { interceptors().removeAll { it is org.koitharu.kotatsu.core.network.GZipInterceptor } }
 				.build()
 			app.defaultHeaders = mapOf("User-Agent" to userAgent)
 			// As the official app does at start-up: the library's YouTube extractor and YouTube plugins need it.

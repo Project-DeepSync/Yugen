@@ -335,6 +335,7 @@ class ReaderActivity :
         novelChrome.onAutoScrollClick = { onScrollTimerClick(isLongClick = true) }
         novelChrome.onTtsClose = ::closeNovelTts
         novelChrome.onCustomizeBarsClick = { router.openNovelBarSettings() }
+        novelChrome.onDictionaryClick = { (readerManager.currentReader as? EpubReaderFragment)?.openDictionaryLookup() }
         novelChrome.onGlossaryClick = { (readerManager.currentReader as? EpubReaderFragment)?.openGlossaryEditor() }
         novelChrome.onTranslationPrivacyClick = { (readerManager.currentReader as? EpubReaderFragment)?.openTranslationPrivacy() }
         novelChrome.onTtsChapter = { delta -> (readerManager.currentReader as? EpubReaderFragment)?.ttsSkipChapter(delta) }
@@ -802,7 +803,7 @@ class ReaderActivity :
     private fun applyTranslucentReaderBars() {
         viewBinding.appbarTop.setBackgroundColor(getThemeColor(materialR.attr.colorSurface, TOP_READER_BAR_ALPHA))
         viewBinding.toolbar.background = null
-        val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu
+        val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader
         val palette = ReaderDockPalette(this)
         if (!getsu) {
             val dark = androidx.core.graphics.ColorUtils.calculateLuminance(getThemeColor(materialR.attr.colorSurface)) < .5
@@ -819,6 +820,18 @@ class ReaderActivity :
                 viewBinding.toolbar.setTitleTextColor(android.graphics.Color.WHITE)
                 viewBinding.toolbar.setSubtitleTextColor(android.graphics.Color.WHITE)
                 viewBinding.toolbar.navigationIcon?.mutate()?.setTint(android.graphics.Color.WHITE)
+            }
+        }
+        if (!getsu) {
+            val dark = androidx.core.graphics.ColorUtils.calculateLuminance(getThemeColor(materialR.attr.colorSurface)) < .5
+            // On the plain black surface of a light theme the panel's dark text would vanish, so keep its card there
+            if (dark || org.koitharu.kotatsu.core.prefs.UiPackRuntime.readerFrost) {
+                viewBinding.ttsControl.apply {
+                    val glass = ReaderFrostDrawable(this, 28f * resources.displayMetrics.density, dark)
+                    background = glass
+                    // Redraw the blur as the pages scroll underneath
+                    viewTreeObserver.addOnScrollChangedListener { glass.invalidateSelf() }
+                }
             }
         }
         viewBinding.toolbarDocked?.apply {
@@ -907,7 +920,7 @@ class ReaderActivity :
             rightMargin = systemBars.right
             leftMargin = systemBars.left
         }
-        val getsuDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu && viewBinding.toolbarDocked != null
+        val getsuDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader && viewBinding.toolbarDocked != null
         if (getsuDock) {
             viewBinding.toolbarDocked?.updatePadding(
                 left = systemBars.left, right = systemBars.right,

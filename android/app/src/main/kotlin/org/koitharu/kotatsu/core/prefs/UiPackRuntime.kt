@@ -9,7 +9,7 @@ import org.koitharu.kotatsu.R
  */
 object UiPackRuntime {
 
-	@Volatile var look: UiLook = UiLook.YUGEN; private set
+	@Volatile var look: UiLook = UiLook.ROUND; private set
 	@Volatile var font: UiFont? = null; private set
 	@Volatile var navIconSet: NavIconSet? = null; private set
 	@Volatile var listAnimations: Boolean = true; private set
@@ -20,14 +20,52 @@ object UiPackRuntime {
 	/** Frosted glass on the reader bar and quick settings; off means plain black. */
 	@Volatile var readerFrost: Boolean = true; private set
 
-	val isGetsu get() = look == UiLook.GETSU
+	/** Top controls follow the dock's frosted glass. Only takes effect while the dock itself is frosted glass. */
+	@Volatile var topFrost: Boolean = true; private set
+
+	@Volatile var amoled = false; private set
+	@Volatile var joinedActions = false; private set
+	@Volatile var outlinedFilters = false; private set
+	@Volatile var tonalDock = false; private set
+	@Volatile var coverRadius: Int? = null; private set
+	@Volatile var exploreLayout = "INLINE"; private set
+	@Volatile var custom = false; private set
+	@Volatile var grounded = false; private set
+	@Volatile var dock = DockFinish.GLASS; private set
+	@Volatile var radius = 24; private set
+	@Volatile var tint = .16f; private set
+	@Volatile private var angularAreas: Set<String> = emptySet()
+	val angularSettings get() = "settings" in angularAreas
+	val angularReader get() = "reader" in angularAreas
+	val angularPlayer get() = "player" in angularAreas
+	val angularCovers get() = "covers" in angularAreas
+	val angularNavigation get() = "navigation" in angularAreas
+	val angularDetails get() = "details" in angularAreas
+	val angularLibrary get() = "library" in angularAreas
+
+	/** True when the top controls should be drawn as blurred glass, exactly like the floating dock. */
+	val topFrostActive get() = topFrost && dock == DockFinish.GLASS && !grounded && !angularNavigation
 
 	fun refresh(settings: AppSettings) {
+		val style = settings.activeStyle
+		joinedActions = style?.joinedActions == true
+		outlinedFilters = style?.outlinedFilters == true
+		tonalDock = style?.tonalDock == true
+		coverRadius = style?.coverRadius
+		exploreLayout = style?.exploreLayout ?: "INLINE"
 		look = settings.uiLook
-		font = settings.uiFont ?: settings.uiPack.defaultFont
+		angularAreas = settings.activeStyle?.angularAreas.orEmpty()
+		amoled = settings.isAmoledTheme
+		custom = settings.activeStyle?.let { !settings.isBundled(it) } == true
+		grounded = settings.activeStyle?.grounded ?: angularNavigation
+		dock = settings.dockFinish
+		radius = settings.activeStyle?.radius ?: if (angularNavigation) 4 else 24
+		tint = settings.activeStyle?.tint ?: .16f
+		font = settings.uiFont
 		navIconSet = settings.navIconSet
 		performance = settings.isPerformanceMode
 		readerFrost = settings.isReaderFrostEnabled
+		topFrost = settings.isTopFrostEnabled
 		listAnimations = settings.isListAnimations && !performance
 		listAnimStyle = settings.listAnimStyle
 		startupAnimation = settings.isStartupAnimation && !performance
@@ -35,6 +73,7 @@ object UiPackRuntime {
 
 	/** Applies the pack's shapes and the chosen font on top of the colour scheme. Call from onCreate after the scheme. */
 	fun applyTheme(activity: Activity, settings: AppSettings) {
+		Components.load(activity)
 		refresh(settings)
 		activity.setTheme(look.styleRes)
 		font?.let { activity.setTheme(it.styleRes) }

@@ -136,7 +136,7 @@ private fun ExploreMetadataContent(state: ExploreMetaState, imageLoader: ImageLo
 @Composable
 private fun UnavailableCard(actions: ExploreMetaActions) {
 	Surface(
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 24.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 24.dp),
 		color = MaterialTheme.colorScheme.surfaceContainerHigh,
 		modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
 	) {
@@ -207,7 +207,7 @@ private fun GenreChip(label: String, genre: String, onRemove: () -> Unit) {
 	InputChip(
 		selected = true,
 		onClick = onRemove,
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 12.dp),
 		label = { Text(label) },
 		trailingIcon = {
 			Icon(painterResource(R.drawable.ic_close_small), contentDescription = "Remove $genre", modifier = Modifier.size(16.dp))
@@ -263,7 +263,7 @@ internal fun FiltersSheet(
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-		shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+		shape = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 	) {
 		Column(
@@ -561,7 +561,7 @@ private fun PagerBar(listing: MetaListing, onPrevious: () -> Unit, onNext: () ->
 private fun PosterCard(title: MetadataTitle, imageLoader: ImageLoader, onOpen: (MetadataTitle) -> Unit) {
 	Column(
 		modifier = Modifier
-			.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp))
+			.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 16.dp))
 			.clickable { onOpen(title) },
 	) {
 		Box {
@@ -573,7 +573,7 @@ private fun PosterCard(title: MetadataTitle, imageLoader: ImageLoader, onOpen: (
 				modifier = Modifier
 					.fillMaxWidth()
 					.aspectRatio(2f / 3f)
-					.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp))
+					.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 16.dp))
 					.background(MaterialTheme.colorScheme.surfaceContainerHigh),
 			)
 			val format = formatLabel(title, LocalMetaMode.current)
@@ -609,7 +609,7 @@ private fun Badge(text: String, modifier: Modifier = Modifier) {
 		fontWeight = FontWeight.Bold,
 		color = Color.White,
 		modifier = modifier
-			.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 8.dp))
+			.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 8.dp))
 			.background(Color.Black.copy(alpha = 0.6f))
 			.padding(horizontal = 8.dp, vertical = 2.dp),
 	)
@@ -630,9 +630,9 @@ private fun formatLabel(title: MetadataTitle, mode: HomeMode): String? {
 @Composable
 private fun ListRowCard(title: MetadataTitle, imageLoader: ImageLoader, onOpen: (MetadataTitle) -> Unit) {
 	Surface(
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 16.dp),
 		color = MaterialTheme.colorScheme.surfaceContainerHigh,
-		modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 16.dp)).clickable { onOpen(title) },
+		modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 16.dp)).clickable { onOpen(title) },
 	) {
 		Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			AsyncImage(
@@ -643,7 +643,7 @@ private fun ListRowCard(title: MetadataTitle, imageLoader: ImageLoader, onOpen: 
 				modifier = Modifier
 					.width(76.dp)
 					.aspectRatio(2f / 3f)
-					.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp)),
+					.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 12.dp)),
 			)
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 				Text(title.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -714,7 +714,7 @@ private fun SamplesSection(state: ExploreMetaState, imageLoader: ImageLoader, ac
 @Composable
 private fun SampleCard(title: MetadataTitle, imageLoader: ImageLoader, actions: ExploreMetaActions) {
 	Surface(
-		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 24.dp),
+		shape = RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 24.dp),
 		color = MaterialTheme.colorScheme.surfaceContainerHigh,
 		modifier = Modifier.width(300.dp),
 	) {
@@ -728,7 +728,7 @@ private fun SampleCard(title: MetadataTitle, imageLoader: ImageLoader, actions: 
 					modifier = Modifier
 						.width(84.dp)
 						.aspectRatio(2f / 3f)
-						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) 0.dp else 12.dp)),
+						.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 12.dp)),
 				)
 				Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 					Text(

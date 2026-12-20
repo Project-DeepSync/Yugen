@@ -50,7 +50,7 @@ object AnimePlayerPrefs {
 	const val STYLE_GETSU = "getsu"
 	val STYLE_VALUES = listOf(STYLE_YUGEN, STYLE_KOTOTORO, STYLE_MODERN, STYLE_GETSU)
 	val defaultStyle: String
-		get() = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.isGetsu) STYLE_GETSU else STYLE_YUGEN
+		get() = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularPlayer) STYLE_GETSU else STYLE_YUGEN
 
 	// Subtitle look, applied to the player's subtitle view; each holds one of the keys in [SUBTITLE_FONTS] etc.
 	const val KEY_SUB_FONT = "anime_player_sub_font"

@@ -12,8 +12,10 @@ class AnimeMangaSource(
 	val catalogueSource: AnimeCatalogueSource,
 	val pkgName: String,
 	val extensionName: String,
-	val nsfw: Boolean,
+	val contentWarning: org.koitharu.kotatsu.core.model.ContentWarning,
 ) : MangaSource {
+
+	val nsfw get() = contentWarning == org.koitharu.kotatsu.core.model.ContentWarning.NSFW
 
 	override val name: String
 		get() = "ANIME_${catalogueSource.id}"

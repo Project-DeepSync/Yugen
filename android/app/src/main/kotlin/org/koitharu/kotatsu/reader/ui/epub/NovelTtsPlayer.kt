@@ -32,6 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.luminance
+import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularReader
+import org.koitharu.kotatsu.reader.ui.ReaderFrostLayer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -107,154 +110,167 @@ internal fun NovelTtsPlayer(
 			enter = slideInVertically(tween(240)) { it } + fadeIn(tween(200)),
 			exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(150)),
 		) {
-			Surface(shape = RoundedCornerShape(Bar.radiusMedium), color = Bar.surfaceVariant) {
-				Column(Modifier.heightIn(max = 380.dp)) {
-					TtsTabRow(tab) { tab = it }
-					Column(
-						modifier = Modifier
-							.weight(1f, fill = false)
-							.verticalScroll(rememberScrollState())
-							.padding(16.dp),
-						verticalArrangement = Arrangement.spacedBy(12.dp),
-					) {
-						when (tab) {
-							TtsTab.VOICE -> VoiceTab(tts, isPlaying, sentenceCount, refresh, tick)
-							TtsTab.PLAYBACK -> PlaybackTab(tts, settings, refresh, tick)
-							TtsTab.OPTIONS -> OptionsTab(tts, settings, sleepMs, sleepAtChapterEnd, refresh, tick)
+			Surface(
+				shape = RoundedCornerShape(Bar.radiusMedium),
+				color = if (angularReader) Bar.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
+			) {
+				Box {
+					// The same frosted glass as the bottom bar; the settings text sits on its denser tint.
+					if (!angularReader) ReaderFrostLayer(Bar.radiusMedium, Bar.background.luminance() < .5f, Modifier.matchParentSize(), panel = true)
+					Column(Modifier.heightIn(max = 380.dp)) {
+						TtsTabRow(tab) { tab = it }
+						Column(
+							modifier = Modifier
+								.weight(1f, fill = false)
+								.verticalScroll(rememberScrollState())
+								.padding(16.dp),
+							verticalArrangement = Arrangement.spacedBy(12.dp),
+						) {
+							when (tab) {
+								TtsTab.VOICE -> VoiceTab(tts, isPlaying, sentenceCount, refresh, tick)
+								TtsTab.PLAYBACK -> PlaybackTab(tts, settings, refresh, tick)
+								TtsTab.OPTIONS -> OptionsTab(tts, settings, sleepMs, sleepAtChapterEnd, refresh, tick)
+							}
 						}
 					}
 				}
 			}
 		}
-		Surface(shape = RoundedCornerShape(Bar.radius), color = Bar.surface) {
-			Column(
-				modifier = Modifier.padding(16.dp),
-				verticalArrangement = Arrangement.spacedBy(12.dp),
-			) {
-				// header
-				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-					Surface(shape = CircleShape, color = Bar.accentMuted, modifier = Modifier.size(40.dp)) {
-						Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+		Surface(
+			shape = RoundedCornerShape(Bar.radius),
+			color = if (angularReader) Bar.surface else androidx.compose.ui.graphics.Color.Transparent,
+		) {
+			Box {
+				if (!angularReader) ReaderFrostLayer(Bar.radius, Bar.background.luminance() < .5f, Modifier.matchParentSize())
+				Column(
+					modifier = Modifier.padding(16.dp),
+					verticalArrangement = Arrangement.spacedBy(12.dp),
+				) {
+					// header
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+						Surface(shape = CircleShape, color = Bar.accentMuted, modifier = Modifier.size(40.dp)) {
+							Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+								Icon(
+									painter = painterResource(R.drawable.ic_novel_headphones),
+									contentDescription = null,
+									tint = Bar.onAccentMuted,
+									modifier = Modifier.size(20.dp),
+								)
+							}
+						}
+						Column(Modifier.weight(1f)) {
+							Text(
+								text = "Listening",
+								style = MaterialTheme.typography.titleSmall,
+								fontWeight = FontWeight.SemiBold,
+								color = Bar.textPrimary,
+							)
+							Text(
+								text = state.chapterTitle,
+								style = MaterialTheme.typography.bodySmall,
+								color = Bar.textSecondary,
+								maxLines = 1,
+								overflow = TextOverflow.Ellipsis,
+							)
+						}
+						IconButton(onClick = { showSettings = !showSettings }) {
 							Icon(
-								painter = painterResource(R.drawable.ic_novel_headphones),
-								contentDescription = null,
-								tint = Bar.onAccentMuted,
-								modifier = Modifier.size(20.dp),
+								painter = painterResource(R.drawable.ic_tune),
+								contentDescription = "Audio settings",
+								tint = if (showSettings) Bar.accent else Bar.textSecondary,
+							)
+						}
+						// Tuck the panel away to read the text; the audio keeps playing. The cross stops it.
+						IconButton(onClick = { state.ttsMinimized = true }) {
+							Icon(
+								painter = painterResource(R.drawable.ic_expand_more),
+								contentDescription = "Minimize",
+								tint = Bar.textSecondary,
+							)
+						}
+						IconButton(onClick = state.onTtsClose) {
+							Icon(
+								painter = painterResource(R.drawable.ic_close),
+								contentDescription = "Stop",
+								tint = Bar.textSecondary,
 							)
 						}
 					}
-					Column(Modifier.weight(1f)) {
-						Text(
-							text = "Listening",
-							style = MaterialTheme.typography.titleSmall,
-							fontWeight = FontWeight.SemiBold,
-							color = Bar.textPrimary,
+					// progress
+					val index = position?.index ?: 0
+					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+						LinearProgressIndicator(
+							progress = { if (sentenceCount > 0) ((index + 1f) / sentenceCount).coerceIn(0f, 1f) else 0f },
+							modifier = Modifier
+								.fillMaxWidth()
+								.height(4.dp),
+							color = Bar.accent,
+							trackColor = Bar.border,
 						)
-						Text(
-							text = state.chapterTitle,
-							style = MaterialTheme.typography.bodySmall,
-							color = Bar.textSecondary,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis,
-						)
+						Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+							Text(
+								text = if (sentenceCount > 0) "${index + 1} / $sentenceCount" else "",
+								style = MaterialTheme.typography.labelSmall,
+								color = Bar.textMuted,
+							)
+							Text(
+								text = when {
+									sleepMs > 0 -> "Sleep in ${formatClock(sleepMs)}"
+									sleepAtChapterEnd -> "Stops after this chapter"
+									else -> "Chapter ${state.chapterNumber} / ${state.totalChapters}"
+								},
+								style = MaterialTheme.typography.labelSmall,
+								color = Bar.textMuted,
+							)
+						}
 					}
-					IconButton(onClick = { showSettings = !showSettings }) {
-						Icon(
-							painter = painterResource(R.drawable.ic_tune),
-							contentDescription = "Audio settings",
-							tint = if (showSettings) Bar.accent else Bar.textSecondary,
-						)
+					// transport
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						horizontalArrangement = Arrangement.SpaceEvenly,
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						TransportButton(R.drawable.ic_skip_previous, "Previous chapter") { state.onTtsChapter(-1) }
+						TransportButton(R.drawable.ic_novel_prev_sentence, "Previous sentence") { tts.skip(-1) }
+						Surface(
+							onClick = { tts.toggle() },
+							shape = CircleShape,
+							color = Bar.accent,
+							modifier = Modifier.size(64.dp),
+						) {
+							Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+								Icon(
+									painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+									contentDescription = if (isPlaying) "Pause" else "Play",
+									tint = Bar.onAccent,
+									modifier = Modifier.size(30.dp),
+								)
+							}
+						}
+						TransportButton(R.drawable.ic_novel_next_sentence, "Next sentence") { tts.skip(1) }
+						TransportButton(R.drawable.ic_skip_next, "Next chapter") { state.onTtsChapter(1) }
 					}
-					// Tuck the panel away to read the text; the audio keeps playing. The cross stops it.
-					IconButton(onClick = { state.ttsMinimized = true }) {
-						Icon(
-							painter = painterResource(R.drawable.ic_expand_more),
-							contentDescription = "Minimize",
-							tint = Bar.textSecondary,
-						)
-					}
-					IconButton(onClick = state.onTtsClose) {
-						Icon(
-							painter = painterResource(R.drawable.ic_close),
-							contentDescription = "Stop",
-							tint = Bar.textSecondary,
-						)
-					}
-				}
-				// progress
-				val index = position?.index ?: 0
-				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					LinearProgressIndicator(
-						progress = { if (sentenceCount > 0) ((index + 1f) / sentenceCount).coerceIn(0f, 1f) else 0f },
+					// quick speed
+					Row(
 						modifier = Modifier
 							.fillMaxWidth()
-							.height(4.dp),
-						color = Bar.accent,
-						trackColor = Bar.border,
-					)
-					Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-						Text(
-							text = if (sentenceCount > 0) "${index + 1} / $sentenceCount" else "",
-							style = MaterialTheme.typography.labelSmall,
-							color = Bar.textMuted,
-						)
-						Text(
-							text = when {
-								sleepMs > 0 -> "Sleep in ${formatClock(sleepMs)}"
-								sleepAtChapterEnd -> "Stops after this chapter"
-								else -> "Chapter ${state.chapterNumber} / ${state.totalChapters}"
-							},
-							style = MaterialTheme.typography.labelSmall,
-							color = Bar.textMuted,
-						)
-					}
-				}
-				// transport
-				Row(
-					modifier = Modifier.fillMaxWidth(),
-					horizontalArrangement = Arrangement.SpaceEvenly,
-					verticalAlignment = Alignment.CenterVertically,
-				) {
-					TransportButton(R.drawable.ic_skip_previous, "Previous chapter") { state.onTtsChapter(-1) }
-					TransportButton(R.drawable.ic_novel_prev_sentence, "Previous sentence") { tts.skip(-1) }
-					Surface(
-						onClick = { tts.toggle() },
-						shape = CircleShape,
-						color = Bar.accent,
-						modifier = Modifier.size(64.dp),
+							.horizontalScroll(rememberScrollState()),
+						horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
 					) {
-						Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-							Icon(
-								painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-								contentDescription = if (isPlaying) "Pause" else "Play",
-								tint = Bar.onAccent,
-								modifier = Modifier.size(30.dp),
-							)
-						}
-					}
-					TransportButton(R.drawable.ic_novel_next_sentence, "Next sentence") { tts.skip(1) }
-					TransportButton(R.drawable.ic_skip_next, "Next chapter") { state.onTtsChapter(1) }
-				}
-				// quick speed
-				Row(
-					modifier = Modifier
-						.fillMaxWidth()
-						.horizontalScroll(rememberScrollState()),
-					horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-				) {
-					SPEED_PRESETS.forEach { speed ->
-						val selected = abs(settings.epubTtsSpeed - speed) < 0.01f
-						Surface(
-							onClick = { settings.epubTtsSpeed = speed; tts.applyTuning(); refresh() },
-							shape = CircleShape,
-							color = if (selected) Bar.accentMuted else Bar.surfaceVariant,
-						) {
-							Text(
-								text = "${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x",
-								style = MaterialTheme.typography.labelLarge,
-								color = if (selected) Bar.onAccentMuted else Bar.textSecondary,
-								modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-							)
+						SPEED_PRESETS.forEach { speed ->
+							val selected = abs(settings.epubTtsSpeed - speed) < 0.01f
+							Surface(
+								onClick = { settings.epubTtsSpeed = speed; tts.applyTuning(); refresh() },
+								shape = CircleShape,
+								color = if (selected) Bar.accentMuted else Bar.surfaceVariant,
+							) {
+								Text(
+									text = "${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x",
+									style = MaterialTheme.typography.labelLarge,
+									color = if (selected) Bar.onAccentMuted else Bar.textSecondary,
+									modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+								)
+							}
 						}
 					}
 				}
