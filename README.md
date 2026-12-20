@@ -45,24 +45,45 @@ Please give the repo a star if you like the project. It helps more people find i
 
 ## Screenshots
 
-<p align="center">
-  <img src="android/assets/home_card_banner-preview.webp" alt="Yugen Home with the card banner" width="23%" />
-  <img src="android/assets/details_tracker_metadata-preview.webp" alt="Yugen Home with the panels banner" width="23%" />
-  <img src="android/assets/home_metadata_sheet-preview.webp" alt="Yugen metadata source picker" width="23%" />
-  <img src="android/assets/novel_listen_tts-preview.webp" alt="Yugen novel reader with text-to-speech" width="23%" />
-</p>
+### Yugen
 
 <p align="center">
-  <sub>Yugen (Android): Home (card banner) | Home (panels banner) | Metadata source | Novel reader with text-to-speech</sub>
+  <a href="android/assets/screenshots/yugen-anime.webp"><img src="android/assets/screenshots/yugen-anime.webp" alt="Yugen — Anime" width="23%" /></a>
+  <a href="android/assets/screenshots/yugen-tv.webp"><img src="android/assets/screenshots/yugen-tv.webp" alt="Yugen — TV and movies" width="23%" /></a>
+  <a href="android/assets/screenshots/yugen-manga.webp"><img src="android/assets/screenshots/yugen-manga.webp" alt="Yugen — Manga" width="23%" /></a>
+  <a href="android/assets/screenshots/yugen-novels.webp"><img src="android/assets/screenshots/yugen-novels.webp" alt="Yugen — Novels" width="23%" /></a>
 </p>
+<p align="center"><sub>Anime · TV and movies · Manga · Novels</sub></p>
+
+### Getsu
 
 <p align="center">
-  <img src="android/assets/anime_player-preview.webp" alt="Yugen anime player" width="70%" />
+  <a href="android/assets/screenshots/getsu-anime.webp"><img src="android/assets/screenshots/getsu-anime.webp" alt="Getsu — Anime" width="23%" /></a>
+  <a href="android/assets/screenshots/getsu-tv.webp"><img src="android/assets/screenshots/getsu-tv.webp" alt="Getsu — TV and movies" width="23%" /></a>
+  <a href="android/assets/screenshots/getsu-manga.webp"><img src="android/assets/screenshots/getsu-manga.webp" alt="Getsu — Manga" width="23%" /></a>
+  <a href="android/assets/screenshots/getsu-novels.webp"><img src="android/assets/screenshots/getsu-novels.webp" alt="Getsu — Novels" width="23%" /></a>
 </p>
+<p align="center"><sub>Anime · TV and movies · Manga · Novels</sub></p>
+
+### Readers and players
 
 <p align="center">
-  <sub>Yugen (Android): anime player</sub>
+  <a href="android/assets/screenshots/manga-controls.webp"><img src="android/assets/screenshots/manga-controls.webp" alt="Readers and players — Yugen manga controls" width="23%" /></a>
+  <a href="android/assets/screenshots/getsu-novel-controls.webp"><img src="android/assets/screenshots/getsu-novel-controls.webp" alt="Readers and players — Getsu novel controls" width="23%" /></a>
+  <a href="android/assets/screenshots/portrait.webp"><img src="android/assets/screenshots/portrait.webp" alt="Readers and players — Yugen portrait player" width="23%" /></a>
+  <a href="android/assets/screenshots/getsu-portrait.webp"><img src="android/assets/screenshots/getsu-portrait.webp" alt="Readers and players — Getsu portrait player" width="23%" /></a>
 </p>
+<p align="center"><sub>Yugen manga controls · Getsu novel controls · Yugen portrait player · Getsu portrait player</sub></p>
+
+### Landscape playback
+
+<p align="center">
+  <a href="android/assets/screenshots/landscape.webp"><img src="android/assets/screenshots/landscape.webp" alt="Landscape playback — Yugen" width="48%" /></a>
+  <a href="android/assets/screenshots/getsu-landscape.webp"><img src="android/assets/screenshots/getsu-landscape.webp" alt="Landscape playback — Getsu" width="48%" /></a>
+</p>
+<p align="center"><sub>Yugen · Getsu</sub></p>
+
+[See the full gallery, including Discover, Favourites and community plugins](https://project-deepsync.github.io/#screens)
 
 ## Highlights
 

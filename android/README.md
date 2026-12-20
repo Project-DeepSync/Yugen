@@ -51,26 +51,45 @@ The Android app installs as `com.kotatsu.deepsync` (debug builds add `.debug`, p
 
 ## Screenshots
 
-<p align="center">
-  <img src="assets/home_card_banner-preview.webp" alt="Home with the card banner" width="31%" />
-  <img src="assets/details_tracker_metadata-preview.webp" alt="Home with the panels banner" width="31%" />
-  <img src="assets/home_metadata_sheet-preview.webp" alt="Metadata source picker" width="31%" />
-  <img src="assets/global_search-preview.webp" alt="Mode button fan: Continue, Anime, Manga, Novel" width="31%" />
-  <img src="assets/novel_listen_tts-preview.webp" alt="Novel reader with text-to-speech" width="31%" />
-  <img src="assets/novel_settings-preview.webp" alt="Novel reader settings" width="31%" />
-</p>
+### Yugen
 
 <p align="center">
-  <sub>Home (card banner) | Home (panels banner) | Metadata source | Mode button | Novel text-to-speech | Novel reader settings</sub>
+  <a href="assets/screenshots/yugen-anime.webp"><img src="assets/screenshots/yugen-anime.webp" alt="Yugen — Anime" width="23%" /></a>
+  <a href="assets/screenshots/yugen-tv.webp"><img src="assets/screenshots/yugen-tv.webp" alt="Yugen — TV and movies" width="23%" /></a>
+  <a href="assets/screenshots/yugen-manga.webp"><img src="assets/screenshots/yugen-manga.webp" alt="Yugen — Manga" width="23%" /></a>
+  <a href="assets/screenshots/yugen-novels.webp"><img src="assets/screenshots/yugen-novels.webp" alt="Yugen — Novels" width="23%" /></a>
 </p>
+<p align="center"><sub>Anime · TV and movies · Manga · Novels</sub></p>
+
+### Getsu
 
 <p align="center">
-  <img src="assets/anime_player-preview.webp" alt="Anime player" width="70%" />
+  <a href="assets/screenshots/getsu-anime.webp"><img src="assets/screenshots/getsu-anime.webp" alt="Getsu — Anime" width="23%" /></a>
+  <a href="assets/screenshots/getsu-tv.webp"><img src="assets/screenshots/getsu-tv.webp" alt="Getsu — TV and movies" width="23%" /></a>
+  <a href="assets/screenshots/getsu-manga.webp"><img src="assets/screenshots/getsu-manga.webp" alt="Getsu — Manga" width="23%" /></a>
+  <a href="assets/screenshots/getsu-novels.webp"><img src="assets/screenshots/getsu-novels.webp" alt="Getsu — Novels" width="23%" /></a>
 </p>
+<p align="center"><sub>Anime · TV and movies · Manga · Novels</sub></p>
+
+### Readers and players
 
 <p align="center">
-  <sub>Anime player</sub>
+  <a href="assets/screenshots/manga-controls.webp"><img src="assets/screenshots/manga-controls.webp" alt="Readers and players — Yugen manga controls" width="23%" /></a>
+  <a href="assets/screenshots/getsu-novel-controls.webp"><img src="assets/screenshots/getsu-novel-controls.webp" alt="Readers and players — Getsu novel controls" width="23%" /></a>
+  <a href="assets/screenshots/portrait.webp"><img src="assets/screenshots/portrait.webp" alt="Readers and players — Yugen portrait player" width="23%" /></a>
+  <a href="assets/screenshots/getsu-portrait.webp"><img src="assets/screenshots/getsu-portrait.webp" alt="Readers and players — Getsu portrait player" width="23%" /></a>
 </p>
+<p align="center"><sub>Yugen manga controls · Getsu novel controls · Yugen portrait player · Getsu portrait player</sub></p>
+
+### Landscape playback
+
+<p align="center">
+  <a href="assets/screenshots/landscape.webp"><img src="assets/screenshots/landscape.webp" alt="Landscape playback — Yugen" width="48%" /></a>
+  <a href="assets/screenshots/getsu-landscape.webp"><img src="assets/screenshots/getsu-landscape.webp" alt="Landscape playback — Getsu" width="48%" /></a>
+</p>
+<p align="center"><sub>Yugen · Getsu</sub></p>
+
+[See the full gallery, including Discover, Favourites and community plugins](https://project-deepsync.github.io/#screens)
 
 ## Highlights
 - Manga, webtoon, light-novel and anime reading in one app, including offline EPUB importing.
