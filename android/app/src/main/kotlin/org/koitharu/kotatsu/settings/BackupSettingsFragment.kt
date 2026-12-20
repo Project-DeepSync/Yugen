@@ -77,15 +77,26 @@ class BackupSettingsFragment : BaseComposeSettingsFragment(R.string.backup_resto
 		ActivityResultContracts.OpenDocument(),
 	) { uri ->
 		if (uri != null) {
-			runMihonRestoreJob(uri, options = Options())
+			reviewImport(uri, Options(skipExisting = true), true)
 		}
 	}
 
 	private val createLocalBackupLauncher = registerForActivityResult(
 		ActivityResultContracts.CreateDocument(BackupUtils.MIME_TYPE),
 	) { uri ->
-		if (uri != null && BackupService.start(requireContext(), uri)) {
-			Toast.makeText(requireContext(), R.string.creating_backup, Toast.LENGTH_SHORT).show()
+		if (uri != null) {
+			val sections = org.koitharu.kotatsu.backup.local.domain.BackupSection.entries.drop(1)
+			val checked = BooleanArray(sections.size) { true }
+			com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+				.setTitle("Export sections")
+				.setMultiChoiceItems(sections.map { getString(it.titleResId) }.toTypedArray(), checked) { _, i, value -> checked[i] = value }
+				.setNegativeButton(android.R.string.cancel, null)
+				.setPositiveButton("Export") { _, _ ->
+					val names = sections.filterIndexed { i, _ -> checked[i] }.map { it.name }.toTypedArray()
+					if (names.isNotEmpty() && BackupService.start(requireContext(), uri, names)) {
+						Toast.makeText(requireContext(), R.string.creating_backup, Toast.LENGTH_SHORT).show()
+					}
+				}.show()
 		}
 	}
 
@@ -283,6 +294,36 @@ class BackupSettingsFragment : BaseComposeSettingsFragment(R.string.backup_resto
 		}
 	}
 
+	private fun reviewImport(uri: Uri, options: Options, configure: Boolean) {
+		lifecycleScope.launch {
+			val preview = runCatching { backupManager.analyzeBackup(uri, options) }.getOrElse {
+				if (isAdded) Toast.makeText(requireContext(), it.getDisplayMessage(resources), Toast.LENGTH_LONG).show()
+				return@launch
+			}
+			if (!isAdded) return@launch
+			val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+				.setNegativeButton(android.R.string.cancel, null)
+			if (configure) {
+				val mappings = preview.proposals.entries.toList()
+				val labels = listOf("Skip existing library entries", "Merge matching titles across sources (keep furthest progress)",
+					"Tracking", "App preferences", "Source preferences", "Extension repositories") + mappings.map { "Reassign · " + it.value.first }
+				val selected = BooleanArray(labels.size) { it == 0 || it in 2..5 }
+				dialog.setTitle("Choose what to restore")
+					.setMultiChoiceItems(labels.toTypedArray(), selected) { _, i, value -> selected[i] = value }
+					.setPositiveButton("Preview") { _, _ ->
+						reviewImport(uri, options.copy(skipExisting = selected[0], mergeTitles = selected[1],
+							tracking = selected[2], appSettings = selected[3], sourceSettings = selected[4],
+							extensionRepoSettings = selected[5], sourceMap = mappings.filterIndexed { i, _ -> selected[i+6] }
+								.associate { it.key to it.value.second }), false)
+					}
+			} else {
+				dialog.setTitle("Restore preview").setMessage(preview.details)
+					.setPositiveButton("Restore") { _, _ -> runMihonRestoreJob(uri, options) }
+			}
+			dialog.show()
+		}
+	}
+
 	private fun runMihonRestoreJob(uri: Uri, options: Options) {
 		lifecycleScope.launch {
 			var restoreReport: RestoreReport? = null
@@ -296,8 +337,23 @@ class BackupSettingsFragment : BaseComposeSettingsFragment(R.string.backup_resto
 			Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
 			if (result.isSuccess) {
 				restoreReport?.let {
-					requireContext().showExtensionInstallPromptDialog(it.missingSources)
-					showRestoreNotification(it)
+					val report = it
+					showRestoreNotification(report)
+					val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+						.setTitle("Restored ${report.restoredMangaCount} entries")
+						.setMessage(report.details)
+						.setNeutralButton("Share report") { _, _ ->
+							startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
+								.setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, report.details), null))
+						}
+						.setPositiveButton(android.R.string.ok) { _, _ ->
+							requireContext().showExtensionInstallPromptDialog(report.missingSources)
+						}
+					if (report.deferred.isNotEmpty()) dialog.setNegativeButton("Undo merges") { _, _ ->
+						runMihonRestoreJob(uri, options.copy(onlyDeferred = report.deferred, mergeTitles = false,
+							skipExisting = true, appSettings = false, sourceSettings = false, extensionRepoSettings = false))
+					}
+					dialog.show()
 				}
 			}
 		}

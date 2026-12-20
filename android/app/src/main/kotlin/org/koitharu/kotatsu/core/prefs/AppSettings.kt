@@ -666,6 +666,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isOfflineCheckDisabled: Boolean
 		get() = prefs.getBoolean(KEY_OFFLINE_DISABLED, false)
 
+	var feedCategories: Set<String>
+		get() = prefs.getStringSet("feed_categories", null).orEmpty()
+		set(value) = prefs.edit { putStringSet("feed_categories", value) }
+
+	var hideLibraryTitles: Boolean
+		get() = prefs.getBoolean("hide_library_titles", false)
+		set(value) = prefs.edit { putBoolean("hide_library_titles", value) }
+
 	var isAllFavouritesVisible: Boolean
 		get() = prefs.getBoolean(KEY_ALL_FAVOURITES_VISIBLE, true)
 		set(value) = prefs.edit { putBoolean(KEY_ALL_FAVOURITES_VISIBLE, value) }

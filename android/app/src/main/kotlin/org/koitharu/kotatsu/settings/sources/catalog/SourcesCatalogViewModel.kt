@@ -545,6 +545,10 @@ class SourcesCatalogViewModel @Inject constructor(
 		}
 	}
 
+	fun cancelWaiting(packages: Set<String>) {
+		installingPackages.value = installingPackages.value - packages
+	}
+
 	fun clearExtensionInProgress(packageName: String?) {
 		if (packageName != null) {
 			setExtensionInProgress(packageName, false)

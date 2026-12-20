@@ -65,6 +65,8 @@ class RestoreDialogFragment : ComposeAlertDialogFragment() {
 	override fun Content() {
 		val isLoading by viewModel.isLoading.collectAsState()
 		val entries by viewModel.availableEntries.collectAsState()
+		val summary by viewModel.summary.collectAsState()
+		val skip by viewModel.skipExisting.collectAsState()
 		val backupDate by viewModel.backupDate.collectAsState()
 		val subtitle = when {
 			isLoading -> stringResource(R.string.processing_)
@@ -91,6 +93,12 @@ class RestoreDialogFragment : ComposeAlertDialogFragment() {
 						.heightIn(max = 320.dp)
 						.verticalScroll(rememberScrollState()),
 				) {
+					if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyMedium)
+					Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+						.clickable { viewModel.skipExisting.value = !skip }) {
+						Checkbox(checked = skip, onCheckedChange = { viewModel.skipExisting.value = it })
+						Text("Skip existing library titles")
+					}
 					entries.forEach { item ->
 						Row(
 							modifier = Modifier
@@ -147,6 +155,7 @@ class RestoreDialogFragment : ComposeAlertDialogFragment() {
 			context ?: return false,
 			viewModel.uri ?: return false,
 			viewModel.getCheckedSections(),
+			viewModel.skipExisting.value,
 		)
 	}
 

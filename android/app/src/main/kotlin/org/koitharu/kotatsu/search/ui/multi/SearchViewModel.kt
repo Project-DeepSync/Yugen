@@ -56,6 +56,7 @@ class SearchViewModel @Inject constructor(
 	private val sourcesRepository: MangaSourcesRepository,
 	private val historyRepository: HistoryRepository,
 	private val favouritesRepository: FavouritesRepository,
+	val libraryVisibility: org.koitharu.kotatsu.list.domain.LibraryVisibility,
 	private val settings: AppSettings,
 	private val metadataRepository: org.koitharu.kotatsu.metadata.MetadataRepository,
 ) : BaseViewModel() {
@@ -104,7 +105,10 @@ class SearchViewModel @Inject constructor(
 	val list: StateFlow<List<ListModel>> = combine(
 		results,
 		isSearching,
-	) { list, loading ->
+		libraryVisibility.hidden,
+	) { raw, loading, hidden ->
+		val list = raw.map { row -> row.copy(list = row.list.filterNot { it.manga in hidden }) }
+		libraryVisibility.count.value = raw.sumOf { it.list.size } - list.sumOf { it.list.size }
 		// Sources with no results are always hidden.
 		val filteredList = list.filter { it.list.isNotEmpty() }
 		val shown: List<ListModel> = if (isTrackerGrid) flattenForGrid(filteredList) else filteredList

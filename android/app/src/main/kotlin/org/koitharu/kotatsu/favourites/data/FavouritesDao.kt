@@ -29,6 +29,12 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 
 	/** SELECT **/
 
+	@Query("SELECT DISTINCT manga_id FROM favourites WHERE deleted_at = 0")
+	abstract fun observeLibraryIds(): Flow<List<Long>>
+
+	@Query("SELECT manga.* FROM manga WHERE manga_id IN (SELECT manga_id FROM favourites WHERE deleted_at = 0)")
+	abstract fun observeLibraryTitles(): Flow<List<org.koitharu.kotatsu.core.db.entity.MangaEntity>>
+
 	@Transaction
 	@Query("SELECT * FROM favourites WHERE deleted_at = 0 GROUP BY manga_id ORDER BY created_at DESC")
 	abstract suspend fun findAll(): List<FavouriteManga>
@@ -151,6 +157,10 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 
 	@Query("SELECT * FROM favourites WHERE manga_id = :mangaId AND deleted_at = 0")
 	abstract suspend fun findAllRaw(mangaId: Long): List<FavouriteEntity>
+
+	@Query("SELECT DISTINCT m.manga_id FROM manga m JOIN favourites f ON m.manga_id = f.manga_id " +
+		"WHERE f.deleted_at = 0 AND m.source = :source AND m.url = :url")
+	abstract suspend fun activeIdsForAddress(source: String, url: String): List<Long>
 
 	/** All rows INCLUDING soft-deleted tombstones — used by cloud sync to propagate deletions. */
 	@Query("SELECT * FROM favourites")

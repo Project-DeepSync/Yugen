@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -141,6 +140,7 @@ internal fun CatalogueScreen(
 		when {
 			state.noSources -> Message("No extensions installed for this mode yet.\nAdd some from the extension settings.")
 			state.isLoading && state.cards.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+			state.hiddenCount > 0 && state.cards.isEmpty() -> Message("${state.hiddenCount} titles hidden. Show library titles in Quick preferences.")
 			state.failed && state.cards.isEmpty() -> Message("Nothing loaded. Pull down to try again, or check your connection.")
 			state.mode == HomeMode.ANIME ->
 				EpisodeFeed(state, imageLoader, autoplay, active, resolvePreview, actions)
@@ -189,7 +189,7 @@ private fun EpisodeFeed(
 			info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - middle) }?.key as? String
 		}
 	}
-	LaunchedEffect(listState) {
+	LaunchedEffect(listState, cards.firstOrNull()?.key) {
 		snapshotFlow { listState.firstVisibleItemIndex }.collect { actions.onVisible(it) }
 	}
 	// A preview starts once the feed has been still for half a second, and stops the moment it moves

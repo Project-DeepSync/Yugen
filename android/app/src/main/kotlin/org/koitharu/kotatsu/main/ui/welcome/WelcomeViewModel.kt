@@ -102,10 +102,12 @@ class WelcomeViewModel @Inject constructor(
 		}
 	}
 
+	suspend fun previewBackup(uri: Uri) = backupManager.analyzeBackup(uri, MihonBackupManager.Options(skipExisting = true))
+
 	fun restoreBackup(uri: Uri) {
 		launchLoadingJob(Dispatchers.Default) {
 			val result = runCatching {
-				backupManager.restoreBackup(uri, MihonBackupManager.Options())
+				backupManager.restoreBackup(uri, MihonBackupManager.Options(skipExisting = true))
 			}
 			onBackupRestored.call(
 				RestoreBackupResult(

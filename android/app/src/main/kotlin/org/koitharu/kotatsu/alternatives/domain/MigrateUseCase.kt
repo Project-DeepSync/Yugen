@@ -34,9 +34,9 @@ constructor(
 		oldManga: Manga,
 		newManga: Manga,
 		migrateProgress: Boolean = true,
-	) {
+	): Manga {
 		// Only the progress migration needs the old chapter list; without it this network call is waste.
-		val oldDetails = if (migrateProgress && oldManga.chapters.isNullOrEmpty()) {
+		val loadedOld = if (migrateProgress && oldManga.chapters.isNullOrEmpty()) {
 			runCatchingCancellable {
 				kotlinx.coroutines.withTimeoutOrNull(15_000L) {
 					mangaRepositoryFactory.create(oldManga.source).getDetails(oldManga)
@@ -45,26 +45,30 @@ constructor(
 		} else {
 			oldManga
 		}
-		val newDetails = if (newManga.chapters.isNullOrEmpty()) {
+		val loadedNew = if (newManga.chapters.isNullOrEmpty()) {
 			kotlinx.coroutines.withTimeoutOrNull(45_000L) {
 				mangaRepositoryFactory.create(newManga.source).getDetails(newManga)
 			} ?: throw java.io.IOException("The new source timed out. Please try again.")
 		} else {
 			newManga
 		}
-		mangaDataRepository.storeManga(newDetails, replaceExisting = true)
-		database.withTransaction {
-			// replace favorites
+		val migratedTitle = database.withTransaction {
 			val favoritesDao = database.getFavouritesDao()
+			suspend fun resolve(item: Manga): Long {
+				if (!item.source.name.startsWith("ANIME_") || item.url.isBlank()) return item.id
+				return libraryIdentity(item.id, favoritesDao.activeIdsForAddress(item.source.name, item.url))
+			}
+			// A details cache is keyed by URL. Never use its ID to delete library rows.
+			val oldDetails = loadedOld.copy(id = resolve(oldManga))
+			val newDetails = loadedNew.copy(id = resolve(newManga))
+			if (oldDetails.id == newDetails.id) return@withTransaction newDetails
 			val oldFavourites = favoritesDao.findAllRaw(oldDetails.id)
+			val destination = favoritesDao.findAllRaw(newDetails.id)
+			mangaDataRepository.storeManga(newDetails, replaceExisting = true)
 			if (oldFavourites.isNotEmpty()) {
 				favoritesDao.delete(oldDetails.id)
-				for (f in oldFavourites) {
-					val e =
-						f.copy(
-							mangaId = newDetails.id,
-						)
-					favoritesDao.upsert(e)
+				for (entry in migratedCategories(oldFavourites, destination, newDetails.id)) {
+					favoritesDao.upsert(entry)
 				}
 			}
 			// per-manga preferences: reading mode, colour filter, title/cover overrides
@@ -83,7 +87,7 @@ constructor(
 						scrobbler.unregisterScrobbling(oldDetails.id)
 					}
 				}
-				return@withTransaction
+				return@withTransaction newDetails
 			}
 			// bookmarks, re-pointed at the matching chapter of the new source
 			val bookmarksDao = database.getBookmarksDao()
@@ -106,7 +110,9 @@ constructor(
 			val oldHistory = historyDao.find(oldDetails.id)
 			val newHistory =
 				if (oldHistory != null) {
-					val newHistory = makeNewHistory(oldDetails, newDetails, oldHistory)
+					val mapped = makeNewHistory(oldDetails, newDetails, oldHistory)
+					val current = historyDao.find(newDetails.id)
+					val newHistory = current?.takeIf { it.percent > mapped.percent } ?: mapped
 					historyDao.delete(oldDetails.id)
 					historyDao.upsert(newHistory)
 					newHistory
@@ -158,9 +164,11 @@ constructor(
 					)
 				}
 			}
+			newDetails
 		}
 		// Reuse the chapter list already fetched above. Never refetch a search result after commit.
-		progressUpdateUseCase(newDetails)
+		progressUpdateUseCase(migratedTitle)
+		return migratedTitle
 	}
 
 	private fun makeNewHistory(

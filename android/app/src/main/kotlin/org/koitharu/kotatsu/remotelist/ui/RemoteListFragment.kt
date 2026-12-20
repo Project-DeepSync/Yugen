@@ -61,6 +61,7 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
         super.onViewBindingCreated(binding, savedInstanceState)
         addMenuProvider(RemoteListMenuProvider())
         addMenuProvider(MangaSearchMenuProvider(filterCoordinator, viewModel, activity))
+        viewModel.libraryVisibility.count.observe(viewLifecycleOwner, MenuInvalidator(requireActivity()))
         viewModel.isRandomLoading.observe(viewLifecycleOwner, MenuInvalidator(requireActivity()))
         viewModel.onOpenManga.observeEvent(viewLifecycleOwner) { router.openDetails(it) }
         viewModel.onBrokenSortFallback.observeEvent(viewLifecycleOwner) { showBrokenSortWarning() }
@@ -190,6 +191,11 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
 
         override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
             menuInflater.inflate(R.menu.opt_list_remote, menu)
+            val filter = viewModel.libraryVisibility
+            menu.add(filter.label()).apply {
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+                setOnMenuItemClickListener { filter.toggle(); requireActivity().invalidateOptionsMenu(); true }
+            }
         }
 
         override fun onMenuItemSelected(menuItem: MenuItem): Boolean = when (menuItem.itemId) {

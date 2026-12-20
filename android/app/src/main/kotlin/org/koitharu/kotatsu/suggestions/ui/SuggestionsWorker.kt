@@ -321,14 +321,14 @@ class SuggestionsWorker @AssistedInject constructor(
 		val tally = LinkedHashMap<Long, Pair<InfoMedia, Int>>()
 		for (item in seed.take(ANILIST_SEEDS)) {
 			val info = aniListInfoFor(item.title, mode) ?: continue
-			for (rec in info.recommendations) {
+			for (rec in info.relations.filter { it.relation in setOf("PREQUEL", "SEQUEL", "SIDE_STORY", "SPIN_OFF", "PARENT") } + info.recommendations) {
 				if (!rec.isOfMode(mode) || rec.title.lowercase().trim() in knownTitles) continue
 				val previous = tally[rec.id]
-				tally[rec.id] = (previous?.first ?: rec) to ((previous?.second ?: 0) + 1)
+				tally[rec.id] = (if (rec.relation != null) rec else previous?.first ?: rec) to ((previous?.second ?: 0) + 1)
 			}
 		}
 		val ranked = tally.values
-			.sortedWith(compareByDescending<Pair<InfoMedia, Int>> { it.second }.thenByDescending { it.first.score ?: 0f })
+			.sortedWith(compareByDescending<Pair<InfoMedia, Int>> { it.first.relation != null }.thenByDescending { it.second }.thenByDescending { it.first.score ?: 0f })
 			.map { it.first }
 			.take(ANILIST_CANDIDATES)
 		if (ranked.isEmpty()) return emptyList()
@@ -357,6 +357,7 @@ class SuggestionsWorker @AssistedInject constructor(
 				manga in tagsBlacklist -> null
 				else -> MangaSuggestion(
 					manga = manga,
+					type = if (ranked[index].relation != null) "Franchise" else "Similarity",
 					relevance = (1f - index.toFloat() / resolved.size).coerceIn(0.05f, 1f),
 				)
 			}

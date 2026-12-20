@@ -10,6 +10,16 @@ import org.koitharu.kotatsu.sync.backend.webdav.WebDavSignInException
 class WebDavSignInTest {
 
 	@Test
+	fun explicitSyncFolderIsNotNested() {
+		fun folder(address: String) = org.koitharu.kotatsu.sync.backend.webdav.WebDavCredentials(address, "", "").folderUrl.toString()
+		val parent = "https://cloud.example.com/dav/spaces/ABCD/Media%20Library/"
+		assertEquals(parent + "DeepSync/", folder(parent))
+		assertEquals(parent + "Deepsync/", folder(parent + "Deepsync"))
+		assertEquals(parent + "DeepSync/", folder(parent + "DeepSync/"))
+	}
+
+
+	@Test
 	fun `adds https and trims the trailing slash`() {
 		assertEquals("https://cloud.example.com/dav", WebDavSignIn.normalize("  cloud.example.com/dav/ "))
 		assertEquals("https://cloud.example.com", WebDavSignIn.normalize("https://cloud.example.com/"))

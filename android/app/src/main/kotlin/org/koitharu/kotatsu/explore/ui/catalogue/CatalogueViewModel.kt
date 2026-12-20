@@ -61,6 +61,8 @@ import uy.kohesive.injekt.api.get
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 
 /**
  * One card of the Catalogue. In Anime / TV & Movies it stands for the first episode of a title (thumbnail,
@@ -99,6 +101,7 @@ data class CatalogueState(
 	val mode: HomeMode = HomeMode.ANIME,
 	val tvMovies: Boolean = false,
 	val cards: List<CatalogueCard> = emptyList(),
+	val hiddenCount: Int = 0,
 	val isLoading: Boolean = false,
 	val isLoadingMore: Boolean = false,
 	val noSources: Boolean = false,
@@ -112,6 +115,7 @@ class CatalogueViewModel @Inject constructor(
     private val aniList: AniListRepository,
     private val database: org.koitharu.kotatsu.core.db.MangaDatabase,
 	private val repositoryFactory: MangaRepository.Factory,
+	private val libraryVisibility: org.koitharu.kotatsu.list.domain.LibraryVisibility,
 	private val settings: AppSettings,
 	private val detectReaderMode: DetectReaderModeUseCase,
 	private val tts: ReaderTts,
@@ -119,7 +123,10 @@ class CatalogueViewModel @Inject constructor(
 ) : ViewModel() {
 
 	private val mutableState = MutableStateFlow(CatalogueState())
-	val state: StateFlow<CatalogueState> = mutableState.asStateFlow()
+	val state = combine(mutableState, libraryVisibility.hidden) { raw, hidden ->
+		val visible = raw.cards.filterNot { it.manga in hidden }
+		raw.copy(cards = visible, hiddenCount = raw.cards.size - visible.size)
+	}.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value)
 
 	private var sources: List<Pair<MangaSource, String>> = emptyList()
 
@@ -234,7 +241,7 @@ class CatalogueViewModel @Inject constructor(
 
 	/** Loads details for the cards at [index] and the few after it; call as the feed scrolls. */
 	fun ensureDetails(index: Int) {
-		val cards = mutableState.value.cards
+		val cards = state.value.cards
 		if (cards.isEmpty()) return
 		// Moving on to another card ends the reading aloud
 		listeningKey.value?.let { if (cards.getOrNull(index)?.key != it) stopListening() }

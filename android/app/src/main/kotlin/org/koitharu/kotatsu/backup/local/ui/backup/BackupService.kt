@@ -64,7 +64,7 @@ class BackupService : BaseBackupRestoreService() {
 			}
 			try {
 				ZipOutputStream(contentResolver.openOutputStream(destination)).use { output ->
-					repository.createBackup(output, progress)
+					repository.createBackup(output, progress, intent.getStringArrayExtra("sections")?.toSet())
 				}
 			} catch (e: Throwable) {
 				try {
@@ -118,8 +118,9 @@ class BackupService : BaseBackupRestoreService() {
 		private const val FOREGROUND_NOTIFICATION_ID = 33
 
 		@CheckResult
-		fun start(context: Context, uri: Uri): Boolean = try {
+		fun start(context: Context, uri: Uri, sections: Array<String>? = null): Boolean = try {
 			val intent = Intent(context, BackupService::class.java)
+			intent.putExtra("sections", sections)
 			intent.putExtra(AppRouter.KEY_DATA, uri.toString())
 			ContextCompat.startForegroundService(context, intent)
 			true

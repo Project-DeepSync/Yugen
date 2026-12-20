@@ -292,6 +292,7 @@ class ExploreFragment :
 			onCatalogueAutoplay = metaViewModel::setCatalogueAutoplay,
 			onSetListView = metaViewModel::setListView,
 			onAutoUpdateExtensions = metaViewModel::setAutoUpdateExtensions,
+			onHideLibrary = metaViewModel::setHideLibrary,
 			onHideAdult = metaViewModel::setHideAdult,
 			onMetadataFromTracker = metaViewModel::setMetadataFromTracker,
 			onProvider = metaViewModel::setProvider,

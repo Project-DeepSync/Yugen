@@ -66,6 +66,7 @@ open class RemoteListViewModel @Inject constructor(
 	private val exploreRepository: ExploreRepository,
 	sourcesRepository: MangaSourcesRepository,
 	mangaDataRepository: MangaDataRepository,
+	val libraryVisibility: org.koitharu.kotatsu.list.domain.LibraryVisibility,
 	private val extensionStoreManager: ExtensionStoreManager,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>
 ) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), FilterCoordinator.Owner {
@@ -96,7 +97,12 @@ open class RemoteListViewModel @Inject constructor(
 	private var randomJob: Job? = null
 
 	override val content = combine(
-		mangaList.map { it?.skipNsfwIfNeeded() },
+		combine(mangaList, libraryVisibility.hidden) { raw, hidden ->
+			val all = raw?.skipNsfwIfNeeded()
+			val visible = all?.filterNot { it in hidden }
+			libraryVisibility.count.value = all.orEmpty().size - visible.orEmpty().size
+			visible
+		},
 		observeListModeWithTriggers(),
 		listError,
 		hasNextPage,
@@ -111,6 +117,7 @@ open class RemoteListViewModel @Inject constructor(
 				)
 
 				list == null -> add(LoadingState)
+				list.isEmpty() && hasNext && libraryVisibility.count.value > 0 -> add(LoadingFooter())
 				list.isEmpty() -> add(createEmptyState(canResetFilter = filterCoordinator.isFilterApplied))
 				else -> {
 					mapMangaList(this, list, mode)

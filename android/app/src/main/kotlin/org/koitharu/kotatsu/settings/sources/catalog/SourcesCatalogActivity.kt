@@ -160,7 +160,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 				downloadRequestsById[replacementDownloadId] = pending.copy(systemRemovalCompleted = true)
 				pendingDownloadedInstalls.addFirst(replacementDownloadId)
 			} else {
-				viewModel.clearExtensionInProgress(pending?.packageName)
+				finishRequest(pending?.packageName)
 				removeDownloadedApk(pending?.fileName)
 				downloadRequestsById.remove(replacementDownloadId)
 			}
@@ -294,7 +294,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 		}
 		viewModel.onExtensionInstalled.observeEvent(this) { sourceName ->
 			val source = MangaSource(sourceName)
-			Snackbar.make(viewBinding.pager, R.string.extension_installed, Snackbar.LENGTH_LONG)
+			if (progressBar == null) Snackbar.make(viewBinding.pager, R.string.extension_installed, Snackbar.LENGTH_LONG)
 				.setAction(R.string.action_open) { router.openList(source, null, null) }
 				.show()
 		}
@@ -599,8 +599,10 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 		val alreadyQueued = pendingInstallQueue.any { it.packageName == request.packageName && it.mode == request.mode } ||
 			downloadRequestsById.values.any { it.packageName == request.packageName && it.mode == request.mode } ||
 			(activeInstallerPackage == request.packageName && activeInstallerMode == request.mode)
-		if (alreadyQueued) return
+		if (alreadyQueued || request.packageName == runningPackage) return
+		totalUpdates++
 		pendingInstallQueue += request
+		if (totalUpdates == 2) viewBinding.pager.post { if (!isDestroyed) showQueue() }
 		viewModel.setExtensionInProgress(request.packageName, true)
 		processInstallQueue()
 	}
@@ -629,7 +631,57 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			.show()
 	}
 
+	private var runningPackage: String? = null
+	private var totalUpdates = 0
+	private var completedUpdates = 0
+	private var pendingReload = false
+	private val failures = mutableListOf<String>()
+	private var progressBar: Snackbar? = null
+
+	private fun showQueue() {
+		if (totalUpdates < 2) return
+		val bar = progressBar ?: Snackbar.make(viewBinding.pager, "", Snackbar.LENGTH_INDEFINITE)
+			.setBehavior(object : com.google.android.material.snackbar.BaseTransientBottomBar.Behavior() {
+				override fun canSwipeDismissView(child: android.view.View) = false
+			})
+			.setAction("Stop after this") {
+				val waiting = pendingInstallQueue.map { it.packageName }.toSet()
+				pendingInstallQueue.clear()
+				viewModel.cancelWaiting(waiting)
+				totalUpdates = completedUpdates + 1
+			}.also { progressBar = it }
+		bar.setText("Batch ${completedUpdates / 10 + 1}/${(totalUpdates + 9) / 10} · $completedUpdates/$totalUpdates · ${completedUpdates * 100 / totalUpdates}%")
+		if (!bar.isShownOrQueued) bar.show()
+	}
+
+	private fun finishRequest(pkg: String?, failure: String? = "Installation failed or cancelled") {
+		viewModel.clearExtensionInProgress(pkg)
+		if (pkg == null || runningPackage != pkg) return
+		runningPackage = null
+		completedUpdates++
+		if (failure != null) failures.add("$pkg — $failure")
+		if (pendingReload && (pendingInstallQueue.isEmpty() || completedUpdates % 10 == 0)) {
+			pendingReload = false
+			viewModel.onPrivateExtensionChanged()
+		}
+		if (pendingInstallQueue.isEmpty()) {
+			progressBar?.dismiss()
+			progressBar = null
+			if (totalUpdates > 1 && !isFinishing && !isDestroyed) {
+				MaterialAlertDialogBuilder(this)
+					.setTitle("${completedUpdates - failures.size} updated · ${failures.size} failed")
+					.setMessage(failures.joinToString("\n"))
+					.setPositiveButton(android.R.string.ok, null).show()
+			}
+			totalUpdates = 0
+			completedUpdates = 0
+			failures.clear()
+		} else viewBinding.pager.post { if (!isDestroyed && !isFinishing) processInstallQueue() }
+	}
+
 	private fun processInstallQueue() {
+		if (runningPackage != null || pendingInstallQueue.isEmpty()) return
+		showQueue()
 		// A novel plugin is written into our own filesDir, so neither the install-packages permission
 		// nor legacy external storage applies — asking for either would be a prompt for nothing.
 		val isNovelNext = pendingInstallQueue.firstOrNull()
@@ -642,7 +694,9 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 		}
 		// The apk lands in getExternalFilesDir(), which is app-scoped and needs no storage permission
 		// on any API level — an extra pre-Q permission round-trip here only spun forever.
-		downloadAndInstallExtension(pendingInstallQueue.removeFirstOrNull() ?: return)
+		val next = pendingInstallQueue.removeFirst()
+		runningPackage = next.packageName
+		downloadAndInstallExtension(next)
 	}
 
 	private fun downloadAndInstallExtension(requestModel: SourcesCatalogViewModel.InstallRequest) {
@@ -672,7 +726,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			mode = requestModel.mode,
 			isProviderReplacement = requestModel.replacement != null,
 		)
-		Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
+		if (totalUpdates < 2) Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
 		// Download via the app's OkHttp client so proxy/DoH/SSL settings apply,
 		// unlike the system DownloadManager which ignores them
 		lifecycleScope.launch {
@@ -685,7 +739,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 				pendingDownloadedInstalls += downloadId
 				processDownloadedInstallerQueue()
 			} else {
-				viewModel.clearExtensionInProgress(downloadRequestsById.remove(downloadId)?.packageName)
+				finishRequest(downloadRequestsById.remove(downloadId)?.packageName, result.exceptionOrNull()?.message ?: "Download failed")
 				Toast.makeText(this@SourcesCatalogActivity, R.string.extension_download_failed, Toast.LENGTH_LONG).show()
 			}
 		}
@@ -693,7 +747,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	}
 
 	private fun installNovelPlugin(requestModel: SourcesCatalogViewModel.InstallRequest) {
-		Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
+		if (totalUpdates < 2) Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
 		lifecycleScope.launch {
 			val result = runCatching {
 				val code = withContext(Dispatchers.IO) { downloadText(requestModel.url) }
@@ -705,7 +759,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 					storeId = requestModel.storeId,
 				)
 			}
-			viewModel.clearExtensionInProgress(requestModel.packageName)
+			finishRequest(requestModel.packageName, result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName })
 			if (result.isSuccess) {
 				viewModel.onPrivateExtensionChanged()
 				viewModel.notifyExtensionInstalled(requestModel.packageName)
@@ -720,7 +774,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	}
 
 	private fun installCloudstreamPlugin(requestModel: SourcesCatalogViewModel.InstallRequest) {
-		Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
+		if (totalUpdates < 2) Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
 		lifecycleScope.launch {
 			val result = runCatching {
 				cloudstreamRuntime.installFromUrl(
@@ -730,7 +784,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 				)
 				animeExtensionManager.reload()
 			}
-			viewModel.clearExtensionInProgress(requestModel.packageName)
+			finishRequest(requestModel.packageName, result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName })
 			result.fold(
 				onSuccess = {
 					viewModel.onPrivateExtensionChanged()
@@ -752,15 +806,17 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	}
 
 	private fun installAnimeExtension(requestModel: SourcesCatalogViewModel.InstallRequest) {
-		Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
+		if (totalUpdates < 2) Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
 		lifecycleScope.launch {
 			val result = runCatching {
 				animeExtensionManager.installFromUrl(requestModel.packageName, requestModel.url, requestModel.storeId)
 			}
-			viewModel.clearExtensionInProgress(requestModel.packageName)
+			val errors = animeExtensionManager.errors.value
+			val loadError = errors[requestModel.packageName] ?: errors["${requestModel.packageName}.apk"]
+			val bulk = totalUpdates > 1
+			finishRequest(requestModel.packageName, result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName } ?: loadError)
 			if (result.isSuccess) {
-				val errors = animeExtensionManager.errors.value
-				val loadError = errors[requestModel.packageName] ?: errors["${requestModel.packageName}.apk"]
+				if (bulk && loadError != null) return@launch
 				if (loadError != null) {
 					// A toast truncates long LinkageError messages; a dialog shows the whole text.
 					MaterialAlertDialogBuilder(this@SourcesCatalogActivity)
@@ -826,7 +882,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			!MihonExtensionLoader.isPackageAnExtensionStatic(archive) ||
 			MihonExtensionLoader.getSignatures(archive).isEmpty()
 		) {
-			viewModel.clearExtensionInProgress(pendingDownload?.packageName)
+			finishRequest(pendingDownload?.packageName)
 			removeDownloadedApk(pendingDownload?.fileName)
 			Toast.makeText(this, R.string.shizuku_invalid_package, Toast.LENGTH_LONG).show()
 			processDownloadedInstallerQueue()
@@ -844,15 +900,23 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			activeInstallerDownloadId = downloadId
 			isInstallerActive = true
 			lifecycleScope.launch {
-				val success = MihonExtensionLoader.installPrivateExtensionFile(
-					this@SourcesCatalogActivity,
-					apkFile,
-					replaceExistingProvider = pendingDownload.isProviderReplacement,
-					expectedPackageName = expectedPackage,
-				)
+				val success = try {
+					withContext(Dispatchers.IO) {
+						MihonExtensionLoader.installPrivateExtensionFile(
+							this@SourcesCatalogActivity,
+							apkFile,
+							replaceExistingProvider = pendingDownload.isProviderReplacement,
+							expectedPackageName = expectedPackage,
+						)
+					}
+				} catch (cancel: kotlinx.coroutines.CancellationException) {
+					throw cancel
+				} catch (_: Exception) {
+					false
+				}
 				if (success) {
+					pendingReload = true
 					finishActiveInstaller(refresh = false, installSucceeded = true)
-					viewModel.onPrivateExtensionChanged()
 				} else {
 					Toast.makeText(
 						this@SourcesCatalogActivity,
@@ -926,7 +990,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 		}
 		if (settings.isShizukuInstallerEnabled) {
 			Toast.makeText(this, R.string.shizuku_invalid_package, Toast.LENGTH_LONG).show()
-			viewModel.clearExtensionInProgress(expectedPackage)
+			finishRequest(expectedPackage)
 			removeDownloadedApk(pendingDownload.fileName)
 			processDownloadedInstallerQueue()
 			return
@@ -958,7 +1022,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			packageInstallerLauncher.launch(installIntent)
 		} catch (_: ActivityNotFoundException) {
 			isInstallerActive = false
-			viewModel.clearExtensionInProgress(activeInstallerPackage)
+			finishRequest(activeInstallerPackage)
 			removeDownloadedApk(activeInstallerFileName)
 			activeInstallerPackage = null
 			activeInstallerFileName = null
@@ -1038,7 +1102,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			val downloadId = pendingReplacementDownloadId
 			pendingReplacementDownloadId = null
 			val pending = downloadId?.let(downloadRequestsById::remove)
-			viewModel.clearExtensionInProgress(pending?.packageName)
+			finishRequest(pending?.packageName)
 			removeDownloadedApk(pending?.fileName)
 			Toast.makeText(this, R.string.operation_not_supported, Toast.LENGTH_SHORT).show()
 		}
@@ -1075,7 +1139,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 		if (isCurrentInstaller) {
 			isInstallerActive = false
 		}
-		viewModel.clearExtensionInProgress(packageName)
+		finishRequest(packageName, if (installSucceeded) null else "Installation failed or cancelled")
 		if (installSucceeded && packageName != null && activeInstallerStoreId != null && activeInstallerMode != null) {
 			storeManager.setOwner(activeInstallerMode!!, packageName, activeInstallerStoreId!!)
 		}

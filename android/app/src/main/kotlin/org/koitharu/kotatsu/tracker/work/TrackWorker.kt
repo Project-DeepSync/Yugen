@@ -165,6 +165,7 @@ class TrackWorker @AssistedInject constructor(
 					)
 				}
 
+				FailedChecks.record(it)
 				when (it) {
 					is MangaUpdates.Failure -> {
 						failedChecks++
@@ -402,3 +403,22 @@ internal fun isTrackerWorkActive(state: WorkInfo.State, tags: Set<String>): Bool
 }
 
 private const val TAG_ONESHOT_VALUE = "tracking_oneshot"
+
+/** Session-only so that source errors and library history never enter a log file. */
+internal object FailedChecks {
+	data class Failure(val manga: org.koitharu.kotatsu.parsers.model.Manga, val reason: String)
+	private val failures = linkedMapOf<Long, Failure>()
+	@Synchronized fun record(result: MangaUpdates) {
+		if (result is MangaUpdates.Failure) {
+			val cause = result.error ?: IllegalStateException("Title no longer tracked")
+			val reason = when (cause) {
+				is java.net.SocketTimeoutException -> "Connection timed out"
+				is java.net.UnknownHostException -> "Server unavailable"
+				is CloudFlareException -> "Verification required"
+				else -> cause.message?.substringBefore("http")?.take(100)?.ifBlank { null } ?: cause.javaClass.simpleName
+			}
+			failures[result.manga.id] = Failure(result.manga, reason)
+		} else failures.remove(result.manga.id)
+	}
+	@Synchronized fun snapshot() = failures.values.toList()
+}

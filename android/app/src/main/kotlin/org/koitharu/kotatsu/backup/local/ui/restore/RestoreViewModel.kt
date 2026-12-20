@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeToSequence
 import org.koitharu.kotatsu.backup.local.data.model.BackupIndex
 import org.koitharu.kotatsu.backup.local.domain.BackupSection
 import org.koitharu.kotatsu.core.nav.AppRouter
@@ -26,12 +27,15 @@ import javax.inject.Inject
 class RestoreViewModel @Inject constructor(
 	savedStateHandle: SavedStateHandle,
 	@ApplicationContext context: Context,
+	private val database: org.koitharu.kotatsu.core.db.MangaDatabase,
 ) : BaseViewModel() {
 
 	val uri = savedStateHandle.get<String>(AppRouter.KEY_FILE)?.toUriOrNull()
 	private val contentResolver = context.contentResolver
 
 	val availableEntries = MutableStateFlow<List<BackupSectionModel>>(emptyList())
+	val skipExisting = MutableStateFlow(false)
+	val summary = MutableStateFlow("")
 	val backupDate = MutableStateFlow<Date?>(null)
 
 	init {
@@ -41,6 +45,8 @@ class RestoreViewModel @Inject constructor(
 	}
 
 	private suspend fun loadBackupInfo() {
+		val existing = database.getFavouritesDao().findAll().mapTo(hashSetOf()) { it.manga.id }
+		val titles = hashSetOf<Long>()
 		val sections = runInterruptible(Dispatchers.IO) {
 			val source = uri ?: throw FileNotFoundException()
 			ZipInputStream(contentResolver.openInputStream(source)).use { stream ->
@@ -52,6 +58,12 @@ class RestoreViewModel @Inject constructor(
 						result.add(section)
 						if (section == BackupSection.INDEX) {
 							backupDate.value = stream.readIndexDate()
+						} else if (section == BackupSection.FAVOURITES) {
+							val json = Json { ignoreUnknownKeys = true }
+							json.decodeToSequence<org.koitharu.kotatsu.backup.local.data.model.FavouriteBackup>(
+								stream, kotlinx.serialization.json.DecodeSequenceMode.ARRAY_WRAPPED,
+							).forEach { titles.add(it.manga.id) }
+							summary.value = "${titles.size} library titles · ${titles.count { it in existing }} already in library"
 						}
 					}
 					stream.closeEntry()

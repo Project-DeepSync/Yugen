@@ -11,6 +11,8 @@ class UpdatesListQuickFilter @Inject constructor(
 	settings: AppSettings,
 ) : MangaListQuickFilter(settings) {
 
+	suspend fun savedCategories() = favouritesRepository.getMostUpdatedCategories(4).map { ListFilterOption.Favorite(it) }
+
 	override suspend fun getAvailableFilterOptions(): List<ListFilterOption> =
 		favouritesRepository.getMostUpdatedCategories(
 			limit = 4,

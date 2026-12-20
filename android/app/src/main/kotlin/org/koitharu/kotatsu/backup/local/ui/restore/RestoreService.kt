@@ -71,7 +71,7 @@ class RestoreService : BaseBackupRestoreService() {
 				null
 			}
 			val result = ZipInputStream(contentResolver.openInputStream(source)).use { input ->
-				repository.restoreBackup(input, sections, progress)
+				repository.restoreBackup(input, sections, progress, intent.getBooleanExtra("skipExisting", false))
 			}
 			progressUpdateJob?.cancelAndJoin()
 			showResultNotification(source, result)
@@ -122,10 +122,11 @@ class RestoreService : BaseBackupRestoreService() {
 		private const val FOREGROUND_NOTIFICATION_ID = 39
 
 		@CheckResult
-		fun start(context: Context, uri: Uri, sections: Set<BackupSection>): Boolean = try {
+		fun start(context: Context, uri: Uri, sections: Set<BackupSection>, skipExisting: Boolean = false): Boolean = try {
 			require(sections.isNotEmpty())
 			val intent = Intent(context, RestoreService::class.java)
 			intent.putExtra(AppRouter.KEY_DATA, uri.toString())
+			intent.putExtra("skipExisting", skipExisting)
 			intent.putExtra(AppRouter.KEY_ENTRIES, sections.map { it.name }.toTypedArray())
 			ContextCompat.startForegroundService(context, intent)
 			true

@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.first
+import org.koitharu.kotatsu.tracker.work.FailedChecks
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -54,9 +56,10 @@ class FeedViewModel @Inject constructor(
 	private val settings: AppSettings,
 	private val repository: TrackingRepository,
 	private val scheduler: TrackWorker.Scheduler,
+	private val checkTitle: org.koitharu.kotatsu.tracker.domain.CheckNewChaptersUseCase,
+	private val database: org.koitharu.kotatsu.core.db.MangaDatabase,
 	private val mangaListMapper: MangaListMapper,
 	private val quickFilter: UpdatesListQuickFilter,
-	private val historyRepository: HistoryRepository,
 ) : BaseViewModel(), QuickFilterListener by quickFilter {
 
 	init {
@@ -64,9 +67,15 @@ class FeedViewModel @Inject constructor(
 		if (settings.isFeedUnreadOnly) {
 			quickFilter.setFilterOption(ListFilterOption.Unread, true)
 		}
-		quickFilter.appliedOptions
-			.onEach { settings.isFeedUnreadOnly = ListFilterOption.Unread in it }
-			.launchIn(viewModelScope)
+		launchJob(Dispatchers.Default) {
+			val saved = settings.feedCategories
+			if (saved.isNotEmpty()) quickFilter.savedCategories().filter { it.category.id.toString() in saved }
+				.forEach { quickFilter.setFilterOption(it, true) }
+			quickFilter.appliedOptions.onEach { options ->
+				settings.isFeedUnreadOnly = ListFilterOption.Unread in options
+				settings.feedCategories = options.filterIsInstance<ListFilterOption.Favorite>().mapTo(hashSetOf()) { it.category.id.toString() }
+			}.launchIn(viewModelScope)
+		}
 	}
 
 	private val limit = MutableStateFlow(PAGE_SIZE)
@@ -93,7 +102,7 @@ class FeedViewModel @Inject constructor(
 			settings.observeAsFlow(AppSettings.KEY_TIPS_CLOSED) { isTipEnabled(TIP_GESTURES) },
 			isSwipeGesturesEnabled,
 		) { tip, swipe -> tip && swipe },
-		historyRepository.observeAll(),
+		database.getFavouritesDao().observeLibraryIds(),
 		// Observed so that switching Manga / Anime / Novel re-filters the feed at once
 		// (and Anime / TV & Movies inside Streaming)
 		combine(
@@ -103,7 +112,9 @@ class FeedViewModel @Inject constructor(
 			settings.observeAsFlow(AppSettings.KEY_FEED_ALL_MODES) { isFeedAllModes },
 		) { m, k, _ -> m to k },
 		limit,
-	) { list, isTipVisible, _, modeKind, pageLimit ->
+	) { logs, isTipVisible, favourites, modeKind, pageLimit ->
+		val library = favourites.toHashSet()
+		val list = if (AppSettings.TRACK_HISTORY in settings.trackSources) logs else logs.filter { it.manga.id in library }
 		val (mode, kind) = modeKind
 		// Read here rather than combined in: the query above already re-runs on every filter change, and
 		// a second input would render the chips one frame ahead of their results.
@@ -172,6 +183,38 @@ class FeedViewModel @Inject constructor(
 
 	fun update() {
 		scheduler.startNow()
+	}
+
+	fun showFailures(context: android.content.Context) {
+		launchJob(Dispatchers.Main) {
+			val library = database.getFavouritesDao().observeLibraryIds().first().toHashSet()
+			val failures = FailedChecks.snapshot().filter {
+				(it.manga.id in library || AppSettings.TRACK_HISTORY in settings.trackSources) &&
+					(settings.isFeedAllModes || it.manga.source.isInMode(settings.homeMode, settings.streamingKind))
+			}
+			val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+				.setTitle("Failed updates").setNegativeButton(android.R.string.cancel, null)
+			if (failures.isEmpty()) dialog.setMessage("No failed checks this session.")
+			else dialog.setItems(failures.map { "${it.manga.title} · ${it.reason}\nRetry" }.toTypedArray()) { _, i ->
+				launchJob(Dispatchers.IO) {
+					val manga = failures[i].manga
+					val result = try {
+						kotlinx.coroutines.withTimeoutOrNull(90_000) { checkTitle(manga) }
+							?: throw java.io.IOException("Update timed out")
+					} catch (cancel: kotlinx.coroutines.CancellationException) {
+						throw cancel
+					} catch (error: Exception) {
+						org.koitharu.kotatsu.tracker.domain.model.MangaUpdates.Failure(manga, error)
+					}
+					FailedChecks.record(result)
+					kotlinx.coroutines.withContext(Dispatchers.Main) {
+						val message = FailedChecks.snapshot().find { it.manga.id == manga.id }?.reason ?: "Checked successfully"
+						android.widget.Toast.makeText(context.applicationContext, message, android.widget.Toast.LENGTH_LONG).show()
+					}
+				}
+			}
+			dialog.show()
+		}
 	}
 
 	fun stopUpdate() {

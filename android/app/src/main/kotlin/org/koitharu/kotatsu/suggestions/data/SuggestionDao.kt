@@ -19,7 +19,11 @@ import org.koitharu.kotatsu.list.domain.ListFilterOption
 abstract class SuggestionDao : MangaQueryBuilder.ConditionCallback {
 
 	@Transaction
-	@Query("SELECT * FROM suggestions ORDER BY relevance DESC")
+	@Query("SELECT manga_id FROM suggestions WHERE type = 'Franchise'")
+	abstract fun observeFranchises(): Flow<List<Long>>
+
+	@Transaction
+	@Query("SELECT * FROM suggestions ORDER BY suggestions.type, relevance DESC")
 	abstract fun observeAll(): Flow<List<SuggestionWithManga>>
 
 	fun observeAll(
@@ -28,13 +32,13 @@ abstract class SuggestionDao : MangaQueryBuilder.ConditionCallback {
 	): Flow<List<SuggestionWithManga>> = observeAllImpl(
 		MangaQueryBuilder("suggestions", this)
 			.filters(filterOptions)
-			.orderBy("relevance DESC")
+			.orderBy("suggestions.type, relevance DESC")
 			.limit(limit)
 			.build(),
 	)
 
 	@Transaction
-	@Query("SELECT manga.* FROM suggestions LEFT JOIN manga ON manga.manga_id = suggestions.manga_id ORDER BY relevance DESC LIMIT :limit")
+	@Query("SELECT manga.* FROM suggestions LEFT JOIN manga ON manga.manga_id = suggestions.manga_id ORDER BY suggestions.type, relevance DESC LIMIT :limit")
 	abstract suspend fun getTopManga(limit: Int): List<MangaWithTags>
 
 	@Query("SELECT manga.title FROM suggestions LEFT JOIN manga ON suggestions.manga_id = manga.manga_id WHERE manga.title LIKE :query")

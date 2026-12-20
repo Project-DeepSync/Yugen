@@ -489,8 +489,7 @@ internal class SourceMigrationViewModel @Inject constructor(
 		if (!state.compareAndSet(SourceMigrationState.Idle, SourceMigrationState.Running)) return
 		viewModelScope.launch {
 			state.value = try {
-				migrate(old, target, migrateProgress = true)
-				SourceMigrationState.Done(target)
+				SourceMigrationState.Done(migrate(old, target, migrateProgress = true))
 			} catch (e: Exception) {
 				ensureActive()
 				SourceMigrationState.Failed(if (e is kotlinx.coroutines.CancellationException)

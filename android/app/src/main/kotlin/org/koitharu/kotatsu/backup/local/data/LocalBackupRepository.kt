@@ -79,8 +79,10 @@ class LocalBackupRepository @Inject constructor(
 	suspend fun createBackup(
 		output: ZipOutputStream,
 		progress: FlowCollector<Progress>?,
+		selected: Set<String>? = null,
 	) {
-		val sections = BackupSection.entries
+		val sections = BackupSection.entries.filter { selected == null || it == BackupSection.INDEX ||
+			it.name in selected || (it == BackupSection.CATEGORIES && "FAVOURITES" in selected) }
 		progress?.emit(Progress.INDETERMINATE)
 		var commonProgress = Progress(0, sections.size)
 		for (section in sections) {
@@ -186,7 +188,11 @@ class LocalBackupRepository @Inject constructor(
 		input: ZipInputStream,
 		sections: Set<BackupSection>,
 		progress: FlowCollector<Progress>?,
+		skipExisting: Boolean = false,
 	): CompositeResult {
+		// Snapshot once. Entries created by this restore must still get their history and chapters.
+		val protectedIds = if (skipExisting) database.getFavouritesDao().findAll().mapTo(hashSetOf()) { it.manga.id }
+			else emptySet<Long>()
 		progress?.emit(Progress.INDETERMINATE)
 		var commonProgress = Progress(0, sections.size)
 		var entry = input.nextEntry
@@ -197,7 +203,7 @@ class LocalBackupRepository @Inject constructor(
 				result += when (section) {
 					BackupSection.INDEX -> CompositeResult.EMPTY
 
-					BackupSection.HISTORY -> input.readJsonArray<HistoryBackup>(serializer()).restoreToDb {
+					BackupSection.HISTORY -> input.readJsonArray<HistoryBackup>(serializer()).filterNot { it.manga.id in protectedIds }.restoreToDb {
 						upsertMangaBackup(it.manga)
 						getHistoryDao().upsert(it.toEntity())
 					}
@@ -207,12 +213,12 @@ class LocalBackupRepository @Inject constructor(
 						it.uid?.let { uid -> getSyncDao().setKey(SyncTriggers.CATEGORIES, it.categoryId.toString(), uid) }
 					}
 
-					BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer()).restoreToDb {
+					BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer()).filterNot { it.manga.id in protectedIds }.restoreToDb {
 						upsertMangaBackup(it.manga)
 						getFavouritesDao().upsert(it.toEntity())
 					}
 
-					BackupSection.BOOKMARKS -> input.readJsonArray<BookmarkBackup>(serializer()).restoreToDb {
+					BackupSection.BOOKMARKS -> input.readJsonArray<BookmarkBackup>(serializer()).filterNot { it.manga.id in protectedIds }.restoreToDb {
 						upsertMangaBackup(it.manga)
 						if (it.bookmarks.isNotEmpty()) {
 							getBookmarksDao().upsert(it.bookmarks.map { b -> b.toEntity() })
@@ -228,23 +234,23 @@ class LocalBackupRepository @Inject constructor(
 
 					BackupSection.SOURCE_SETTINGS -> restoreSourceSettings(input)
 
-					BackupSection.SCROBBLING -> input.readJsonArray<ScrobblingBackup>(serializer()).restoreToDb {
+					BackupSection.SCROBBLING -> input.readJsonArray<ScrobblingBackup>(serializer()).filterNot { it.mangaId in protectedIds }.restoreToDb {
 						getScrobblingDao().upsert(it.toEntity())
 					}
 
-					BackupSection.STATS -> input.readJsonArray<StatsBackup>(serializer()).restoreToDb {
+					BackupSection.STATS -> input.readJsonArray<StatsBackup>(serializer()).filterNot { it.mangaId in protectedIds }.restoreToDb {
 						getStatsDao().upsert(it.toEntity())
 					}
 
-					BackupSection.CHAPTERS -> input.readJsonArray<MangaWithChaptersBackup>(serializer())
+					BackupSection.CHAPTERS -> input.readJsonArray<MangaWithChaptersBackup>(serializer()).filterNot { it.manga.id in protectedIds }
 						.restoreToDb {
 							upsertMangaBackup(it.manga)
 							getChaptersDao().replaceAll(it.manga.id, it.chapters.map { c -> c.toEntity() })
 						}
 
-					BackupSection.FEED -> restoreFeed(input)
+					BackupSection.FEED -> restoreFeed(input, protectedIds)
 
-					BackupSection.MANGA_PREFS -> restoreMangaPrefs(input)
+					BackupSection.MANGA_PREFS -> restoreMangaPrefs(input, protectedIds)
 
 					null -> CompositeResult.EMPTY
 				}
@@ -384,7 +390,7 @@ class LocalBackupRepository @Inject constructor(
 		}
 	}
 
-	private suspend fun restoreFeed(input: InputStream): CompositeResult {
+	private suspend fun restoreFeed(input: InputStream, protectedIds: Set<Long>): CompositeResult {
 		return runCatchingCancellable {
 			val backup = json.decodeFromString<FeedBackup>(input.readBytes().decodeToString())
 			val logsDao = database.getTrackLogsDao()
@@ -394,10 +400,12 @@ class LocalBackupRepository @Inject constructor(
 				.mapTo(HashSet()) { FeedKeys.of(it.mangaId, it.chapterIds, it.chapters) }
 			database.withTransaction {
 				for (track in backup.tracks) {
+					if (track.manga.id in protectedIds) continue
 					database.upsertMangaBackup(track.manga)
 					database.getTracksDao().upsert(track.toEntity())
 				}
 				for (log in backup.logs) {
+					if (log.manga.id in protectedIds) continue
 					if (!existing.add(FeedKeys.of(log.mangaId, log.chapterIds, log.chapters))) {
 						continue
 					}
@@ -408,8 +416,8 @@ class LocalBackupRepository @Inject constructor(
 		}.let { CompositeResult.EMPTY + it }
 	}
 
-	private suspend fun restoreMangaPrefs(input: InputStream): CompositeResult {
-		val items = input.readJsonArray<MangaPrefsBackup>(serializer()).toList()
+	private suspend fun restoreMangaPrefs(input: InputStream, protectedIds: Set<Long>): CompositeResult {
+		val items = input.readJsonArray<MangaPrefsBackup>(serializer()).filterNot { it.manga.id in protectedIds }.toList()
 		return items.fold(CompositeResult.EMPTY) { acc, item ->
 			acc + runCatchingCancellable {
 				val prefs = item.prefs

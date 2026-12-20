@@ -65,6 +65,11 @@ class SearchMenuProvider(
 		val popup = MenuPopup(anchor)
 		popup.inflate(R.menu.popup_search_kind)
 		val menu = popup.menu
+		val visibility = viewModel.libraryVisibility
+		menu.add(visibility.label()).setOnMenuItemClickListener {
+			visibility.toggle()
+			true
+		}
 		menu.findItem(
 			when (viewModel.kind) {
 				SearchKind.SIMPLE -> R.id.action_kind_simple

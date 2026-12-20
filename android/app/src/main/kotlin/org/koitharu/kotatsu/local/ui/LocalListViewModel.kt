@@ -50,6 +50,7 @@ class LocalListViewModel @Inject constructor(
 	private val localStorageManager: LocalStorageManager,
 	sourcesRepository: MangaSourcesRepository,
 	mangaDataRepository: MangaDataRepository,
+	libraryVisibility: org.koitharu.kotatsu.list.domain.LibraryVisibility,
 	extensionStoreManager: ExtensionStoreManager,
 ) : RemoteListViewModel(
 	savedStateHandle = savedStateHandle,
@@ -60,6 +61,7 @@ class LocalListViewModel @Inject constructor(
 	exploreRepository = exploreRepository,
 	sourcesRepository = sourcesRepository,
 	mangaDataRepository = mangaDataRepository,
+	libraryVisibility = libraryVisibility,
 	extensionStoreManager = extensionStoreManager,
 	localStorageChanges = localStorageChanges,
 ), SharedPreferences.OnSharedPreferenceChangeListener, QuickFilterListener {

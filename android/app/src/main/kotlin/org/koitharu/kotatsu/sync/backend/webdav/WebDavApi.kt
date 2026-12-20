@@ -23,7 +23,11 @@ class WebDavCredentials(val baseUrl: String, val user: String, val password: Str
 
 	/** The folder DeepSync keeps its files in, inside [baseUrl]. */
 	val folderUrl: HttpUrl
-		get() = baseUrl.trimEnd('/').plus("/$FOLDER/").toHttpUrl()
+		get() {
+			val base = baseUrl.trimEnd('/').plus("/").toHttpUrl()
+			return if (base.pathSegments.lastOrNull { it.isNotEmpty() }.equals(FOLDER, true)) base
+			else base.newBuilder().addPathSegment(FOLDER).addPathSegment("").build()
+		}
 
 	companion object {
 
@@ -42,6 +46,8 @@ class WebDavApi @Inject constructor(
 			interceptors().clear()
 			networkInterceptors().clear()
 			cache(null)
+			// Local OpenCloud names must use the same network resolver as the sign-in check.
+			dns(okhttp3.Dns.SYSTEM)
 			followRedirects(true)
 			connectTimeout(20, TimeUnit.SECONDS)
 			readTimeout(60, TimeUnit.SECONDS)
@@ -58,7 +64,7 @@ class WebDavApi @Inject constructor(
 		val base = credentials.baseUrl.trimEnd('/').plus("/").toHttpUrl()
 		val probe = propfind(credentials, base, depth = 0, allowMissing = true)
 		if (probe == null) throw SyncApiException(404, "That folder doesn't exist on the server.")
-		if (propfind(credentials, credentials.folderUrl, depth = 0, allowMissing = true) == null) {
+		if (base != credentials.folderUrl && propfind(credentials, credentials.folderUrl, depth = 0, allowMissing = true) == null) {
 			mkcol(credentials, credentials.folderUrl)
 		}
 	}

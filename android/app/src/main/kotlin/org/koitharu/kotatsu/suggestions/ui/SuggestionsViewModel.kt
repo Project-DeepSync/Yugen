@@ -69,6 +69,8 @@ class SuggestionsViewModel @Inject constructor(
 		preferred.value = values.toSet()
 	}
 
+	val group = MutableStateFlow("All")
+
 	private data class Page(val items: List<Manga>, val loading: Boolean, val manual: Boolean = false)
 	private val pages = combine(
 		quickFilter.appliedOptions.combineWithSettings().flatMapLatest { filters ->
@@ -106,8 +108,13 @@ class SuggestionsViewModel @Inject constructor(
 	override val content = combine(
 		pages,
 		observeListModeWithTriggers(),
-	) { page, mode ->
-		val list = page.items
+		repository.observeFranchises(),
+		group,
+	) { page, mode, ids, selected ->
+		val franchise = ids.toHashSet()
+		val list = page.items.filter {
+			selected == "All" || (it.id in franchise) == (selected == "Franchise")
+		}.sortedBy { it.id !in franchise }
 		// Read here rather than combined in: the query above already re-runs on every filter change, and
 		// a second input would render the chips one frame ahead of their results.
 		val filters = quickFilter.appliedOptions.value
@@ -136,7 +143,10 @@ class SuggestionsViewModel @Inject constructor(
 
 			else -> buildList(list.size + 1) {
 				quickFilter.filterItem(filters)?.let(::add)
-				mangaListMapper.toListModelList(this, list, mode)
+				for ((related, titles) in list.groupBy { it.id in franchise }) {
+					add(org.koitharu.kotatsu.list.ui.model.ListHeader(if (related) "Franchise" else "Similarity"))
+					mangaListMapper.toListModelList(this, titles, mode)
+				}
 				if (page.loading) add(LoadingFooter())
 				if (page.manual) add(org.koitharu.kotatsu.list.ui.model.ButtonFooter(R.string.more))
 			}

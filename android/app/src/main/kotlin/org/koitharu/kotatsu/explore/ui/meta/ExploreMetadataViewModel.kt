@@ -29,6 +29,9 @@ import org.koitharu.kotatsu.scrobbling.anilist.data.MetadataTitle
 import org.koitharu.kotatsu.stats.domain.GenreAffinityRepository
 import org.koitharu.kotatsu.stats.domain.GenreScore
 import javax.inject.Inject
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 
 /** One pageable list of results: the page being shown and whether another one can be asked for. */
 data class MetaListing(
@@ -55,6 +58,8 @@ data class ExploreQuickPrefs(
 	val catalogueAutoplay: String = AppSettings.CATALOGUE_AUTOPLAY_WIFI,
 	val catalogueSources: Set<String> = emptySet(),
 	val autoUpdateExtensions: Boolean = false,
+	val hideLibrary: Boolean = false,
+	val hiddenCount: Int = 0,
 	val hideAdult: Boolean = false,
 	/** True when adult content is allowed at all (global NSFW switch on and Explore's "hide adult" off). */
 	val adultAllowed: Boolean = false,
@@ -105,6 +110,7 @@ class ExploreMetadataViewModel @Inject constructor(
 	private val settings: AppSettings,
 	private val affinity: GenreAffinityRepository,
 	private val opener: MetadataOpener,
+	private val visibility: org.koitharu.kotatsu.list.domain.LibraryVisibility,
 ) : ViewModel() {
 
 	private val mutableState = MutableStateFlow(
@@ -115,7 +121,17 @@ class ExploreMetadataViewModel @Inject constructor(
 			isListView = settings.isExploreListView,
 		),
 	)
-	val state: StateFlow<ExploreMetaState> = mutableState.asStateFlow()
+	val state = combine(mutableState, visibility.hidden) { raw, hidden ->
+		fun visible(list: List<MetadataTitle>) = list.filterNot { item ->
+			hidden.matches(raw.mode, item.title) || item.names.any { hidden.matches(raw.mode, it) }
+		}
+		val results = visible(raw.results.items)
+		val forYou = visible(raw.forYou.items)
+		val samples = visible(raw.samples)
+		visibility.count.value = raw.results.items.size + raw.forYou.items.size + raw.samples.size -
+			results.size - forYou.size - samples.size
+		raw.copy(results = raw.results.copy(items = results), forYou = raw.forYou.copy(items = forYou), samples = samples)
+	}.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value)
 
 	private fun isTvMoviesNow(mode: HomeMode) =
 		mode == HomeMode.ANIME && settings.streamingKind == org.koitharu.kotatsu.home.ui.model.StreamingKind.TV_MOVIES
@@ -162,7 +178,10 @@ class ExploreMetadataViewModel @Inject constructor(
 	}
 
 	private val mutableQuickPrefs = MutableStateFlow(readQuickPrefs())
-	val quickPrefs: StateFlow<ExploreQuickPrefs> = mutableQuickPrefs.asStateFlow()
+	val quickPrefs = combine(mutableQuickPrefs, visibility.hidden, visibility.count) { prefs, _, count ->
+		prefs.copy(hideLibrary = settings.hideLibraryTitles, hiddenCount = count)
+	}.stateIn(viewModelScope, SharingStarted.Eagerly, mutableQuickPrefs.value)
+	fun setHideLibrary(hide: Boolean) { settings.hideLibraryTitles = hide }
 
 	/** True while a pull-to-refresh is reloading the page; the fragment shows it on the swipe layout. */
 	private val mutableRefreshing = MutableStateFlow(false)

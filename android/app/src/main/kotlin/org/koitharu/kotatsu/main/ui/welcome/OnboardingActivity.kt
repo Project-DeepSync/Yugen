@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -54,7 +56,18 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
     private val restoreTachiyomiLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) viewModel.restoreBackup(uri)
+        if (uri != null) lifecycleScope.launch {
+            val preview = runCatching { viewModel.previewBackup(uri) }.getOrElse {
+                Toast.makeText(this@OnboardingActivity, it.message ?: "Could not open backup", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (isFinishing || isDestroyed) return@launch
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this@OnboardingActivity)
+                .setTitle("Restore preview")
+                .setMessage(preview.details + "\nExisting library entries will be skipped. For source reassignment or merging, use Backup and restore in Settings.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Restore") { _, _ -> viewModel.restoreBackup(uri) }.show()
+        }
     }
 
     private val restoreDropSauceLauncher = registerForActivityResult(

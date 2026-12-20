@@ -24,4 +24,5 @@ class SuggestionEntity(
 	@FloatRange(from = 0.0, to = 1.0)
 	@ColumnInfo(name = "relevance") val relevance: Float,
 	@ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+	@ColumnInfo(defaultValue = "'Similarity'") val type: String = "Similarity",
 )

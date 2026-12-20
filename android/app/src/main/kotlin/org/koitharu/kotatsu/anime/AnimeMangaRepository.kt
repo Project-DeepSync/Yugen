@@ -122,7 +122,7 @@ class AnimeMangaRepository(
 		details.toManga(
 			chapters = episodes.mapIndexed { index, ep -> ep.toChapter(index + 1f) },
 			publicUrl = (anime as? AnimeHttpSource)?.runCatching { getAnimeUrl(details) }?.getOrNull().orEmpty(),
-		)
+		).copy(id = manga.id)
 	}
 
 	override suspend fun getRelatedMangaImpl(seed: Manga): List<Manga> = emptyList()

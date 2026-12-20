@@ -251,6 +251,25 @@ class AnimePlayerActivity : AppCompatActivity() {
 	private var hudTick = 0
 	private var brightnessLevel = 0.5f
 	private var volumeLevel = 0f
+	private var gainDb by mutableIntStateOf(0)
+	private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
+
+	private fun applyGain(session: Int) {
+		enhancer?.release()
+		enhancer = null
+		if (gainDb == 0 || session <= 0) return
+		try {
+			val effect = android.media.audiofx.LoudnessEnhancer(session)
+			enhancer = effect
+			effect.setTargetGain(gainDb * 100)
+			check(effect.setEnabled(true) == android.media.audiofx.AudioEffect.SUCCESS)
+		} catch (_: RuntimeException) {
+			enhancer?.release()
+			enhancer = null
+			gainDb = 0
+			Toast.makeText(this, "Audio boost unavailable on this device", Toast.LENGTH_SHORT).show()
+		}
+	}
 
 	// --- "Skip Opening" pill (AniSkip timestamps) ---
 	private var skipPrompt = true
@@ -780,6 +799,8 @@ class AnimePlayerActivity : AppCompatActivity() {
 			.setSeekForwardIncrementMs(10_000)
 			.build()
 		exo.addListener(object : Player.Listener {
+			override fun onAudioSessionIdChanged(audioSessionId: Int) = applyGain(audioSessionId)
+
 			override fun onIsPlayingChanged(playing: Boolean) {
 				val now = android.os.SystemClock.elapsedRealtime()
 				if (playing) {
@@ -992,6 +1013,8 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	private fun releasePlayer() {
 		presetApplied = false
+		enhancer?.release()
+		enhancer = null
 		player?.release()
 		player = null
 		if (::playerView.isInitialized) playerView.player = null
@@ -1524,10 +1547,18 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 				PlayerDialog.SUBTITLES, PlayerDialog.AUDIO -> {
 					val options = if (dialog == PlayerDialog.SUBTITLES) trackOptions(C.TRACK_TYPE_TEXT) else audioOptions()
-					if (options.isEmpty()) {
+					if (options.isEmpty() && dialog != PlayerDialog.AUDIO) {
 						PanelEmpty("None available")
 					} else {
 						LazyColumn(Modifier.fillMaxSize()) {
+							if (dialog == PlayerDialog.AUDIO) {
+								items(listOf(0, 3, 6, 9)) { db ->
+									PanelChoiceRow(if (db == 0) "Player boost off" else "Player boost +$db dB", gainDb == db) {
+										gainDb = db
+										applyGain(player?.audioSessionId ?: 0)
+									}
+								}
+							}
 							items(options) { o ->
 								PanelChoiceRow(o.label, o.selected) { o.onSelect(); dialog = PlayerDialog.NONE }
 							}

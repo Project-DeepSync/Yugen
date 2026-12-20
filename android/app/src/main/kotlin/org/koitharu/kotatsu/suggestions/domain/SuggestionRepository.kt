@@ -24,6 +24,8 @@ class SuggestionRepository @Inject constructor(
 	private val db: MangaDatabase,
 ) {
 
+	fun observeFranchises() = db.getSuggestionDao().observeFranchises()
+
 	fun observeAll(): Flow<List<Manga>> {
 		return db.getSuggestionDao().observeAll().mapItems {
 			it.toManga()
@@ -63,7 +65,7 @@ class SuggestionRepository @Inject constructor(
 	suspend fun replace(suggestions: Iterable<MangaSuggestion>) {
 		db.withTransaction {
 			db.getSuggestionDao().deleteAll()
-			suggestions.forEach { (manga, relevance) ->
+			suggestions.forEach { (manga, relevance, type) ->
 				val tags = manga.tags.toEntities()
 				db.getTagsDao().upsert(tags)
 				db.getMangaDao().upsert(manga.toEntity(), tags)
@@ -71,6 +73,7 @@ class SuggestionRepository @Inject constructor(
 					SuggestionEntity(
 						mangaId = manga.id,
 						relevance = relevance,
+						type = type,
 						createdAt = System.currentTimeMillis(),
 					),
 				)

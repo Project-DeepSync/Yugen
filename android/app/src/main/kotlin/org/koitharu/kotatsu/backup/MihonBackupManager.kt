@@ -74,6 +74,10 @@ class MihonBackupManager @Inject constructor(
 
   data class Options(
     val libraryEntries: Boolean = true,
+    val skipExisting: Boolean = false,
+    val mergeTitles: Boolean = false,
+    val sourceMap: Map<Long, Long> = emptyMap(),
+    val onlyDeferred: Set<Pair<Long, String>>? = null,
     val appSettings: Boolean = true,
     val sourceSettings: Boolean = true,
     val extensionRepoSettings: Boolean = true,
@@ -82,6 +86,9 @@ class MihonBackupManager @Inject constructor(
 
   data class RestoreReport(
     val restoredMangaCount: Int,
+    val details: String = "",
+    val deferred: Set<Pair<Long, String>> = emptySet(),
+    val proposals: Map<Long, Pair<String, Long>> = emptyMap(),
     val restoredTrackingCount: Int,
     val missingSources: List<String>,
     val missingTrackers: List<Int>,
@@ -94,10 +101,16 @@ class MihonBackupManager @Inject constructor(
     val missingSources = missingSources.toMutableSet()
     val missingTrackers = missingTrackers.toMutableSet()
     var restoredMangaCount = 0
+    var details = ""
+    var proposals = emptyMap<Long, Pair<String, Long>>()
+    val deferred = mutableSetOf<Pair<Long, String>>()
     var restoredTrackingCount = 0
 
     fun toReport() = RestoreReport(
       restoredMangaCount = restoredMangaCount,
+      details = details,
+      deferred = deferred,
+      proposals = proposals,
       restoredTrackingCount = restoredTrackingCount,
       missingSources = missingSources.sorted(),
       missingTrackers = missingTrackers.sorted(),
@@ -175,15 +188,83 @@ class MihonBackupManager @Inject constructor(
 
     private val proto = ProtoBuf
 
+    private suspend fun plan(input: MihonBackup, options: Options): Pair<MihonBackup, RestoreAccumulator> {
+        if (!input.isAnime) mihonExtensionManager.ensureReady()
+        val sources = input.backupSources.associate { it.sourceId to it.name }
+        val installed = if (input.isAnime) emptyList() else mihonExtensionManager.getMihonMangaSources()
+        val proposals = mutableMapOf<Long, Pair<String, Long>>()
+        val approved = mutableMapOf<Long, Long>()
+        val log = StringBuilder()
+        val ids = input.backupManga.map { it.source }.distinct()
+        for (id in ids) {
+            val name = sources[id] ?: id.toString()
+            val present = if (input.isAnime) animeExtensionManager.getSource(id) != null
+                else mihonExtensionManager.getMihonMangaSourceById(id) != null
+            if (present) {
+                log.appendLine("Connected · $name")
+                continue
+            }
+            val matches = installed.filter {
+                name.trim().equals(it.displayName.trim(), true) ||
+                    name.trim().equals("${it.displayName.trim()} (${it.catalogueSource.lang})", true)
+            }
+            val target = matches.singleOrNull()?.catalogueSource
+            if (target != null && options.sourceMap[id] == target.id) {
+                approved[id] = target.id
+                log.appendLine("Reassigned · $name → ${target.name} (${target.lang})")
+            } else {
+                if (target != null) proposals[id] = "$name → ${target.name} (${target.lang})" to target.id
+                log.appendLine(if (matches.isEmpty()) "Pending · $name" else "Review · $name")
+            }
+        }
+        val existing = if (options.skipExisting) db.getFavouritesDao().findAll().mapTo(hashSetOf()) { it.manga.id }.apply {
+            addAll(db.getHistoryDao().findAllIds().asIterable())
+        } else emptySet<Long>()
+        val seen = hashSetOf<Long>()
+        var skipped = 0
+        val mapped = input.backupManga.mapNotNull { original ->
+            val item = approved[original.source]?.let { original.copy(source = it) } ?: original
+            if (options.onlyDeferred?.contains(item.source to item.url) == false) return@mapNotNull null
+            val name = if (input.isAnime) "ANIME_${item.source}" else resolveStoredSourceName(item.source, input.backupSources)
+            val id = if (input.isAnime) animeMangaId(name, item.url) else mihonMangaId(name, item.url)
+            if (options.skipExisting && (id in existing || !seen.add(id))) {
+                skipped++
+                null
+            } else item
+        }
+        val deferred = mutableSetOf<Pair<Long, String>>()
+        val groups = mapped.groupBy { it.title.trim().lowercase(Locale.ROOT) }
+        val candidates = groups.filter { (key, entries) -> key.length >= 4 && entries.size > 1 &&
+            entries.all { it.favorite } && entries.map { it.source }.distinct().size == entries.size }
+        if (options.mergeTitles) {
+            for ((_, entries) in candidates) {
+                val best = restoreWinner(entries)
+                for (other in entries) if (other !== best) {
+                    deferred.add(other.source to other.url)
+                    log.appendLine("${best.title} · kept ${sources[best.source] ?: best.source}, deferred ${sources[other.source] ?: other.source} by reading progress")
+                }
+            }
+        }
+        val selected = mapped.filterNot { (it.source to it.url) in deferred }
+        val selectedSources = selected.mapTo(hashSetOf()) { it.source }
+        val backup = input.copy(backupManga = selected, backupSources = input.backupSources.filter { it.sourceId in selectedSources })
+        val diagnostics = buildDiagnostics(backup, options)
+        diagnostics.proposals = proposals
+        diagnostics.deferred.addAll(deferred)
+        diagnostics.details = "Entries ${selected.size} · Skipped $skipped · Possible duplicate groups ${candidates.size}\n" +
+            "Merge ${if (options.mergeTitles) "on" else "off"} · Deferred ${deferred.size}\n$log"
+        return backup to diagnostics
+    }
+
     suspend fun analyzeBackup(uri: Uri, options: Options = Options()): RestoreReport = withContext(Dispatchers.IO) {
-        val backup = decode(uri)
-        buildDiagnostics(backup, options).toReport()
+        val (backup, diagnostics) = plan(decode(uri), options)
+        diagnostics.restoredMangaCount = backup.backupManga.size
+        diagnostics.toReport()
     }
 
     suspend fun restoreBackup(uri: Uri, options: Options = Options()): RestoreReport {
         return withContext(Dispatchers.IO) {
-            val backup = decode(uri)
-            val diagnostics = buildDiagnostics(backup, options)
+            val (backup, diagnostics) = plan(decode(uri), options)
             db.withTransaction {
                 if (options.libraryEntries) {
                     val categoryResolver = CategoryResolver(backup.backupCategories)

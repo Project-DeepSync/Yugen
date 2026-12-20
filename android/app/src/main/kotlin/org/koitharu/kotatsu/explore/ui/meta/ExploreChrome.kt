@@ -79,6 +79,7 @@ class ExploreHeaderActions(
 	val onCatalogueAutoplay: (String) -> Unit,
 	val onSetListView: (Boolean) -> Unit,
 	val onAutoUpdateExtensions: (Boolean) -> Unit,
+	val onHideLibrary: (Boolean) -> Unit,
 	val onHideAdult: (Boolean) -> Unit,
 	val onMetadataFromTracker: (Boolean) -> Unit,
 	val onProvider: (HomeMetadata) -> Unit,
@@ -587,6 +588,12 @@ private fun QuickPrefsSheet(
 				subtitle = "Title pages open straight from tracker data; the source loads after",
 				checked = prefs.metadataFromTracker,
 				onChange = actions.onMetadataFromTracker,
+			)
+			PrefSwitchRow(
+				title = "Hide library titles",
+				subtitle = if (prefs.hideLibrary) "${prefs.hiddenCount} hidden in Discover" else "Applies to Discover, Catalogue, source lists and search",
+				checked = prefs.hideLibrary,
+				onChange = actions.onHideLibrary,
 			)
 			PrefSwitchRow(
 				title = "Hide adult titles",

@@ -124,6 +124,18 @@ class SuggestionsFragment : MangaListFragment() {
 
 		override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 			menuInflater.inflate(R.menu.opt_suggestions, menu)
+			val groups = menu.addSubMenu("Recommendation type")
+			for (label in listOf("All", "Franchise", "Similarity")) {
+				groups.add(label).apply {
+					isCheckable = true
+					isChecked = viewModel.group.value == label
+					setOnMenuItemClickListener {
+						viewModel.group.value = label
+						requireActivity().invalidateOptionsMenu()
+						true
+					}
+				}
+			}
 			val ctx = requireContext()
 			val d = resources.displayMetrics.density
 			menu.findItem(R.id.action_preferred_genres).actionView = TextView(ctx).apply {
