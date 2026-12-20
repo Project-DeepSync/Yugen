@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><strong>Download</strong></a>
+  <a href="https://github.com/Project-DeepSync/Yugen/releases"><strong>Download</strong></a>
   |
   <a href="https://github.com/Project-DeepSync/Shinyomi"><strong>Desktop (ShinYomi)</strong></a>
   |
@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true"><img alt="Yugen release" src="https://img.shields.io/github/v/release/Arthurpendragon9876/DeepSync?filter=android-v*&include_prereleases&style=for-the-badge&logo=android&logoColor=white&label=Yugen"></a>
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Arthurpendragon9876/DeepSync/total?style=for-the-badge&logo=github&label=downloads"></a>
-  <a href="https://github.com/Arthurpendragon9876/DeepSync/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arthurpendragon9876/DeepSync?style=for-the-badge&logo=github"></a>
+  <a href="https://github.com/Project-DeepSync/Yugen/releases"><img alt="Yugen release" src="https://img.shields.io/github/v/release/Project-DeepSync/Yugen?style=for-the-badge&logo=android&logoColor=white&label=Yugen"></a>
+  <a href="https://github.com/Project-DeepSync/Yugen/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Project-DeepSync/Yugen/total?style=for-the-badge&logo=github&label=downloads"></a>
+  <a href="https://github.com/Project-DeepSync/Yugen/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Project-DeepSync/Yugen?style=for-the-badge&logo=github"></a>
   <a href="https://discord.gg/S2FkryU2zN"><img alt="Join the Discord" src="https://img.shields.io/badge/discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <a href="LICENSE"><img alt="GPLv3 license" src="https://img.shields.io/github/license/Arthurpendragon9876/DeepSync?style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="GPLv3 license" src="https://img.shields.io/github/license/Project-DeepSync/Yugen?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -34,10 +34,10 @@
 
 **Yugen** is the Android app of the DeepSync project. It is free and open source, and it does not include any content: sources come from extensions and repositories that you add yourself.
 
-| App | Platform | Status | Download |
+| App | Platform | Latest release | All releases |
 | --- | --- | --- | --- |
-| [**Yugen**](android) | Android | Beta (stable 0.1.0 is also available) | [Releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true) |
-| [**ShinYomi**](https://github.com/Project-DeepSync/Shinyomi) | Linux, Windows, macOS | Stable (0.1.0) | [Releases](https://github.com/Project-DeepSync/Shinyomi/releases) |
+| [**Yugen**](https://github.com/Project-DeepSync/Yugen) | Android | [![Latest Yugen release](https://img.shields.io/github/v/release/Project-DeepSync/Yugen?label=)](https://github.com/Project-DeepSync/Yugen/releases/latest) | [Releases](https://github.com/Project-DeepSync/Yugen/releases) |
+| [**ShinYomi**](https://github.com/Project-DeepSync/Shinyomi) | Linux, Windows, macOS | [![Latest ShinYomi release](https://img.shields.io/github/v/release/Project-DeepSync/Shinyomi?label=)](https://github.com/Project-DeepSync/Shinyomi/releases/latest) | [Releases](https://github.com/Project-DeepSync/Shinyomi/releases) |
 
 **The desktop apps moved.** Shinkai (Linux) and Yomi (Windows) are no longer developed here. They were merged into **ShinYomi**, a single Rust app with a repository of its own, which has both looks built in. Their old releases stay on this repository's Releases page.
 
@@ -99,7 +99,7 @@ Full details, features and the project structure are in [`android/README.md`](an
 
 ### Android (Yugen)
 
-1. Open the [Android releases](https://github.com/Arthurpendragon9876/DeepSync/releases?q=android-v&expanded=true) and download the newest `Yugen` APK. Releases marked **Pre-release** are betas.
+1. Open the [Android releases](https://github.com/Project-DeepSync/Yugen/releases) and download the newest `Yugen` APK. Releases marked **Pre-release** are betas.
 2. Install it on an Android 8.0+ device. Android may ask you to allow installs from your browser or file manager. That is normal for APKs downloaded outside the Play Store.
 3. Open **Explore > Manage**, add an extension repository, install the extensions you want and start reading.
 
@@ -115,9 +115,9 @@ Yugen and ShinYomi use different backup formats. Favourites, categories and hist
 
 <a href="https://www.star-history.com/?repos=Arthurpendragon9876%2FDeepSync&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Arthurpendragon9876/DeepSync&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Arthurpendragon9876/DeepSync&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Arthurpendragon9876/DeepSync&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Project-DeepSync/Yugen&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Project-DeepSync/Yugen&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Project-DeepSync/Yugen&type=Date" />
  </picture>
 </a>
 
