@@ -146,7 +146,7 @@ private fun CommunityFeedScreen(settings: AppSettings) {
 					Text("Community posts for ${mediaType.name.lowercase()} mode", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
 				}
 				FilledTonalIconButton(onClick = { cursor = ""; refresh++ }) {
-					Icon(painterResource(R.drawable.ic_refresh), "Refresh")
+					Icon(painterResource(R.drawable.ic_sync), "Refresh")
 				}
 			}
 
