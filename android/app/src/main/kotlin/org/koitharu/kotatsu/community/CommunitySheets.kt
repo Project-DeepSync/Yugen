@@ -40,6 +40,7 @@ fun CommunityDiscussionSheet(
 	currentTimestampSec: Int? = null,
 	passageBlockIndex: Int? = null,
 	passageExcerpt: String = "",
+	feedMediaType: CommunityMediaType? = null,
 ) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
@@ -106,7 +107,7 @@ fun CommunityDiscussionSheet(
 				more = false
 			}
 			if (activeTab == "Feed") {
-				val res = withContext(Dispatchers.IO) { api.getSocialFeed(cursor = cursor) }
+				val res = withContext(Dispatchers.IO) { api.getSocialFeed(cursor = cursor, mediaType = feedMediaType ?: target?.mediaType) }
 				entries.addAll(res.optJSONArray("items")?.rows().orEmpty())
 				cursor = res.optString("nextCursor")
 				more = cursor.isNotBlank()
@@ -421,7 +422,13 @@ fun CommunityDiscussionSheet(
 													if (bytes != null && bytes.isNotEmpty()) api.uploadImage(bytes, mime) else null
 												}
 												if (activeTab == "Feed") {
-													api.postSocial(draft, spoiler = spoiler, imageUrl = uploadedUrl, postKey = postKey)
+													api.postSocial(
+														draft,
+														spoiler = spoiler,
+														imageUrl = uploadedUrl,
+														postKey = postKey,
+														mediaType = feedMediaType ?: target?.mediaType ?: CommunityMediaType.NOVEL,
+													)
 												} else if (passageBlockIndex != null && uploadedUrl == null) {
 													api.postPassageComment(threadId, passageBlockIndex, draft, spoiler = spoiler)
 												} else {
@@ -519,7 +526,7 @@ private fun CommentCard(
 }
 
 @Composable
-private fun SocialPostCard(post: JSONObject, onReact: (String) -> Unit) {
+internal fun SocialPostCard(post: JSONObject, onReact: (String) -> Unit) {
 	val c = MaterialTheme.colorScheme
 	val author = post.optJSONObject("author")?.optString("pseudo").orEmpty().ifBlank { "Reader" }
 	val content = post.optJSONObject("content")

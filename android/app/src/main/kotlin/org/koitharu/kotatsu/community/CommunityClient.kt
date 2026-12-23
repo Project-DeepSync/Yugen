@@ -18,6 +18,7 @@ enum class CommunityMediaType(val apiValue: String) {
 	ANIME("ANIME"),
 	MANGA("MANGA"),
 	NOVEL("NOVEL"),
+	MOVIES("MOVIES"),
 }
 
 data class CommunitySession(
@@ -54,6 +55,19 @@ object CommunityPrefs {
 
 	fun existingGithubToken(context: Context): String? =
 		SecretStore(context.applicationContext).get("github_token")?.takeIf { it.isNotBlank() }
+
+	fun activeMediaType(settings: org.koitharu.kotatsu.core.prefs.AppSettings): CommunityMediaType =
+		when (settings.homeMode) {
+			org.koitharu.kotatsu.home.ui.model.HomeMode.MANGA -> CommunityMediaType.MANGA
+			org.koitharu.kotatsu.home.ui.model.HomeMode.NOVEL -> CommunityMediaType.NOVEL
+			org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME -> {
+				if (settings.streamingKind == org.koitharu.kotatsu.home.ui.model.StreamingKind.TV_MOVIES) {
+					CommunityMediaType.MOVIES
+				} else {
+					CommunityMediaType.ANIME
+				}
+			}
+		}
 
 	suspend fun loadSession(context: Context): CommunitySession? = withContext(Dispatchers.IO) {
 		val server = serverUrl(context)
@@ -255,13 +269,23 @@ class CommunityClient(
 		request("comments/$commentId", "DELETE")
 	}
 
-	fun getSocialFeed(cursor: String = "", limit: Int = 20): JSONObject {
-		val path = "social/feed?limit=$limit" + if (cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}"
+	fun getSocialFeed(cursor: String = "", limit: Int = 20, mediaType: CommunityMediaType? = null): JSONObject {
+		val base = "social/feed?limit=$limit" + if (cursor.isBlank()) "" else "&cursor=${Uri.encode(cursor)}"
+		val path = if (mediaType != null) "$base&mediaType=${mediaType.apiValue}" else base
 		return JSONObject(request(path, "GET"))
 	}
 
-	fun postSocial(text: String, spoiler: Boolean = false, imageUrl: String? = null, postKey: String? = null): JSONObject {
-		val payload = JSONObject().put("text", text.trim()).put("spoiler", spoiler)
+	fun postSocial(
+		text: String,
+		spoiler: Boolean = false,
+		imageUrl: String? = null,
+		postKey: String? = null,
+		mediaType: CommunityMediaType = CommunityMediaType.NOVEL,
+	): JSONObject {
+		val payload = JSONObject()
+			.put("text", text.trim())
+			.put("spoiler", spoiler)
+			.put("mediaType", mediaType.apiValue)
 		if (!imageUrl.isNullOrBlank()) payload.put("imageUrl", imageUrl)
 		return JSONObject(request("social/posts", "POST", payload, postKey))
 	}

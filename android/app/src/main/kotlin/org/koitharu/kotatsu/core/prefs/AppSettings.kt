@@ -172,11 +172,22 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			}
 			val raw = prefs.getString(KEY_NAV_MAIN, null)?.split(',')
 			val items = if (raw.isNullOrEmpty()) {
-				listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.HISTORY, NavItem.EXPLORE)
+				listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.COMMUNITY_FEED, NavItem.HISTORY, NavItem.EXPLORE)
 			} else {
-				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED || it == NavItem.SUGGESTIONS }.ifEmpty { listOf(NavItem.EXPLORE) }
+				val base = raw.mapNotNull { x -> NavItem.entries.find(x) }
+					.filterNot { it == NavItem.FEED || it == NavItem.UPDATED || it == NavItem.SUGGESTIONS }
+					.ifEmpty { listOf(NavItem.EXPLORE) }
+				if (NavItem.COMMUNITY_FEED in base) {
+					base
+				} else {
+					val mutable = base.toMutableList()
+					val favIdx = mutable.indexOf(NavItem.FAVORITES)
+					val insertAt = if (favIdx >= 0) favIdx + 1 else (mutable.size / 2)
+					mutable.add(insertAt.coerceIn(0, mutable.size), NavItem.COMMUNITY_FEED)
+					mutable
+				}
 			}
-			return items.take(4)
+			return items.take(5)
 		}
 		set(value) {
 			prefs.edit {
