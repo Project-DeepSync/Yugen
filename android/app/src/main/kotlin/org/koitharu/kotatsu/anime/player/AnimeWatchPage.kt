@@ -329,12 +329,26 @@ private fun TitleBlock(data: WatchPageData) {
 /** Some sources start the synopsis with "★★★★☆ 7.28"; that is a rating, so it moves to the rating chip. */
 private val RATING_PREFIX = Regex("""^[★☆]{1,5}\s*(\d+(?:[.,]\d+)?)\s*""")
 
+private fun cleanDescription(raw: String): String {
+	val noHtml = HtmlCompat.fromHtml(raw, HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
+	return noHtml
+		.replace(Regex("""!\[[^\]]*]\([^)]*\)"""), "")
+		.replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1")
+		.replace(Regex("""(?m)^\s*---+\s*$"""), "")
+		.replace(Regex("""\s*---+\s*###\s*"""), "\n\n")
+		.replace(Regex("""\s*###\s*"""), "\n\n")
+		.replace(Regex("""\*\*([^*]+)\*\*"""), "$1")
+		.replace(Regex("""\s*\*\s+"""), "\n• ")
+		.replace(Regex("""\n{3,}"""), "\n\n")
+		.trim()
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InfoCard(manga: Manga, episodeCount: Int) {
 	var expanded by rememberSaveable { mutableStateOf(false) }
 	val plain = remember(manga.description) {
-		manga.description?.let { HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim() }.orEmpty()
+		manga.description?.let(::cleanDescription).orEmpty()
 	}
 	val match = remember(plain) { RATING_PREFIX.find(plain) }
 	val synopsis = remember(plain, match) { if (match != null) plain.removeRange(match.range).trim() else plain }
