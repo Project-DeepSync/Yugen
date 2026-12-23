@@ -257,11 +257,11 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		val out = ArrayList<FloatingNavBarItem>(sourceItems.size.coerceAtMost(maxRenderedItems))
 		for (item in sourceItems) {
 			if (item.id in hiddenIds) continue
-			val isPostOverride = item.id == R.id.nav_explore && exploreAsPost
+			val isPostOverride = item.id == org.koitharu.kotatsu.R.id.nav_explore && exploreAsPost
 			out += FloatingNavBarItem(
 				id = item.id,
-				titleRes = if (isPostOverride) R.string.post else item.title,
-				icon = if (isPostOverride) R.drawable.ic_add_circle else item.icon,
+				titleRes = if (isPostOverride) org.koitharu.kotatsu.R.string.post else item.title,
+				icon = if (isPostOverride) org.koitharu.kotatsu.R.drawable.ic_add_circle else item.icon,
 				badgeCount = badgeCounts[item.id] ?: 0,
 			)
 			if (out.size >= maxRenderedItems) break
