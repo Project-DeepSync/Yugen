@@ -13,6 +13,9 @@ Changes since [0.1.7](https://github.com/Project-DeepSync/Yugen/releases/tag/and
 
 ### Added
 
+- **Manga page translation & TTS (`PageAssistance` / `PageLens`).** Translate manga speech bubbles directly in the reader using on-device ML Kit text recognition (Latin, Japanese, Chinese, Korean, Devanagari) or optional Google Lens OCR, with automatic source detection, reading-layout support, rendered bubble overlays, and a quick **Show original** toggle. Also adds **Read aloud (TTS)** for manga pages.
+- **Anime player settings redesign.** New tabbed settings interface with a live interactive **Player preview** (`Yugen`, `Kototoro`, `Simple`, and `Getsu` styles), customizable top and bottom player control bars, live **Caption** subtitle preview, **Audio boost**, and audio/subtitle language preferences.
+- **Episode artwork & thumbnails.** Added episode thumbnail and artwork loading support for anime episodes.
 - **Yugen Community & global server.** Connected to the dedicated community backend (`yugen-community.onrender.com`) with **GitHub** (reusing your existing GitHub login) and **Email** sign-in, GitHub/custom profile avatars, and image uploads in comments and posts.
 - **Mode-isolated Community Feed.** Added **Community Feed** to **Explore** sub-tabs with separate feeds for **Anime**, **Manga**, **Novel**, and **Movies**. Includes pull-to-refresh, a **Post (+)** navigation action while viewing the feed, an emoji reaction picker, like/dislike voting, and threaded post replies.
 - **Novel Realm features.**
@@ -21,15 +24,17 @@ Changes since [0.1.7](https://github.com/Project-DeepSync/Yugen/releases/tag/and
 - **Anime & Manga discussion controls.**
   - **Anime:** toggles in player settings for **Comments** and **Notes**, plus Episode Comments on the watch page.
   - **Manga:** **Floating comments button** toggle in quick settings (enabled by default), positioned above the docked toolbar.
-- **Reader assistance & tracker export.** Added **Page Assistance** / **Page Lens** controls in the manga reader, episode artwork/thumbnail support, and **Export tracker library** (`LibraryExportDialog`).
-- **Backup, migration & library updates.** Backup & restore support for **Kototoro/Usagi** (restore and export), backup restore progress previews, source migration identity matching, library visibility/filter improvements, AniList/Discover tag support, and database migration (v40 → v41).
+- **Backup, tracker export & library updates.**
+  - **Restore from Kototoro/Usagi** and **Export for Kototoro / Usagi**, plus restore progress previews.
+  - **Export tracker library** (`LibraryExportDialog`), AniList & Discover tag filtering, source migration identity matching, library visibility/filter improvements, and database migration (v40 → v41).
 
 ### Changed
 
+- **Novel & Reader TTS.** Improved TTS playback reliability with automatic speech recovery (`recoverSpeech`) and better batch/progress tracking to prevent stalling.
 - **Feed persistence & `Post (+)` navigation.** **Community Feed** selection persists across app restarts, and the bottom **Explore** pill switches to **Post (+)** whenever the feed is active (including when switching tabs and returning).
 - **Faster comment & feed interactions.** Single-call thread resolution (`includeComments`) speeds up loading, and reactions, votes, and replies update optimistically in place without triggering the pull-to-refresh spinner.
 - **Streamlined Community sign-in.** Restyled the Community login UI, pre-configured the community server URL, and removed the Google sign-in option.
-- **Suggestions, updates, audio & WebDAV.** Refined suggestions, tracker updates quick filtering, anime player controls/skip times, and WebDAV connection/sign-in checks.
+- **Suggestions, updates & WebDAV.** Refined suggestions, tracker updates quick filtering, episode selection, and WebDAV connection/sign-in checks.
 
 ### Fixed
 
