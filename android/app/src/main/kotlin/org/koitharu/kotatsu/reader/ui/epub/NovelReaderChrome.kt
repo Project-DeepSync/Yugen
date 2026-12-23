@@ -480,7 +480,7 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 			}
 			ReaderSurfaceColors { NovelBottomBarSurface(state, layout) }
 		}
-		val showComments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", false)
+		val showComments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", true)
         if (showComments && !showSettings) {
             DisposableEffect(Unit) { onDispose { state.setRegion("comments", null) } }
             Surface(
@@ -1292,7 +1292,7 @@ private fun MorePage(
 	ToggleRow("Enable select text", settings.isEpubTextSelectionEnabled, "Long-press to select. A word gives Dictionary; any text gives Highlight and Exclude. Turn off to avoid accidental selections") {
 		settings.isEpubTextSelectionEnabled = it; refresh()
 	}
-	var comments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", false)
+	var comments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", true)
     ToggleRow("Comments floating icon", comments, "Show chapter comments on the left when Listen is visible") { comments = it }
     ToggleRow("TTS floating icon", settings.isEpubTtsEnabled, "Show the round Listen button above the bar") {
 		settings.isEpubTtsEnabled = it

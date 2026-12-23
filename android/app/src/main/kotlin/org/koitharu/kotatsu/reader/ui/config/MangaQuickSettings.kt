@@ -194,7 +194,7 @@ private fun MangaQuickSettingsContent(
     var upscale by rememberBooleanPref(AppSettings.KEY_READER_UPSCALE, false)
     var optimize by rememberBooleanPref(AppSettings.KEY_READER_OPTIMIZE, false)
     var rotateWide by rememberBooleanPref(AppSettings.KEY_READER_ROTATE_WIDE, false)
-    var mangaCommentsButton by rememberBooleanPref("manga_comments_button", false)
+    var mangaCommentsButton by rememberBooleanPref("manga_comments_button", true)
 
     // StateFlow observations from ViewModel and OrientationHelper flow
     val isBookmarkAdded by viewModel.isBookmarkAdded.collectAsState()

@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
@@ -175,6 +177,8 @@ class ReaderActivity :
     private var mangaCommentsOpen by mutableStateOf(false)
     private var isMangaReader by mutableStateOf(false)
     private var mangaTarget by mutableStateOf<org.koitharu.kotatsu.community.CommunityTarget?>(null)
+    private var commentsFabBottomPx by mutableStateOf(0)
+    private var commentsFabBounds: androidx.compose.ui.geometry.Rect? = null
     private var quickSettingsOverlay: ComposeView? = null
     private val quickSettingsBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -407,9 +411,16 @@ class ReaderActivity :
             isClickable = false
             setContent {
                 DropSauceTheme {
+                    val density = androidx.compose.ui.platform.LocalDensity.current
                     Box(Modifier.fillMaxSize()) {
-                        val showCommentsFab by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("manga_comments_button", false)
+                        val showCommentsFab by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("manga_comments_button", true)
                         if (isMangaReader && mangaUiVisible && showCommentsFab && !quickSettingsVisible) {
+                            androidx.compose.runtime.DisposableEffect(Unit) {
+                                onDispose { commentsFabBounds = null }
+                            }
+                            val bottomPadding = with(density) {
+                                (if (commentsFabBottomPx > 0) commentsFabBottomPx else (112 * resources.displayMetrics.density).toInt()).toDp()
+                            }
                             androidx.compose.material3.Surface(
                                 onClick = { mangaCommentsOpen = true },
                                 shape = androidx.compose.foundation.shape.CircleShape,
@@ -417,8 +428,11 @@ class ReaderActivity :
                                 shadowElevation = 6.dp,
                                 modifier = Modifier
                                     .align(androidx.compose.ui.Alignment.BottomEnd)
-                                    .padding(end = 16.dp, bottom = 84.dp)
-                                    .size(52.dp),
+                                    .padding(end = 16.dp, bottom = bottomPadding)
+                                    .size(52.dp)
+                                    .onGloballyPositioned {
+                                        commentsFabBounds = it.boundsInWindow()
+                                    },
                             ) {
                                 Box(
                                     Modifier.fillMaxSize(),
@@ -454,6 +468,19 @@ class ReaderActivity :
         // The panel sits right above the dock, so follow it when it moves (rotation, insets)
         viewBinding.toolbarDocked?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (quickSettingsVisible) updateQuickSettingsPosition()
+            updateCommentsFabPosition()
+        }
+    }
+
+    private fun updateCommentsFabPosition() {
+        val dock = viewBinding.toolbarDocked
+        val gap = resources.getDimensionPixelSize(R.dimen.margin_normal)
+        commentsFabBottomPx = if (dock != null && viewBinding.root.height > 0 && dock.top > 0) {
+            (viewBinding.root.height - dock.top) + gap
+        } else {
+            val navBar = ViewCompat.getRootWindowInsets(viewBinding.root)
+                ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+            navBar + gap
         }
     }
 
@@ -760,6 +787,8 @@ class ReaderActivity :
             viewBinding.appbarTop.hasGlobalPoint(rawX, rawY) ||
             viewBinding.toolbarDocked?.hasGlobalPoint(rawX, rawY) == true ||
             (quickSettingsVisible && quickSettingsOverlay?.hasGlobalPoint(rawX, rawY) == true) ||
+            mangaCommentsOpen ||
+            (isMangaReader && mangaUiVisible && commentsFabBounds?.contains(androidx.compose.ui.geometry.Offset(rawX.toFloat(), rawY.toFloat())) == true) ||
             novelChrome.isOnChrome(rawX, rawY)
         ) {
             false
