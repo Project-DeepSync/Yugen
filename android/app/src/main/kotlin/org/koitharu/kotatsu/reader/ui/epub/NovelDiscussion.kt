@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.reader.ui.epub
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -394,7 +395,7 @@ internal fun PassageFloatingToolbar(
 	Box(
 		modifier = Modifier
 			.fillMaxSize()
-			.androidx.compose.foundation.clickable(
+			.clickable(
 				interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
 				indication = null,
 				onClick = onDismiss,
@@ -454,7 +455,7 @@ internal fun PassageFloatingToolbar(
 							},
 							modifier = Modifier.size(38.dp),
 						) {
-							Icon(painterResource(R.drawable.ic_copy), "Copy", tint = c.onSurface, modifier = Modifier.size(20.dp))
+							Icon(painterResource(R.drawable.ic_content_copy), "Copy", tint = c.onSurface, modifier = Modifier.size(20.dp))
 						}
 						IconButton(
 							onClick = {
@@ -474,7 +475,7 @@ internal fun PassageFloatingToolbar(
 							},
 							modifier = Modifier.size(38.dp),
 						) {
-							Icon(painterResource(R.drawable.ic_highlight), "Highlight", tint = c.onSurface, modifier = Modifier.size(20.dp))
+							Icon(painterResource(R.drawable.ic_ink_highlighter), "Highlight", tint = c.onSurface, modifier = Modifier.size(20.dp))
 						}
 					}
 					Row(
