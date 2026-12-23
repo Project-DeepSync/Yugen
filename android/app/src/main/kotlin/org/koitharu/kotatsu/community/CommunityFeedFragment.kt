@@ -236,7 +236,7 @@ internal fun CommunityFeedScreen(
 	}
 
 	val bottomDp = with(density) { bottomInsetPx.toDp() }
-	val fabBottomDp = bottomDp + 72.dp
+	val fabBottomDp = bottomDp + 12.dp
 
 	Box(modifier = Modifier.fillMaxSize()) {
 		androidx.compose.material3.pulltorefresh.PullToRefreshBox(
