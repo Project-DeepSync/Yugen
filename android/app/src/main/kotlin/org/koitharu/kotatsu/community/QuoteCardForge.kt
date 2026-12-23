@@ -45,7 +45,19 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
+import android.graphics.BitmapFactory
+import android.graphics.Rect
+import android.graphics.RectF
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import java.net.URL
 import java.io.File
+import android.graphics.BitmapFactory
+import android.graphics.Rect
+import android.graphics.RectF
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import java.net.URL
 import java.io.FileOutputStream
 
 enum class QuoteTemplate(val label: String) {
@@ -58,6 +70,7 @@ enum class QuoteTemplate(val label: String) {
 }
 
 enum class QuoteBackdrop(val label: String, val startHex: Int, val endHex: Int, val textHex: Int, val mutedHex: Int) {
+	COVER("Cover", 0xFF141821.toInt(), 0xFF1F2736.toInt(), 0xFFF8FAFC.toInt(), 0xFFCBD5E1.toInt()),
 	PAPER("Paper", 0xFFF7F4EC.toInt(), 0xFFEDE6D6.toInt(), 0xFF1F1B16.toInt(), 0xFF6B6257.toInt()),
 	INK("Ink", 0xFF12141A.toInt(), 0xFF1D2230.toInt(), 0xFFF3F4F6.toInt(), 0xFFA1A8B8.toInt()),
 	SUNSET("Sunset", 0xFF3D1C2E.toInt(), 0xFF8C3B32.toInt(), 0xFFFFF5EE.toInt(), 0xFFE6C5B8.toInt()),
@@ -77,7 +90,7 @@ data class QuoteCardDraft(
 	val source: String = "",
 	val workKey: String = "",
 	val template: QuoteTemplate = QuoteTemplate.CLASSIC,
-	val backdrop: QuoteBackdrop = QuoteBackdrop.PAPER,
+	val backdrop: QuoteBackdrop = QuoteBackdrop.COVER,
 	val serifFont: Boolean = true,
 	val italic: Boolean = false,
 	val align: String = "LEFT",
@@ -90,20 +103,24 @@ fun QuoteCardPreview(
 	draft: QuoteCardDraft,
 	modifier: Modifier = Modifier,
 ) {
-	val bgColors = when (draft.template) {
-		QuoteTemplate.MIDNIGHT -> listOf(Color(0xFF0D1117), Color(0xFF1A2233))
-		QuoteTemplate.PARCHMENT -> listOf(Color(0xFFF6EFE0), Color(0xFFEBDDC3))
-		QuoteTemplate.AURORA -> listOf(Color(0xFF112031), Color(0xFF2B4C65))
+	val showCover = draft.backdrop == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()
+	val bgColors = when {
+		showCover -> listOf(Color(0xFF141821), Color(0xFF1F2736))
+		draft.template == QuoteTemplate.MIDNIGHT -> listOf(Color(0xFF0D1117), Color(0xFF1A2233))
+		draft.template == QuoteTemplate.PARCHMENT -> listOf(Color(0xFFF6EFE0), Color(0xFFEBDDC3))
+		draft.template == QuoteTemplate.AURORA -> listOf(Color(0xFF112031), Color(0xFF2B4C65))
 		else -> listOf(Color(draft.backdrop.startHex), Color(draft.backdrop.endHex))
 	}
-	val textColor = when (draft.template) {
-		QuoteTemplate.MIDNIGHT, QuoteTemplate.AURORA -> Color(0xFFF8FAFC)
-		QuoteTemplate.PARCHMENT -> Color(0xFF231D15)
+	val textColor = when {
+		showCover -> Color(0xFFF8FAFC)
+		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> Color(0xFFF8FAFC)
+		draft.template == QuoteTemplate.PARCHMENT -> Color(0xFF231D15)
 		else -> Color(draft.backdrop.textHex)
 	}
-	val mutedColor = when (draft.template) {
-		QuoteTemplate.MIDNIGHT, QuoteTemplate.AURORA -> Color(0xFFCBD5E1)
-		QuoteTemplate.PARCHMENT -> Color(0xFF6E604E)
+	val mutedColor = when {
+		showCover -> Color(0xFFCBD5E1)
+		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> Color(0xFFCBD5E1)
+		draft.template == QuoteTemplate.PARCHMENT -> Color(0xFF6E604E)
 		else -> Color(draft.backdrop.mutedHex)
 	}
 	val textAlign = when (draft.align) {
@@ -124,10 +141,30 @@ fun QuoteCardPreview(
 	) {
 		Box(
 			modifier = Modifier
-				.background(Brush.linearGradient(bgColors))
-				.padding(horizontal = 24.dp, vertical = 22.dp),
+				.fillMaxWidth()
+				.background(Brush.linearGradient(bgColors)),
 		) {
-			Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+			if (showCover) {
+				AsyncImage(
+					model = draft.coverUrl,
+					contentDescription = null,
+					contentScale = ContentScale.Crop,
+					modifier = Modifier.matchParentSize(),
+				)
+				Box(
+					modifier = Modifier
+						.matchParentSize()
+						.background(
+							Brush.verticalGradient(
+								listOf(Color.Black.copy(alpha = 0.52f), Color.Black.copy(alpha = 0.74f)),
+							),
+						),
+				)
+			}
+			Column(
+				modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
+				verticalArrangement = Arrangement.spacedBy(14.dp),
+			) {
 				if (draft.template == QuoteTemplate.CLASSIC || draft.template == QuoteTemplate.PARCHMENT) {
 					Text(
 						"“",
@@ -276,7 +313,16 @@ fun QuoteCardForgeSheet(
 							shape = CircleShape,
 							border = BorderStroke(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outlineVariant),
 						) {
-							Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(bd.startHex), Color(bd.endHex)))))
+							if (bd == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
+								AsyncImage(
+									model = draft.coverUrl,
+									contentDescription = "Cover",
+									contentScale = ContentScale.Crop,
+									modifier = Modifier.fillMaxSize(),
+								)
+							} else {
+								Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(bd.startHex), Color(bd.endHex)))))
+							}
 						}
 					}
 				}
@@ -338,7 +384,7 @@ fun QuoteCardForgeSheet(
 			item {
 				Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
 					OutlinedButton(
-						onClick = { shareQuoteCardImage(context, draft) },
+						onClick = { scope.launch { shareQuoteCardImage(context, draft) } },
 						modifier = Modifier.weight(1f),
 						enabled = draft.quotedText.isNotBlank(),
 					) {
@@ -438,7 +484,7 @@ fun QuoteCardGallerySheet(onDismiss: () -> Unit) {
 					Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 						QuoteCardPreview(draft)
 						Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-							TextButton(onClick = { shareQuoteCardImage(context, draft) }) { Text("Share PNG") }
+							TextButton(onClick = { scope.launch { shareQuoteCardImage(context, draft) } }) { Text("Share PNG") }
 							TextButton(onClick = {
 								scope.launch {
 									val session = CommunityPrefs.loadSession(context) ?: return@launch
@@ -458,7 +504,10 @@ fun QuoteCardGallerySheet(onDismiss: () -> Unit) {
 
 fun quoteDraftFromJson(obj: JSONObject): QuoteCardDraft {
 	val tpl = runCatching { QuoteTemplate.valueOf(obj.optString("template", "CLASSIC")) }.getOrDefault(QuoteTemplate.CLASSIC)
-	val bd = runCatching { QuoteBackdrop.valueOf(obj.optString("backdrop", "PAPER")) }.getOrDefault(QuoteBackdrop.PAPER)
+	val rawBackdrop = obj.optString("backdrop", "COVER")
+	val bd = if (rawBackdrop == "AUTO") QuoteBackdrop.COVER else {
+		runCatching { QuoteBackdrop.valueOf(rawBackdrop) }.getOrDefault(QuoteBackdrop.COVER)
+	}
 	return QuoteCardDraft(
 		quotedText = obj.optString("quotedText"),
 		workTitle = obj.optString("workTitle"),
@@ -476,39 +525,66 @@ fun quoteDraftFromJson(obj: JSONObject): QuoteCardDraft {
 	)
 }
 
-fun shareQuoteCardImage(context: Context, draft: QuoteCardDraft) {
+suspend fun shareQuoteCardImage(context: Context, draft: QuoteCardDraft) {
 	val width = 1080
 	val height = 1350
+	val coverBmp = if (draft.backdrop == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
+		withContext(Dispatchers.IO) {
+			runCatching {
+				URL(draft.coverUrl).openStream().use { BitmapFactory.decodeStream(it) }
+			}.getOrNull()
+		}
+	} else null
+
 	val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
 	val canvas = Canvas(bitmap)
 
-	val startColor = when (draft.template) {
-		QuoteTemplate.MIDNIGHT -> 0xFF0D1117.toInt()
-		QuoteTemplate.PARCHMENT -> 0xFFF6EFE0.toInt()
-		QuoteTemplate.AURORA -> 0xFF112031.toInt()
+	val showCover = coverBmp != null
+	val startColor = when {
+		showCover -> 0xFF141821.toInt()
+		draft.template == QuoteTemplate.MIDNIGHT -> 0xFF0D1117.toInt()
+		draft.template == QuoteTemplate.PARCHMENT -> 0xFFF6EFE0.toInt()
+		draft.template == QuoteTemplate.AURORA -> 0xFF112031.toInt()
 		else -> draft.backdrop.startHex
 	}
-	val endColor = when (draft.template) {
-		QuoteTemplate.MIDNIGHT -> 0xFF1A2233.toInt()
-		QuoteTemplate.PARCHMENT -> 0xFFEBDDC3.toInt()
-		QuoteTemplate.AURORA -> 0xFF2B4C65.toInt()
+	val endColor = when {
+		showCover -> 0xFF1F2736.toInt()
+		draft.template == QuoteTemplate.MIDNIGHT -> 0xFF1A2233.toInt()
+		draft.template == QuoteTemplate.PARCHMENT -> 0xFFEBDDC3.toInt()
+		draft.template == QuoteTemplate.AURORA -> 0xFF2B4C65.toInt()
 		else -> draft.backdrop.endHex
 	}
-	val textColor = when (draft.template) {
-		QuoteTemplate.MIDNIGHT, QuoteTemplate.AURORA -> 0xFFF8FAFC.toInt()
-		QuoteTemplate.PARCHMENT -> 0xFF231D15.toInt()
+	val textColor = when {
+		showCover -> 0xFFF8FAFC.toInt()
+		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> 0xFFF8FAFC.toInt()
+		draft.template == QuoteTemplate.PARCHMENT -> 0xFF231D15.toInt()
 		else -> draft.backdrop.textHex
 	}
-	val mutedColor = when (draft.template) {
-		QuoteTemplate.MIDNIGHT, QuoteTemplate.AURORA -> 0xFFCBD5E1.toInt()
-		QuoteTemplate.PARCHMENT -> 0xFF6E604E.toInt()
+	val mutedColor = when {
+		showCover -> 0xFFCBD5E1.toInt()
+		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> 0xFFCBD5E1.toInt()
+		draft.template == QuoteTemplate.PARCHMENT -> 0xFF6E604E.toInt()
 		else -> draft.backdrop.mutedHex
 	}
 
-	val bgPaint = Paint().apply {
-		shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), startColor, endColor, Shader.TileMode.CLAMP)
+	if (coverBmp != null) {
+		val scale = maxOf(width.toFloat() / coverBmp.width, height.toFloat() / coverBmp.height)
+		val dw = coverBmp.width * scale
+		val dh = coverBmp.height * scale
+		val left = (width - dw) / 2f
+		val top = (height - dh) / 2f
+		canvas.drawBitmap(coverBmp, Rect(0, 0, coverBmp.width, coverBmp.height), RectF(left, top, left + dw, top + dh), null)
+		coverBmp.recycle()
+		val scrimPaint = Paint().apply {
+			shader = LinearGradient(0f, 0f, 0f, height.toFloat(), 0x85000000.toInt(), 0xBD000000.toInt(), Shader.TileMode.CLAMP)
+		}
+		canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrimPaint)
+	} else {
+		val bgPaint = Paint().apply {
+			shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), startColor, endColor, Shader.TileMode.CLAMP)
+		}
+		canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 	}
-	canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
 	val baseFamily = if (draft.serifFont) Typeface.SERIF else Typeface.SANS_SERIF
 	val typeface = Typeface.create(baseFamily, if (draft.italic) Typeface.ITALIC else Typeface.NORMAL)
