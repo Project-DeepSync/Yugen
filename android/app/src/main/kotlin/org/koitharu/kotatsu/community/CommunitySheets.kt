@@ -110,9 +110,18 @@ fun CommunityDiscussionSheet(
 				more = cursor.isNotBlank()
 			} else if (target != null) {
 				if (threadId == 0L) {
-					val resolved = withContext(Dispatchers.IO) { api.resolveThread(target) }
+					val resolved = withContext(Dispatchers.IO) {
+						api.resolveThread(target, includeComments = activeTab == "Comments")
+					}
 					threadId = resolved.optLong("threadId")
 					workId = resolved.optLong("workId")
+					val embeddedComments = resolved.optJSONObject("comments")
+					if (activeTab == "Comments" && embeddedComments != null) {
+						total = embeddedComments.optInt("totalElements")
+						entries.addAll(embeddedComments.optJSONArray("content")?.rows().orEmpty())
+						more = entries.size < total
+						return@attempt
+					}
 				}
 				if (activeTab == "Comments" && threadId > 0L) {
 					val res = withContext(Dispatchers.IO) { api.getComments(threadId, page = page) }
@@ -414,9 +423,7 @@ private fun CommentCard(
 	Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh) {
 		Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Surface(Modifier.size(32.dp), shape = CircleShape, color = c.primaryContainer) {
-					Box(contentAlignment = Alignment.Center) { Text(name.take(1).uppercase(), fontWeight = FontWeight.Bold) }
-				}
+				AvatarBadge(name = name, avatarUrl = comment.optString("avatarUrl"), sizeDp = 32)
 				Text(name, Modifier.weight(1f), color = c.primary, fontWeight = FontWeight.SemiBold)
 				val ts = comment.optInt("timestampSec", -1)
 				if (ts >= 0) {
@@ -475,9 +482,8 @@ private fun SocialPostCard(post: JSONObject, onReact: (String) -> Unit) {
 	Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh) {
 		Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				Surface(Modifier.size(30.dp), shape = CircleShape, color = c.primaryContainer) {
-					Box(contentAlignment = Alignment.Center) { Text(author.take(1).uppercase(), fontWeight = FontWeight.Bold) }
-				}
+				val authorAvatar = post.optJSONObject("author")?.optString("avatarUrl").orEmpty()
+				AvatarBadge(name = author, avatarUrl = authorAvatar, sizeDp = 30)
 				Text(author, color = c.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
 				Text(post.optString("createdAt").take(10), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
 			}
@@ -521,6 +527,26 @@ private fun ReviewCard(review: JSONObject) {
 				Text("${"★".repeat(rating)}${"☆".repeat(5 - rating)}", color = c.primary)
 			}
 			Text(review.optString("body"))
+		}
+	}
+}
+
+@Composable
+internal fun AvatarBadge(name: String, avatarUrl: String, sizeDp: Int = 36) {
+	val c = MaterialTheme.colorScheme
+	val context = LocalContext.current
+	Surface(Modifier.size(sizeDp.dp), shape = CircleShape, color = c.primaryContainer) {
+		if (avatarUrl.isNotBlank()) {
+			AsyncImage(
+				model = resolveMediaUrl(context, avatarUrl),
+				contentDescription = name,
+				contentScale = ContentScale.Crop,
+				modifier = Modifier.fillMaxSize().clip(CircleShape),
+			)
+		} else {
+			Box(contentAlignment = Alignment.Center) {
+				Text(name.take(1).uppercase(), fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
+			}
 		}
 	}
 }

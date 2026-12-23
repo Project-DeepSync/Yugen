@@ -25,6 +25,7 @@ data class CommunitySession(
 	val name: String,
 	val token: String,
 	val provider: String = "email",
+	val avatarUrl: String = "",
 )
 
 data class CommunityTarget(
@@ -66,6 +67,7 @@ object CommunityPrefs {
 			name = obj.optString("name").ifBlank { "Reader" },
 			token = token,
 			provider = obj.optString("provider").ifBlank { "email" },
+			avatarUrl = obj.optString("avatarUrl"),
 		)
 	}
 
@@ -75,6 +77,7 @@ object CommunityPrefs {
 			.put("name", session.name)
 			.put("token", session.token)
 			.put("provider", session.provider)
+			.put("avatarUrl", session.avatarUrl)
 		SecretStore(context.applicationContext).set(ACCOUNT_KEY, data.toString())
 	}
 
@@ -97,9 +100,13 @@ class CommunityClient(
 	private val server: String,
 	private val token: String = "",
 ) {
-	private val client: OkHttpClient by lazy {
-		OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false).build()
+	companion object {
+		private val sharedClient: OkHttpClient by lazy {
+			OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false).build()
+		}
 	}
+
+	private val client: OkHttpClient get() = sharedClient
 
 	fun request(
 		path: String,
@@ -141,7 +148,8 @@ class CommunityClient(
 
 	fun loginEmail(email: String, password: String): CommunitySession {
 		val res = JSONObject(request("auth/login", "POST", JSONObject().put("email", email.trim()).put("password", password)))
-		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "email")
+		val avatar = res.optJSONObject("user")?.optString("avatarUrl").orEmpty()
+		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "email", avatar)
 	}
 
 	fun registerEmail(email: String, password: String, pseudo: String): CommunitySession {
@@ -150,20 +158,30 @@ class CommunityClient(
 			.put("password", password)
 			.put("pseudo", pseudo.trim())
 		val res = JSONObject(request("auth/register", "POST", payload))
-		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "email")
+		val avatar = res.optJSONObject("user")?.optString("avatarUrl").orEmpty()
+		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "email", avatar)
 	}
 
 	fun loginGoogleToken(idToken: String): CommunitySession {
 		val res = JSONObject(request("auth/google", "POST", JSONObject().put("idToken", idToken)))
-		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "google")
+		val avatar = res.optJSONObject("user")?.optString("avatarUrl").orEmpty()
+		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "google", avatar)
 	}
 
 	fun loginGitHubToken(accessToken: String): CommunitySession {
 		val res = JSONObject(request("auth/github", "POST", JSONObject().put("accessToken", accessToken)))
-		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "github")
+		val avatar = res.optJSONObject("user")?.optString("avatarUrl").orEmpty()
+		return CommunitySession(server, res.optString("pseudo", "Reader"), res.getString("token"), "github", avatar)
 	}
 
-	fun resolveThread(target: CommunityTarget): JSONObject {
+	fun updateProfile(pseudo: String? = null, avatarUrl: String? = null): JSONObject {
+		val payload = JSONObject()
+		if (pseudo != null) payload.put("pseudo", pseudo)
+		if (avatarUrl != null) payload.put("avatarUrl", avatarUrl)
+		return JSONObject(request("users/me", "PATCH", payload))
+	}
+
+	fun resolveThread(target: CommunityTarget, includeComments: Boolean = false, size: Int = 20): JSONObject {
 		val payload = JSONObject()
 			.put("mediaType", target.mediaType.apiValue)
 			.put("source", target.source)
@@ -173,6 +191,8 @@ class CommunityClient(
 			.put("publicUrl", target.publicUrl)
 			.put("chapterKey", target.chapterKey)
 			.put("chapterTitle", target.chapterTitle)
+			.put("includeComments", includeComments)
+			.put("size", size)
 		target.chapterNumber?.let { payload.put("chapterNumber", it) }
 		return JSONObject(request("threads/resolve", "POST", payload))
 	}

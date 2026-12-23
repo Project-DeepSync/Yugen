@@ -15,12 +15,13 @@ class CommunityAuthActivity : AppCompatActivity() {
 		val token = uri?.getQueryParameter("token").orEmpty()
 		val pseudo = uri?.getQueryParameter("pseudo").orEmpty().ifBlank { "Reader" }
 		val provider = uri?.getQueryParameter("provider").orEmpty().ifBlank { "oauth" }
+		val avatarUrl = uri?.getQueryParameter("avatarUrl").orEmpty()
 		if (token.isNotBlank()) {
 			val server = CommunityPrefs.serverUrl(this)
 			lifecycleScope.launch {
 				CommunityPrefs.saveSession(
 					this@CommunityAuthActivity,
-					CommunitySession(server = server, name = pseudo, token = token, provider = provider),
+					CommunitySession(server = server, name = pseudo, token = token, provider = provider, avatarUrl = avatarUrl),
 				)
 				Toast.makeText(this@CommunityAuthActivity, "Signed in as $pseudo ($provider)", Toast.LENGTH_SHORT).show()
 				finish()

@@ -1,14 +1,20 @@
 package org.koitharu.kotatsu.reader.ui.epub
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -16,11 +22,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.community.AvatarBadge
 import org.koitharu.kotatsu.community.CommunityClient
 import org.koitharu.kotatsu.community.CommunityDiscussionSheet
 import org.koitharu.kotatsu.community.CommunityError
@@ -38,6 +46,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 	var server by remember { mutableStateOf(CommunityPrefs.serverUrl(context)) }
 	var account by remember { mutableStateOf("") }
 	var provider by remember { mutableStateOf("") }
+	var avatarUrl by remember { mutableStateOf("") }
 	var open by remember { mutableStateOf(false) }
 	var openFeed by remember { mutableStateOf(false) }
 	var openQuotes by remember { mutableStateOf(false) }
@@ -46,6 +55,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 		val session = CommunityPrefs.loadSession(context)
 		account = session?.name.orEmpty()
 		provider = session?.provider.orEmpty()
+		avatarUrl = session?.avatarUrl.orEmpty()
 	}
 
 	SettingsItem(
@@ -76,6 +86,35 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 	var error by remember { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
 	val c = MaterialTheme.colorScheme
+	val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+		if (uri == null) return@rememberLauncherForActivityResult
+		busy = true
+		error = ""
+		scope.launch {
+			try {
+				val session = CommunityPrefs.loadSession(context)
+				if (session != null) {
+					val updatedUrl = withContext(Dispatchers.IO) {
+						val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+						val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+							?: throw CommunityError("Could not read selected image.")
+						val api = CommunityClient(session.server, session.token)
+						val uploaded = api.uploadImage(bytes, mime)
+						val userObj = api.updateProfile(avatarUrl = uploaded)
+						userObj.optString("avatarUrl", uploaded)
+					}
+					CommunityPrefs.saveSession(context, session.copy(avatarUrl = updatedUrl))
+					avatarUrl = updatedUrl
+				}
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				error = e.message ?: "Failed to update profile picture."
+			} finally {
+				busy = false
+			}
+		}
+	}
 
 	ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
 		LazyColumn(
@@ -94,13 +133,17 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 						verticalAlignment = Alignment.CenterVertically,
 						horizontalArrangement = Arrangement.spacedBy(14.dp),
 					) {
-						Surface(shape = RoundedCornerShape(16.dp), color = c.primaryContainer) {
-							Icon(
-								painterResource(R.drawable.ic_novel_comments),
-								null,
-								Modifier.padding(12.dp).size(26.dp),
-								tint = c.onPrimaryContainer,
-							)
+						if (account.isNotBlank()) {
+							AvatarBadge(name = account, avatarUrl = avatarUrl, sizeDp = 48)
+						} else {
+							Surface(shape = RoundedCornerShape(16.dp), color = c.primaryContainer) {
+								Icon(
+									painterResource(R.drawable.ic_novel_comments),
+									null,
+									Modifier.padding(12.dp).size(26.dp),
+									tint = c.onPrimaryContainer,
+								)
+							}
 						}
 						Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 							Text("Yugen Community", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -121,6 +164,8 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 			if (account.isNotBlank()) {
 				item {
 					Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+						if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+						if (error.isNotEmpty()) Text(error, color = c.error, style = MaterialTheme.typography.bodySmall)
 						Button(
 							onClick = { open = false; openFeed = true },
 							modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -131,12 +176,19 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 							modifier = Modifier.fillMaxWidth().height(50.dp),
 							shape = RoundedCornerShape(16.dp),
 						) { Text("My Quote Cards", fontWeight = FontWeight.SemiBold) }
+						OutlinedButton(
+							onClick = { avatarPicker.launch("image/*") },
+							modifier = Modifier.fillMaxWidth().height(48.dp),
+							shape = RoundedCornerShape(16.dp),
+							enabled = !busy,
+						) { Text("Change Profile Picture", fontWeight = FontWeight.SemiBold) }
 						TextButton(
 							onClick = {
 								scope.launch {
 									CommunityPrefs.clearSession(context)
 									account = ""
 									provider = ""
+									avatarUrl = ""
 								}
 							},
 							modifier = Modifier.fillMaxWidth(),
@@ -162,6 +214,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 											CommunityPrefs.saveSession(context, session)
 											account = session.name
 											provider = session.provider
+											avatarUrl = session.avatarUrl
 											server = CommunityPrefs.DEFAULT_SERVER
 										} else {
 											CommunityPrefs.launchOAuthSignIn(context, "github")
@@ -295,6 +348,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 										CommunityPrefs.saveSession(context, session)
 										account = session.name
 										provider = session.provider
+										avatarUrl = session.avatarUrl
 										server = base
 										error = ""
 									} catch (e: CancellationException) {
