@@ -320,7 +320,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		)
 		navigationDelegate.addOnFragmentChangedListener(this)
 		navigationDelegate.onExploreReselected = {
-			if (isSearchFullyShown) {
+			val explore = navigationDelegate.primaryFragment as? org.koitharu.kotatsu.explore.ui.ExploreFragment
+			if (explore?.handleExploreReselectedForFeed() == true) {
+				// Opened Community Feed post composer
+			} else if (isSearchFullyShown) {
 				viewBinding.searchView.hide()
 			} else if (!viewBinding.searchView.isShowing) {
 				viewBinding.searchView.show()
@@ -378,6 +381,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewBinding.searchView.addTransitionListener(exitCallback)
 		observeFoldHinge()
 		initSearch()
+	}
+
+	internal fun setExplorePostMode(enabled: Boolean) {
+		navigationDelegate.setExploreAsPost(enabled)
 	}
 
 	fun updateYugenCover(url: String?, visible: Boolean = true) {

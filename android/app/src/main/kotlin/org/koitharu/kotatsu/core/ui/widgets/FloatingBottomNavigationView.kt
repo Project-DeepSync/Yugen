@@ -60,6 +60,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private var continueLongClickListener: (() -> Unit)? = null
 	private val sourceItems = mutableListOf<NavItem>()
 	private val hiddenIds = mutableSetOf<Int>()
+	private var exploreAsPost = false
 	private val badgeCounts = mutableMapOf<Int, Int>()
 	private val legacyBackground: Drawable = ColorDrawable(context.getThemeColor(materialR.attr.colorSurfaceContainer))
 	private val legacyElevation = elevation
@@ -246,14 +247,21 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		rebuildComposeItems()
 	}
 
+	fun setExploreAsPost(value: Boolean) {
+		if (exploreAsPost == value) return
+		exploreAsPost = value
+		rebuildComposeItems()
+	}
+
 	private fun rebuildComposeItems() {
 		val out = ArrayList<FloatingNavBarItem>(sourceItems.size.coerceAtMost(maxRenderedItems))
 		for (item in sourceItems) {
 			if (item.id in hiddenIds) continue
+			val isPostOverride = item.id == R.id.nav_explore && exploreAsPost
 			out += FloatingNavBarItem(
 				id = item.id,
-				titleRes = item.title,
-				icon = item.icon,
+				titleRes = if (isPostOverride) R.string.post else item.title,
+				icon = if (isPostOverride) R.drawable.ic_add_circle else item.icon,
 				badgeCount = badgeCounts[item.id] ?: 0,
 			)
 			if (out.size >= maxRenderedItems) break
