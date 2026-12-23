@@ -373,6 +373,132 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 	}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PassageActionSheet(
+	state: NovelChromeState,
+	blockIndex: Int,
+	paragraphText: String,
+	onDismiss: () -> Unit,
+) {
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	val c = MaterialTheme.colorScheme
+	var reactedEmoji by remember { mutableStateOf("") }
+	var scaleVisible by remember { mutableStateOf(false) }
+	LaunchedEffect(Unit) { scaleVisible = true }
+
+	ModalBottomSheet(onDismissRequest = onDismiss) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 20.dp)
+				.padding(bottom = 24.dp),
+			verticalArrangement = Arrangement.spacedBy(14.dp),
+		) {
+			androidx.compose.animation.AnimatedVisibility(
+				visible = scaleVisible,
+				enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+					androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it / 4 },
+			) {
+				Surface(
+					shape = RoundedCornerShape(18.dp),
+					color = c.surfaceContainerHigh,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Text(
+						text = "“$paragraphText”",
+						style = MaterialTheme.typography.bodyMedium,
+						color = c.onSurface,
+						maxLines = 4,
+						overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+						modifier = Modifier.padding(14.dp),
+					)
+				}
+			}
+
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.SpaceEvenly,
+			) {
+				listOf("❤️", "🔥", "😂", "🤯", "😭").forEach { emoji ->
+					val selected = reactedEmoji == emoji
+					FilledTonalButton(
+						onClick = {
+							reactedEmoji = emoji
+							scope.launch {
+								val session = CommunityPrefs.loadSession(context) ?: return@launch
+								if (state.communityBook.isBlank() || state.communityChapter.isBlank()) return@launch
+								withContext(Dispatchers.IO) {
+									runCatching {
+										val api = CommunityClient(session.server, session.token)
+										val resolved = api.resolveThread(
+											CommunityTarget(
+												mediaType = CommunityMediaType.NOVEL,
+												source = state.communitySource.ifBlank { "novel" },
+												workKey = state.communityBook,
+												workTitle = state.workTitle.ifBlank { state.chapterTitle },
+												coverUrl = state.coverUrl,
+												publicUrl = state.communityBook,
+												chapterKey = state.communityChapter,
+												chapterTitle = state.chapterTitle,
+											),
+										)
+										val threadId = resolved.optLong("threadId")
+										if (threadId > 0L) api.reactPassage(threadId, blockIndex, emoji)
+									}
+								}
+							}
+						},
+						contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+						colors = if (selected) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+					) { Text(emoji) }
+				}
+			}
+
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.spacedBy(10.dp),
+			) {
+				FilledTonalButton(
+					onClick = {
+						onDismiss()
+						state.quoteDraft = org.koitharu.kotatsu.community.QuoteCardDraft(
+							quotedText = paragraphText,
+							workTitle = state.workTitle,
+							chapterTitle = state.chapterTitle,
+							coverUrl = state.coverUrl,
+							mediaType = CommunityMediaType.NOVEL,
+							source = state.communitySource,
+							workKey = state.communityBook,
+						)
+					},
+					modifier = Modifier.weight(1f).height(48.dp),
+					shape = RoundedCornerShape(16.dp),
+				) {
+					Icon(painterResource(R.drawable.ic_edit), null, modifier = Modifier.size(18.dp))
+					Spacer(Modifier.width(8.dp))
+					Text("Quote card")
+				}
+				Button(
+					onClick = {
+						onDismiss()
+						state.passageBlockIndex = blockIndex
+						state.passageExcerpt = paragraphText
+						state.discussion = "Comments"
+					},
+					modifier = Modifier.weight(1f).height(48.dp),
+					shape = RoundedCornerShape(16.dp),
+				) {
+					Icon(painterResource(R.drawable.ic_novel_comments), null, modifier = Modifier.size(18.dp))
+					Spacer(Modifier.width(8.dp))
+					Text("Comments")
+				}
+			}
+		}
+	}
+}
+
 @Composable
 internal fun NovelDiscussion(state: NovelChromeState) {
 	val book = state.communityBook
