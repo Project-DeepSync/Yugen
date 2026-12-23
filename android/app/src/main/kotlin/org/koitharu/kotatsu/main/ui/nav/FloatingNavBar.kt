@@ -1266,7 +1266,10 @@ private fun FloatingNavItem(
 						scaleY = 1f
 					}
 				}
-				.padding(horizontal = 14.dp),
+				.padding(
+					start = 14.dp,
+					end = if (item.titleRes == org.koitharu.kotatsu.R.string.post && showLabel) 24.dp else 14.dp,
+				),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.Center,
 		) {
