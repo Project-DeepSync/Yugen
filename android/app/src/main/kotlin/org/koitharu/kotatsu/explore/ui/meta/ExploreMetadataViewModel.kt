@@ -170,8 +170,9 @@ class ExploreMetadataViewModel @Inject constructor(
 		return true
 	}
 
-	/** The tab Explore opens on: 2 = Catalogue, 1 = Discover, 0 = Sources. */
+	/** The tab Explore opens on: 3 = Community Feed, 2 = Catalogue, 1 = Discover, 0 = Sources. */
 	private fun defaultTab(): Int = when {
+		settings.isExploreCommunityFeedSelected -> 3
 		settings.isExploreCatalogueDefault -> 2
 		settings.isExploreDiscoverDefault -> 1
 		else -> 0

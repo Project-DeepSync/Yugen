@@ -319,7 +319,7 @@ fun CommunityDiscussionSheet(
 								onReact = { emoji ->
 									scope.launch {
 										val s = session ?: return@launch
-										attempt {
+										runCatching {
 											withContext(Dispatchers.IO) {
 												CommunityClient(s.server, s.token).reactSocialPost(entry.optLong("id"), emoji)
 											}
@@ -526,15 +526,26 @@ private fun CommentCard(
 }
 
 @Composable
-internal fun SocialPostCard(post: JSONObject, onReact: (String) -> Unit) {
+internal fun SocialPostCard(
+	post: JSONObject,
+	onReact: (String) -> Unit,
+	onVote: (Int) -> Unit = {},
+	onReply: () -> Unit = {},
+) {
 	val c = MaterialTheme.colorScheme
 	val author = post.optJSONObject("author")?.optString("pseudo").orEmpty().ifBlank { "Reader" }
+	val authorAvatar = post.optJSONObject("author")?.optString("avatarUrl").orEmpty()
 	val content = post.optJSONObject("content")
 	val quoteObj = post.optJSONObject("quoteCard")
+	var pickerOpen by remember { mutableStateOf(false) }
+	val myVote = post.optInt("myVote", 0)
+	val likes = post.optInt("likes", 0)
+	val dislikes = post.optInt("dislikes", 0)
+	val reactionsArr = post.optJSONArray("reactions")
+
 	Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh) {
 		Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				val authorAvatar = post.optJSONObject("author")?.optString("avatarUrl").orEmpty()
 				AvatarBadge(name = author, avatarUrl = authorAvatar, sizeDp = 30)
 				Text(author, color = c.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
 				Text(post.optString("createdAt").take(10), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
@@ -557,11 +568,200 @@ internal fun SocialPostCard(post: JSONObject, onReact: (String) -> Unit) {
 			if (quoteObj != null) {
 				QuoteCardPreview(quoteDraftFromJson(quoteObj))
 			}
-			Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-				TextButton(onClick = { onReact("❤️") }) {
-					Text("❤️ ${post.optInt("reactionCount", 0)}")
+
+			if (reactionsArr != null && reactionsArr.length() > 0) {
+				Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+					for (i in 0 until reactionsArr.length()) {
+						val r = reactionsArr.optJSONObject(i) ?: continue
+						val emoji = r.optString("emoji")
+						val count = r.optInt("count", 0)
+						val reacted = r.optBoolean("reacted", false)
+						if (emoji.isNotBlank() && count > 0) {
+							Surface(
+								onClick = { onReact(emoji) },
+								shape = CircleShape,
+								color = if (reacted) c.primaryContainer else c.surfaceContainerHighest,
+							) {
+								Text(
+									"$emoji $count",
+									style = MaterialTheme.typography.labelSmall,
+									modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+								)
+							}
+						}
+					}
 				}
-				Text("${post.optInt("replyCount", 0)} replies", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+			}
+
+			if (pickerOpen) {
+				Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+					listOf("❤️", "🔥", "😂", "🤯", "😭").forEach { emoji ->
+						Surface(
+							onClick = {
+								pickerOpen = false
+								onReact(emoji)
+							},
+							shape = CircleShape,
+							color = c.surfaceContainerHighest,
+						) {
+							Text(emoji, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+						}
+					}
+				}
+			}
+
+			Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+				IconButton(onClick = { pickerOpen = !pickerOpen }, modifier = Modifier.size(36.dp)) {
+					Icon(
+						painterResource(R.drawable.ic_emoji_mood),
+						"React with emoji",
+						tint = if (pickerOpen) c.primary else c.onSurfaceVariant,
+						modifier = Modifier.size(20.dp),
+					)
+				}
+				TextButton(
+					onClick = { onVote(if (myVote == 1) 0 else 1) },
+					contentPadding = PaddingValues(horizontal = 8.dp),
+				) {
+					Icon(
+						painterResource(R.drawable.ic_thumb_up),
+						"Like",
+						tint = if (myVote == 1) c.primary else c.onSurfaceVariant,
+						modifier = Modifier.size(18.dp),
+					)
+					if (likes > 0) {
+						Spacer(Modifier.width(4.dp))
+						Text("$likes", color = if (myVote == 1) c.primary else c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+					}
+				}
+				TextButton(
+					onClick = { onVote(if (myVote == -1) 0 else -1) },
+					contentPadding = PaddingValues(horizontal = 8.dp),
+				) {
+					Icon(
+						painterResource(R.drawable.ic_thumb_down),
+						"Dislike",
+						tint = if (myVote == -1) c.error else c.onSurfaceVariant,
+						modifier = Modifier.size(18.dp),
+					)
+					if (dislikes > 0) {
+						Spacer(Modifier.width(4.dp))
+						Text("$dislikes", color = if (myVote == -1) c.error else c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+					}
+				}
+				TextButton(
+					onClick = onReply,
+					contentPadding = PaddingValues(horizontal = 8.dp),
+				) {
+					Icon(
+						painterResource(R.drawable.ic_novel_comments),
+						"Reply",
+						tint = c.onSurfaceVariant,
+						modifier = Modifier.size(18.dp),
+					)
+					Spacer(Modifier.width(4.dp))
+					Text("${post.optInt("replyCount", 0)}", color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SocialPostRepliesSheet(
+	post: JSONObject,
+	onDismiss: () -> Unit,
+	onReplyAdded: () -> Unit,
+) {
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	val c = MaterialTheme.colorScheme
+	val postId = post.optLong("id")
+	var replies by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+	var loading by remember { mutableStateOf(true) }
+	var busy by remember { mutableStateOf(false) }
+	var draft by remember { mutableStateOf("") }
+	var refresh by remember { mutableIntStateOf(0) }
+	var session by remember { mutableStateOf<CommunitySession?>(null) }
+
+	LaunchedEffect(postId, refresh) {
+		loading = true
+		session = CommunityPrefs.loadSession(context)
+		runCatching {
+			replies = withContext(Dispatchers.IO) {
+				CommunityClient(CommunityPrefs.serverUrl(context), session?.token.orEmpty()).getSocialPostReplies(postId)
+			}
+		}
+		loading = false
+	}
+
+	ModalBottomSheet(onDismissRequest = onDismiss) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.fillMaxHeight(0.75f)
+				.imePadding()
+				.padding(horizontal = 18.dp),
+			verticalArrangement = Arrangement.spacedBy(10.dp),
+		) {
+			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+				Text("Replies", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+				IconButton(onClick = onDismiss) { Icon(painterResource(R.drawable.ic_close), "Close") }
+			}
+			if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+			LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+				if (replies.isEmpty() && !loading) {
+					item {
+						Text("No replies yet. Start the conversation!", color = c.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+					}
+				}
+				items(replies, key = { it.optLong("id") }) { reply ->
+					Surface(shape = RoundedCornerShape(16.dp), color = c.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+						Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+							Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+								AvatarBadge(
+									name = reply.optString("pseudo").ifBlank { "Reader" },
+									avatarUrl = reply.optString("avatar_url"),
+									sizeDp = 26,
+								)
+								Text(reply.optString("pseudo").ifBlank { "Reader" }, color = c.primary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+							}
+							Text(reply.optString("body"), style = MaterialTheme.typography.bodyMedium)
+						}
+					}
+				}
+			}
+			if (session != null) {
+				Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+					TextField(
+						value = draft,
+						onValueChange = { draft = it },
+						modifier = Modifier.weight(1f),
+						enabled = !busy,
+						shape = RoundedCornerShape(22.dp),
+						colors = communitySheetFieldColors(),
+						label = { Text("Write a reply") },
+					)
+					FilledIconButton(
+						enabled = draft.isNotBlank() && !busy,
+						onClick = {
+							scope.launch {
+								val s = session ?: return@launch
+								busy = true
+								runCatching {
+									withContext(Dispatchers.IO) {
+										CommunityClient(s.server, s.token).replySocialPost(postId, draft)
+									}
+									draft = ""
+									onReplyAdded()
+									refresh++
+								}
+								busy = false
+							}
+						},
+					) { Icon(painterResource(R.drawable.ic_arrow_up), "Reply") }
+				}
 			}
 		}
 	}

@@ -293,6 +293,17 @@ class CommunityClient(
 	fun reactSocialPost(postId: Long, emoji: String): JSONObject =
 		JSONObject(request("social/posts/$postId/reaction", "PUT", JSONObject().put("emoji", emoji)))
 
+	fun voteSocialPost(postId: Long, value: Int): JSONObject =
+		JSONObject(request("social/posts/$postId/vote", "PUT", JSONObject().put("value", value)))
+
+	fun getSocialPostReplies(postId: Long): List<JSONObject> {
+		val arr = JSONObject(request("social/posts/$postId/replies", "GET")).optJSONArray("items") ?: JSONArray()
+		return (0 until arr.length()).map { arr.getJSONObject(it) }
+	}
+
+	fun replySocialPost(postId: Long, body: String): JSONObject =
+		JSONObject(request("social/posts/$postId/replies", "POST", JSONObject().put("body", body.trim())))
+
 	fun getMyQuotes(): List<JSONObject> {
 		val arr = JSONObject(request("me/quotes", "GET")).optJSONArray("items") ?: JSONArray()
 		return (0 until arr.length()).map { arr.getJSONObject(it) }

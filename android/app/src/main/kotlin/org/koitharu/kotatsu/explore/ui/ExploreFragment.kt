@@ -364,10 +364,11 @@ class ExploreFragment :
 
 	private fun showExploreTab(binding: FragmentExploreBinding, index: Int) {
 		metaViewModel.selectedTab.value = index
+		appSettings.isExploreCommunityFeedSelected = index == 3
 		val isMetadata = index == 1
 		val isCatalogue = index == 2
 		val isFeed = index == 3
-		(activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setExplorePostMode(isFeed)
+		(activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setExplorePostMode(isFeed && !isHidden)
 		val isHosted = isCatalogue || isFeed
 		binding.header.root.isVisible = index == 0
 		binding.pager.isVisible = index == 0
@@ -532,6 +533,7 @@ class ExploreFragment :
 		super.onHiddenChanged(hidden)
 		updateCatalogueActive()
 		syncMainAppBar()
+		(activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setExplorePostMode(!hidden && metaViewModel.selectedTab.value == 3)
 		// Settings may have been changed while another tab was showing
 		if (!hidden) applyTabDefaultOrSync()
 	}
@@ -551,6 +553,7 @@ class ExploreFragment :
 		super.onResume()
 		updateCatalogueActive()
 		if (!isHidden) syncMainAppBar()
+		(activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setExplorePostMode(!isHidden && metaViewModel.selectedTab.value == 3)
 		// The metadata provider and "Open on Discover" are chosen in Settings; re-read them when coming back from there.
 		applyTabDefaultOrSync()
 	}

@@ -1280,6 +1280,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(areaReadKey(ModeOverrideArea.EXPLORE, KEY_EXPLORE_CATALOGUE_DEFAULT), false)
 		set(value) = prefs.edit { putBoolean(areaWriteKey(ModeOverrideArea.EXPLORE, KEY_EXPLORE_CATALOGUE_DEFAULT), value) }
 
+	var isExploreCommunityFeedSelected: Boolean
+		get() = prefs.getBoolean("explore_community_feed_selected", false)
+		set(value) = prefs.edit { putBoolean("explore_community_feed_selected", value) }
+
 	/** Names of the sources the Catalogue draws from; empty = the first few installed ones. */
 	var catalogueSources: Set<String>
 		get() = prefs.getStringSet(KEY_CATALOGUE_SOURCES, emptySet()).orEmpty()

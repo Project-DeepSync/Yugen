@@ -235,6 +235,22 @@ internal fun CommunityFeedScreen(
 		}
 	}
 
+	var replyPost by remember { mutableStateOf<JSONObject?>(null) }
+	replyPost?.let { activePost ->
+		SocialPostRepliesSheet(
+			post = activePost,
+			onDismiss = { replyPost = null },
+			onReplyAdded = {
+				val idx = entries.indexOfFirst { it.optLong("id") == activePost.optLong("id") }
+				if (idx >= 0) {
+					val copy = JSONObject(entries[idx].toString())
+					copy.put("replyCount", copy.optInt("replyCount", 0) + 1)
+					entries[idx] = copy
+				}
+			},
+		)
+	}
+
 	val bottomDp = with(density) { bottomInsetPx.toDp() }
 
 	Box(modifier = Modifier.fillMaxSize()) {
@@ -265,17 +281,71 @@ internal fun CommunityFeedScreen(
 					SocialPostCard(
 						post = post,
 						onReact = { emoji ->
+							val postId = post.optLong("id")
+							val idx = entries.indexOfFirst { it.optLong("id") == postId }
+							if (idx >= 0) {
+								val copy = JSONObject(entries[idx].toString())
+								val prevEmoji = copy.optString("myReaction")
+								val arr = copy.optJSONArray("reactions") ?: JSONArray()
+								val nextArr = JSONArray()
+								var added = false
+								for (i in 0 until arr.length()) {
+									val r = arr.getJSONObject(i)
+									val e = r.optString("emoji")
+									var cnt = r.optInt("count", 0)
+									var reacted = r.optBoolean("reacted", false)
+									if (e == prevEmoji && prevEmoji != emoji) {
+										cnt = (cnt - 1).coerceAtLeast(0)
+										reacted = false
+									}
+									if (e == emoji) {
+										if (prevEmoji != emoji) cnt++
+										reacted = true
+										added = true
+									}
+									if (cnt > 0) nextArr.put(JSONObject().put("emoji", e).put("count", cnt).put("reacted", reacted))
+								}
+								if (!added) nextArr.put(JSONObject().put("emoji", emoji).put("count", 1).put("reacted", true))
+								copy.put("reactions", nextArr)
+								copy.put("myReaction", emoji)
+								entries[idx] = copy
+							}
 							scope.launch {
 								val s = session ?: return@launch
 								runCatching {
 									withContext(Dispatchers.IO) {
-										CommunityClient(s.server, s.token).reactSocialPost(post.optLong("id"), emoji)
+										CommunityClient(s.server, s.token).reactSocialPost(postId, emoji)
 									}
-									cursor = ""
-									refresh++
 								}
 							}
 						},
+						onVote = { newVote ->
+							val postId = post.optLong("id")
+							val idx = entries.indexOfFirst { it.optLong("id") == postId }
+							if (idx >= 0) {
+								val copy = JSONObject(entries[idx].toString())
+								val oldVote = copy.optInt("myVote", 0)
+								var likes = copy.optInt("likes", 0)
+								var dislikes = copy.optInt("dislikes", 0)
+								if (oldVote == 1) likes = (likes - 1).coerceAtLeast(0)
+								if (oldVote == -1) dislikes = (dislikes - 1).coerceAtLeast(0)
+								if (newVote == 1) likes++
+								if (newVote == -1) dislikes++
+								copy.put("likes", likes)
+								copy.put("dislikes", dislikes)
+								copy.put("myVote", newVote)
+								entries[idx] = copy
+							}
+							scope.launch {
+								val s = session ?: return@launch
+								runCatching {
+									withContext(Dispatchers.IO) {
+										CommunityClient(s.server, s.token).voteSocialPost(postId, newVote)
+									}
+								}
+							}
+						},
+						onReply = { replyPost = post },
 					)
 				}
 				if (!busy && more) {
