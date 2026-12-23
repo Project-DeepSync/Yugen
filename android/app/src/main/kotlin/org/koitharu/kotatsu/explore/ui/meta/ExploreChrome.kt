@@ -78,6 +78,7 @@ class ExploreHeaderActions(
 	val onCatalogueSources: (Set<String>) -> Unit,
 	val onCatalogueFilters: (org.koitharu.kotatsu.explore.ui.catalogue.CatalogueFilters) -> Unit,
 	val onCatalogueAutoplay: (String) -> Unit,
+	val onNewFeedPost: () -> Unit = {},
 	val onSetListView: (Boolean) -> Unit,
 	val onAutoUpdateExtensions: (Boolean) -> Unit,
 	val onHideLibrary: (Boolean) -> Unit,
@@ -159,6 +160,9 @@ fun ExploreHeader(
 							)
 						}
 					}
+				}
+				if (tab == 3) {
+					HeaderIcon(R.drawable.ic_add, "New post", actions.onNewFeedPost)
 				}
 				HeaderIcon(R.drawable.ic_settings, "App settings", actions.onOpenSettings)
 			}
@@ -264,7 +268,7 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
 				Text(
-					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> "Catalogue"; else -> "Sources" }).uppercase(),
+					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> "Catalogue"; 3 -> "Feed"; else -> "Sources" }).uppercase(),
 					modifier = Modifier.weight(1f, fill = false),
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
@@ -309,6 +313,15 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 							FeedRow(FEED_ICONS.getValue(option), option.label, option.subtitle, tab == 1 && option == feed) {
 								expanded = false
 								actions.onSelectFeed(option)
+							}
+						}
+					}
+					item {
+						MenuHeader("Community")
+						PickerRow(0, 1) {
+							FeedRow(R.drawable.ic_novel_comments, "Community Feed", "Posts & quote cards for this mode", tab == 3) {
+								expanded = false
+								actions.onSelectTab(3)
 							}
 						}
 					}

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,11 +56,18 @@ class CommunityFeedFragment : Fragment() {
 	}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CommunityFeedScreen(settings: AppSettings) {
+internal fun CommunityFeedScreen(
+	settings: AppSettings,
+	openComposerTick: Int = 0,
+	bottomInsetPx: Int = 0,
+	showStandaloneHeader: Boolean = false,
+) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val c = MaterialTheme.colorScheme
+	val density = LocalDensity.current
 
 	var mediaType by remember { mutableStateOf(CommunityPrefs.activeMediaType(settings)) }
 	LaunchedEffect(settings) {
@@ -82,11 +90,19 @@ private fun CommunityFeedScreen(settings: AppSettings) {
 	var more by remember(mediaType) { mutableStateOf(false) }
 	val entries = remember(mediaType) { mutableStateListOf<JSONObject>() }
 
+	var composerOpen by remember { mutableStateOf(false) }
 	var draft by remember(mediaType) { mutableStateOf("") }
 	var attachedImageUri by remember(mediaType) { mutableStateOf<Uri?>(null) }
 	val postKey = remember(draft, mediaType) { java.util.UUID.randomUUID().toString() }
 	val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
 		if (uri != null) attachedImageUri = uri
+	}
+
+	LaunchedEffect(openComposerTick) {
+		if (openComposerTick > 0) {
+			session = CommunityPrefs.loadSession(context)
+			composerOpen = true
+		}
 	}
 
 	suspend fun loadFeed(reset: Boolean) {
@@ -128,86 +144,122 @@ private fun CommunityFeedScreen(settings: AppSettings) {
 		CommunityMediaType.MOVIES -> "Movies & TV Feed"
 	}
 
-	Surface(modifier = Modifier.fillMaxSize(), color = c.background) {
-		Column(
-			modifier = Modifier
-				.fillMaxSize()
-				.statusBarsPadding()
-				.padding(horizontal = 16.dp),
-			verticalArrangement = Arrangement.spacedBy(10.dp),
-		) {
-			Row(
-				modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.SpaceBetween,
+	if (composerOpen) {
+		ModalBottomSheet(onDismissRequest = { composerOpen = false }) {
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.imePadding()
+					.padding(horizontal = 20.dp)
+					.padding(bottom = 24.dp),
+				verticalArrangement = Arrangement.spacedBy(12.dp),
 			) {
-				Column {
-					Text(modeTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-					Text("Community posts for ${mediaType.name.lowercase()} mode", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-				}
-				FilledTonalIconButton(onClick = { cursor = ""; refresh++ }) {
-					Icon(painterResource(R.drawable.ic_sync), "Refresh")
-				}
-			}
-
-			if (session != null) {
-				Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-					IconButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy) {
-						Icon(painterResource(R.drawable.ic_save), "Attach image", tint = if (attachedImageUri != null) c.primary else c.onSurfaceVariant)
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					horizontalArrangement = Arrangement.SpaceBetween,
+					verticalAlignment = Alignment.CenterVertically,
+				) {
+					Text("New post · $modeTitle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+					IconButton(onClick = { composerOpen = false }) {
+						Icon(painterResource(R.drawable.ic_close), "Close")
 					}
+				}
+				if (session == null) {
+					Text(
+						"Sign in via Settings → Community profile (GitHub or Email) to post.",
+						color = c.onSurfaceVariant,
+						style = MaterialTheme.typography.bodyMedium,
+					)
+				} else {
 					TextField(
 						value = draft,
 						onValueChange = { draft = it },
-						modifier = Modifier.weight(1f),
+						modifier = Modifier.fillMaxWidth(),
 						enabled = !busy,
-						maxLines = 3,
-						shape = RoundedCornerShape(22.dp),
+						minLines = 3,
+						maxLines = 6,
+						shape = RoundedCornerShape(18.dp),
 						colors = TextFieldDefaults.colors(
 							focusedContainerColor = c.primaryContainer.copy(alpha = 0.45f),
 							unfocusedContainerColor = c.surfaceContainerHighest,
 							focusedIndicatorColor = Color.Transparent,
 							unfocusedIndicatorColor = Color.Transparent,
 						),
-						label = { Text("Post to $modeTitle") },
+						label = { Text("Share something with $modeTitle...") },
 					)
-					FilledIconButton(
-						enabled = (draft.isNotBlank() || attachedImageUri != null) && !busy,
-						onClick = {
-							scope.launch {
-								val s = session ?: return@launch
-								busy = true
-								error = ""
-								try {
-									withContext(Dispatchers.IO) {
-										val api = CommunityClient(s.server, s.token)
-										val uploadedUrl = attachedImageUri?.let { uri ->
-											val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-											val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-											if (bytes != null && bytes.isNotEmpty()) api.uploadImage(bytes, mime) else null
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						horizontalArrangement = Arrangement.SpaceBetween,
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy) {
+							Icon(painterResource(R.drawable.ic_save), null, modifier = Modifier.size(18.dp))
+							Spacer(Modifier.width(8.dp))
+							Text(if (attachedImageUri != null) "Image attached" else "Add image")
+						}
+						Button(
+							enabled = (draft.isNotBlank() || attachedImageUri != null) && !busy,
+							onClick = {
+								scope.launch {
+									val s = session ?: return@launch
+									busy = true
+									error = ""
+									try {
+										withContext(Dispatchers.IO) {
+											val api = CommunityClient(s.server, s.token)
+											val uploadedUrl = attachedImageUri?.let { uri ->
+												val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+												val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+												if (bytes != null && bytes.isNotEmpty()) api.uploadImage(bytes, mime) else null
+											}
+											api.postSocial(draft, imageUrl = uploadedUrl, postKey = postKey, mediaType = mediaType)
 										}
-										api.postSocial(draft, imageUrl = uploadedUrl, postKey = postKey, mediaType = mediaType)
+										draft = ""
+										attachedImageUri = null
+										composerOpen = false
+										cursor = ""
+										refresh++
+									} catch (e: Exception) {
+										error = e.message ?: "Failed to post."
+									} finally {
+										busy = false
 									}
-									draft = ""
-									attachedImageUri = null
-									cursor = ""
-									refresh++
-								} catch (e: Exception) {
-									error = e.message ?: "Failed to post."
-								} finally {
-									busy = false
 								}
-							}
-						},
-					) { Icon(painterResource(R.drawable.ic_arrow_up), "Post") }
+							},
+						) { Text("Post") }
+					}
 				}
-			} else {
-				Surface(shape = RoundedCornerShape(16.dp), color = c.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-					Text(
-						"Sign in via Settings → Community profile to post in $modeTitle.",
-						modifier = Modifier.padding(12.dp),
-						style = MaterialTheme.typography.bodySmall,
-						color = c.onSurfaceVariant,
-					)
+			}
+		}
+	}
+
+	val bottomDp = with(density) { bottomInsetPx.toDp() } + 88.dp
+
+	Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
+		Column(
+			modifier = Modifier
+				.fillMaxSize()
+				.padding(horizontal = 16.dp),
+			verticalArrangement = Arrangement.spacedBy(10.dp),
+		) {
+			Row(
+				modifier = Modifier.fillMaxWidth().padding(top = if (showStandaloneHeader) 12.dp else 4.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween,
+			) {
+				Column {
+					Text(modeTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+					Text("Isolated feed for ${mediaType.name.lowercase()} mode", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+				}
+				Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+					FilledTonalIconButton(onClick = { cursor = ""; refresh++ }) {
+						Icon(painterResource(R.drawable.ic_sync), "Refresh")
+					}
+					if (showStandaloneHeader) {
+						FilledIconButton(onClick = { composerOpen = true }) {
+							Icon(painterResource(R.drawable.ic_add), "New post")
+						}
+					}
 				}
 			}
 
@@ -217,14 +269,14 @@ private fun CommunityFeedScreen(settings: AppSettings) {
 			LazyColumn(
 				modifier = Modifier.weight(1f),
 				verticalArrangement = Arrangement.spacedBy(10.dp),
-				contentPadding = PaddingValues(bottom = 100.dp),
+				contentPadding = PaddingValues(bottom = bottomDp),
 			) {
 				if (entries.isEmpty() && !busy) {
 					item {
 						Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-							Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+							Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
 								Text("No posts in $modeTitle yet", style = MaterialTheme.typography.titleMedium)
-								Text("Be the first to share a post or quote card!", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+								Text("Tap + at the top to share a post or quote card.", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 							}
 						}
 					}

@@ -84,6 +84,9 @@ class ExploreFragment :
 
 	@Inject
 	lateinit var coil: ImageLoader
+	@Inject
+	lateinit var appSettings: org.koitharu.kotatsu.core.prefs.AppSettings
+	private val feedComposerTick = kotlinx.coroutines.flow.MutableStateFlow(0)
 	private var sourceSelectionController: ListSelectionController? = null
 	private var manageBadge: BadgeDrawable? = null
 
@@ -298,6 +301,7 @@ class ExploreFragment :
 			onCatalogueSources = metaViewModel::setCatalogueSources,
 			onCatalogueFilters = catalogueViewModel::setFilters,
 			onCatalogueAutoplay = metaViewModel::setCatalogueAutoplay,
+			onNewFeedPost = { feedComposerTick.value++ },
 			onSetListView = metaViewModel::setListView,
 			onAutoUpdateExtensions = metaViewModel::setAutoUpdateExtensions,
 			onHideLibrary = metaViewModel::setHideLibrary,
@@ -362,18 +366,20 @@ class ExploreFragment :
 		metaViewModel.selectedTab.value = index
 		val isMetadata = index == 1
 		val isCatalogue = index == 2
+		val isFeed = index == 3
+		val isHosted = isCatalogue || isFeed
 		binding.header.root.isVisible = index == 0
 		binding.pager.isVisible = index == 0
 		binding.metadataCompose.isVisible = isMetadata
-		binding.catalogueHost.isVisible = isCatalogue
+		binding.catalogueHost.isVisible = isHosted
 		val container = binding.layoutContent
-		val bottom = if (isCatalogue) 0 else barsInsets.bottom + resources.getDimensionPixelOffset(R.dimen.list_spacing_normal)
+		val bottom = if (isHosted) 0 else barsInsets.bottom + resources.getDimensionPixelOffset(R.dimen.list_spacing_normal)
 		container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, bottom)
 		updateCatalogueActive()
 		binding.swipeRefreshLayout.isRefreshing = false
-		// The Catalogue scrolls by itself, so pulling down must not start a refresh over it
-		binding.swipeRefreshLayout.isEnabled = !isCatalogue
-		if (isCatalogue) {
+		// The Catalogue / Feed scrolls by itself, so pulling down must not start a refresh over it
+		binding.swipeRefreshLayout.isEnabled = !isHosted
+		if (isHosted) {
 			binding.scrollView.scrollTo(0, 0)
 			sizeCatalogue(binding)
 		} else if (isMetadata) {
@@ -403,19 +409,29 @@ class ExploreFragment :
 		)
 		binding.catalogueCompose.setContent {
 			DropSauceTheme {
+				val tab by metaViewModel.selectedTab.collectAsState()
 				val state by catalogueViewModel.state.collectAsState()
 				val prefs by metaViewModel.quickPrefs.collectAsState()
 				val active by catalogueViewModel.isActive.collectAsState()
 				val bottom by catalogueBottom.collectAsState()
-				org.koitharu.kotatsu.explore.ui.catalogue.CatalogueScreen(
-					state = state,
-					imageLoader = coil,
-					autoplay = prefs.catalogueAutoplay,
-					bottomInset = bottom,
-					active = active,
-					resolvePreview = catalogueViewModel::resolvePreview,
-					actions = actions,
-				)
+				val composerTick by feedComposerTick.collectAsState()
+				if (tab == 3) {
+					org.koitharu.kotatsu.community.CommunityFeedScreen(
+						settings = appSettings,
+						openComposerTick = composerTick,
+						bottomInsetPx = bottom,
+					)
+				} else {
+					org.koitharu.kotatsu.explore.ui.catalogue.CatalogueScreen(
+						state = state,
+						imageLoader = coil,
+						autoplay = prefs.catalogueAutoplay,
+						bottomInset = bottom,
+						active = active,
+						resolvePreview = catalogueViewModel::resolvePreview,
+						actions = actions,
+					)
+				}
 			}
 		}
 		// Feed the Catalogue the same extension list the Sources tab shows, so mode and TV & Movies agree

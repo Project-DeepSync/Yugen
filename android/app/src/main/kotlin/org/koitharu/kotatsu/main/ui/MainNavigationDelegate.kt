@@ -223,7 +223,6 @@ class MainNavigationDelegate(
 			R.id.nav_history -> HistoryListFragment::class.java
 			R.id.nav_favorites -> FavouritesContainerFragment::class.java
 			R.id.nav_explore -> ExploreFragment::class.java
-			R.id.nav_community_feed -> org.koitharu.kotatsu.community.CommunityFeedFragment::class.java
 			R.id.nav_feed -> FeedFragment::class.java
 			R.id.nav_local -> LocalListFragment::class.java
 			R.id.nav_bookmarks -> AllBookmarksFragment::class.java
@@ -242,7 +241,6 @@ class MainNavigationDelegate(
 		is HistoryListFragment -> R.id.nav_history
 		is FavouritesContainerFragment -> R.id.nav_favorites
 		is ExploreFragment -> R.id.nav_explore
-		is org.koitharu.kotatsu.community.CommunityFeedFragment -> R.id.nav_community_feed
 		is FeedFragment -> R.id.nav_feed
 		is LocalListFragment -> R.id.nav_local
 		is AllBookmarksFragment -> R.id.nav_bookmarks

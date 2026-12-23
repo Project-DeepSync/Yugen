@@ -12,7 +12,6 @@
 	<item name="nav_home" type="id" />
 	<item name="nav_explore" type="id" />
 	<item name="nav_feed" type="id" />
-	<item name="nav_community_feed" type="id" />
 	<item name="nav_updated" type="id" />
 	<item name="nav_suggestions" type="id" />
 	<item name="nav_bookmarks" type="id" />
