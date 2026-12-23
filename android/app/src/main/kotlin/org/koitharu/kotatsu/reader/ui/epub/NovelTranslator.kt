@@ -43,14 +43,17 @@ import javax.inject.Singleton
 /** Languages offered for translating novels: Google code to display name. */
 object NovelTranslationLanguages {
 
-	val all: List<Pair<String, String>> = listOf(
-		"en" to "English", "es" to "Spanish", "fr" to "French", "de" to "German", "it" to "Italian",
-		"pt" to "Portuguese", "ru" to "Russian", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese",
-		"ar" to "Arabic", "hi" to "Hindi", "id" to "Indonesian", "tr" to "Turkish", "vi" to "Vietnamese",
-		"th" to "Thai", "pl" to "Polish", "nl" to "Dutch", "uk" to "Ukrainian", "cs" to "Czech",
-		"ro" to "Romanian", "sv" to "Swedish", "el" to "Greek", "he" to "Hebrew", "ms" to "Malay",
-		"fil" to "Filipino", "bn" to "Bengali", "hu" to "Hungarian",
-	)
+	/** Google Translate's supported language codes, including the long tail missing from the old hand-picked list. */
+	val all: List<Pair<String, String>> = run {
+		val aliases = mapOf("iw" to "he", "in" to "id", "ji" to "yi")
+		val entries = java.util.Locale.getISOLanguages().mapNotNull { raw ->
+			val code = aliases[raw] ?: raw
+			val name = java.util.Locale(code).getDisplayLanguage(java.util.Locale.ENGLISH)
+			code.takeIf { name.isNotBlank() && name != code }?.let { it to name }
+		}.toMap().toMutableMap()
+		entries.putAll(mapOf("zh" to "Chinese (Simplified)", "zh-TW" to "Chinese (Traditional)", "fil" to "Filipino", "hmn" to "Hmong", "ckb" to "Kurdish (Sorani)", "mni-Mtei" to "Meiteilon (Manipuri)"))
+		entries.toList().sortedBy { it.second.lowercase() }
+	}
 
 	fun nameOf(code: String): String = if (code == AUTO) "Auto-detect" else all.firstOrNull { it.first == code }?.second ?: code
 

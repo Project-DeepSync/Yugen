@@ -113,6 +113,7 @@ internal fun CatalogueScreen(
 	active: Boolean,
 	resolvePreview: suspend (CatalogueCard) -> List<PreviewCandidate>,
 	actions: CatalogueActions,
+	bottomInset: Int,
 	modifier: Modifier = Modifier,
 ) {
 	// Nothing here sits on a Surface, so text would default to black on the dark feed (titles and the novel text
@@ -140,11 +141,15 @@ internal fun CatalogueScreen(
 		when {
 			state.noSources -> Message("No extensions installed for this mode yet.\nAdd some from the extension settings.")
 			state.isLoading && state.cards.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+			state.caughtUp && state.cards.isEmpty() && state.isLoadingMore -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+			state.caughtUp && state.cards.isEmpty() -> Message("You’re caught up on these titles. Pull down to refresh.")
 			state.hiddenCount > 0 && state.cards.isEmpty() -> Message("${state.hiddenCount} titles hidden. Show library titles in Quick preferences.")
 			state.failed && state.cards.isEmpty() -> Message("Nothing loaded. Pull down to try again, or check your connection.")
 			state.mode == HomeMode.ANIME ->
-				EpisodeFeed(state, imageLoader, autoplay, active, resolvePreview, actions)
-			else -> ShortsFeed(state, imageLoader, actions)
+				EpisodeFeed(state, imageLoader, autoplay, active, resolvePreview, actions, bottomInset)
+			else -> Box(Modifier.padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) { bottomInset.toDp() })) {
+				ShortsFeed(state, imageLoader, actions)
+			}
 		}
 	}
 	}
@@ -174,6 +179,7 @@ private fun EpisodeFeed(
 	active: Boolean,
 	resolvePreview: suspend (CatalogueCard) -> List<PreviewCandidate>,
 	actions: CatalogueActions,
+	bottomInset: Int,
 ) {
 	val context = LocalContext.current
 	val listState = rememberLazyListState()
@@ -189,20 +195,25 @@ private fun EpisodeFeed(
 			info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - middle) }?.key as? String
 		}
 	}
-	LaunchedEffect(listState, cards.firstOrNull()?.key) {
+	LaunchedEffect(listState, cards.size, cards.firstOrNull()?.key, cards.count { it.details == CatalogueCard.DETAILS_NONE }) {
 		snapshotFlow { listState.firstVisibleItemIndex }.collect { actions.onVisible(it) }
 	}
 	// A preview starts once the feed has been still for half a second, and stops the moment it moves
+	val latestCards by rememberUpdatedState(cards)
 	LaunchedEffect(autoplay, active, listState) {
 		snapshotFlow {
-			if (!active || !isAutoplayAllowed(context, autoplay) || listState.isScrollInProgress) null else focusedKey
+			if (!active || !isAutoplayAllowed(context, autoplay) || listState.isScrollInProgress) null else latestCards.firstOrNull { it.key == focusedKey && it.episode != null }
 		}
-			.distinctUntilChanged()
+			.distinctUntilChanged { a, b -> a?.key == b?.key && a?.episode?.id == b?.episode?.id }
 			.debounce { if (it == null) 0L else 400L }
-			.collectLatest { key -> preview.play(cards.firstOrNull { it.key == key }) }
+			.collectLatest { card -> preview.play(card) }
 	}
 
-	LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+	LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
+		contentPadding = androidx.compose.foundation.layout.PaddingValues(
+			bottom = with(androidx.compose.ui.platform.LocalDensity.current) { bottomInset.toDp() },
+		),
+	) {
 		items(cards, key = { it.key }) { card ->
 			EpisodeCard(card, imageLoader, preview, actions)
 		}
@@ -225,9 +236,7 @@ private fun EpisodeCard(
 ) {
 	val ctx = LocalContext.current
 	val episode = card.episode
-	// The episode's own image when the extension gives one, else a frame of its stream, else the widest art
-	val thumb = card.thumb ?: episode?.let { AnimeEpisodeMeta.previews[it.id] }?.takeIf { it.isNotBlank() }
-		?: card.manga.largeCoverUrl ?: card.manga.coverUrl
+	val thumb = card.thumb ?: episode?.let { AnimeEpisodeMeta.previews[it.id] }
 	val playing = preview.readyKey == card.key
 	Column(
 		Modifier
@@ -243,16 +252,11 @@ private fun EpisodeCard(
 				.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 0.dp else 16.dp))
 				.background(MaterialTheme.colorScheme.surfaceContainerHighest),
 		) {
-			AsyncImage(
-				model = remember(thumb, card.manga.source) {
-					ImageRequest.Builder(ctx).data(thumb).crossfade(true).apply {
-                        if (thumb != card.thumb) mangaSourceExtra(card.manga.source)
-                    }.build()
-				},
-				imageLoader = imageLoader,
-				contentDescription = null,
-				contentScale = ContentScale.Crop,
-				modifier = Modifier.matchParentSize(),
+			org.koitharu.kotatsu.anime.EpisodeThumbnail(
+				thumb, card.resolvingThumb || card.details == CatalogueCard.DETAILS_NONE ||
+					card.details == CatalogueCard.DETAILS_LOADING,
+				card.manga.coverUrl ?: card.manga.largeCoverUrl, card.manga.title,
+				card.manga, card.thumb == null, org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary, imageLoader,
 			)
 			// Only the focused card owns the player surface; everyone else keeps just the thumbnail
 			if (card.key == preview.focusKey) {
@@ -281,9 +285,7 @@ private fun EpisodeCard(
 						.padding(horizontal = 6.dp, vertical = 2.dp),
 				)
 			}
-			if (card.details == CatalogueCard.DETAILS_LOADING) {
-				CircularProgressIndicator(Modifier.align(Alignment.Center).size(26.dp), color = Color.White, strokeWidth = 2.dp)
-			}
+
 		}
 		Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), verticalAlignment = Alignment.Top) {
 			AsyncImage(

@@ -95,11 +95,12 @@ internal fun HomeShelf(items: List<HomePoster>, style: ShelfStyle, getsu: Boolea
                     scaleY = scaleX
                     alpha = if (hero) .76f + .24f * focus else 1f
                 }
-                val shown by produceState(item, item) {
-                    value = item
-                    if (item.resume?.watching == true) value = resolve(item)
+                val shown by key(item) {
+                    produceState<HomePoster?>(null) {
+                        value = if (item.resume?.watching == true) resolve(item) else item
+                    }
                 }
-                Tile(shown, width, variant, getsu, shape, heroes[item.title], modifier, open, hero && focus > .5f, fade)
+                Tile(shown ?: item, width, variant, getsu, shape, heroes[item.title], modifier, open, hero && focus > .5f, fade, resolving = shown == null, sourceImage = item.resume?.still != null)
             } }
         }
     }
@@ -107,7 +108,7 @@ internal fun HomeShelf(items: List<HomePoster>, style: ShelfStyle, getsu: Boolea
 
 @Composable
 private fun Tile(item: HomePoster, fullWidth: Dp, style: ShelfStyle, getsu: Boolean, shape: Shape,
-    hero: HeroItem?, modifier: Modifier, open: (HomePoster) -> Unit, focused: Boolean, fade: Float, grid: Boolean = false) {
+    hero: HeroItem?, modifier: Modifier, open: (HomePoster) -> Unit, focused: Boolean, fade: Float, grid: Boolean = false, resolving: Boolean = false, sourceImage: Boolean = false) {
     val info = item.resume
     val watch = info?.watching == true
     val tonal = style == ShelfStyle.TONAL
@@ -153,7 +154,11 @@ private fun Tile(item: HomePoster, fullWidth: Dp, style: ShelfStyle, getsu: Bool
             val reading = info != null && !watch
             
             val blur = reading && banner == null
-            art(info?.still ?: (if (info != null) banner else null) ?: item.coverUrl,
+            if (watch) {
+                org.koitharu.kotatsu.anime.EpisodeThumbnail(
+                    info.still?.takeUnless { it == banner }, resolving, item.coverUrl, item.title, manga, sourceImage, getsu,
+                )
+            } else art((if (reading) banner else null) ?: item.coverUrl,
                 Modifier.fillMaxSize().then(if (blur) Modifier.scale(1.22f).blur(20.dp) else Modifier))
             if (reading || (pill && info == null)) {
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xEB000000)))))

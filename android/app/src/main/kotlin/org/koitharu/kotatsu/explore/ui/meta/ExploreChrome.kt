@@ -71,6 +71,7 @@ class ExploreHeaderActions(
 	val onOpenSettings: () -> Unit,
 	val onSearch: () -> Unit,
 	val onLanguageFilter: () -> Unit,
+	val onTrackerLibrary: () -> Unit,
 	val onOpenExtensionSettings: () -> Unit,
 	val onDiscoverDefault: (Boolean) -> Unit,
 	val onCatalogueDefault: (Boolean) -> Unit,
@@ -107,6 +108,7 @@ fun ExploreHeader(
 	catalogueFilters: org.koitharu.kotatsu.explore.ui.catalogue.CatalogueFilters,
 	actions: ExploreHeaderActions,
 	actionBounds: android.graphics.Rect,
+	brandBounds: android.graphics.Rect,
 ) {
 	val layout = org.koitharu.kotatsu.core.prefs.UiPackRuntime.exploreLayout
 	var showFilters by remember { mutableStateOf(false) }
@@ -117,9 +119,9 @@ fun ExploreHeader(
 		modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		if (layout == "STACKED") FeedPill(state.feed, tab, sources, actions)
+		if (layout == "STACKED") FeedPill(brandBounds, state.feed, tab, sources, actions) { showQuickPrefs = true }
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-			if (layout != "STACKED") Box(Modifier.weight(1f)) { FeedPill(state.feed, tab, sources, actions) }
+			if (layout != "STACKED") Box(Modifier.weight(1f)) { FeedPill(brandBounds, state.feed, tab, sources, actions) { showQuickPrefs = true } }
 			Row(
 				Modifier.height(44.dp).onGloballyPositioned {
 					val box = it.boundsInRoot()
@@ -158,7 +160,7 @@ fun ExploreHeader(
 						}
 					}
 				}
-				HeaderIcon(R.drawable.ic_tune, "Quick preferences") { showQuickPrefs = true }
+				HeaderIcon(R.drawable.ic_settings, "App settings", actions.onOpenSettings)
 			}
 		}
 	}
@@ -215,8 +217,8 @@ private fun Modifier.headerPill(): Modifier {
 	val context = LocalContext.current
 	val pill = remember(context, org.koitharu.kotatsu.core.prefs.UiPackRuntime.topFrostActive) { org.koitharu.kotatsu.core.ui.widgets.topControlTint(context) }
 	return clip(shape).drawBehind {
-		pill?.setBounds(0, 0, size.width.toInt(), size.height.toInt())
-		pill?.draw(drawContext.canvas.nativeCanvas)
+		pill.setBounds(0, 0, size.width.toInt(), size.height.toInt())
+		pill.draw(drawContext.canvas.nativeCanvas)
 	}
 }
 
@@ -236,43 +238,50 @@ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FeedPill(feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions) {
+private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, onQuick: () -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
-	Box {
+	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		Box(Modifier.size(42.dp).onGloballyPositioned {
+			val b = it.boundsInRoot()
+			bounds.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
+		}.headerPill().clickable(onClick = onQuick), contentAlignment = Alignment.Center) {
+			Icon(
+				painterResource(if (angularLibrary) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header),
+				contentDescription = "Quick preferences", tint = MaterialTheme.colorScheme.primary,
+				modifier = Modifier.size(22.dp),
+			)
+		}
 		Surface(
 			onClick = { expanded = true },
 			modifier = Modifier.headerPill(),
 			shape = RoundedCornerShape(if (angularLibrary) 4.dp else 24.dp),
 			color = Color.Transparent,
-			contentColor = MaterialTheme.colorScheme.onSurface,
+			contentColor = MaterialTheme.colorScheme.primary,
 		) {
 			Row(
 				Modifier.height(42.dp).padding(start = 14.dp, end = 12.dp),
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
-				Icon(
-					painter = painterResource(when (tab) { 1 -> FEED_ICONS.getValue(feed); 2 -> R.drawable.ic_play_circle; else -> R.drawable.ic_explore_normal }),
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.primary,
-					modifier = Modifier.size(16.dp),
-				)
 				Text(
-					text = (when (tab) { 1 -> feed.label; 2 -> "Catalogue"; else -> "Sources" }).uppercase(),
+					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> "Catalogue"; else -> "Sources" }).uppercase(),
 					modifier = Modifier.weight(1f, fill = false),
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
 					fontSize = 12.sp,
 					style = MaterialTheme.typography.labelLarge,
-					fontWeight = FontWeight.ExtraBold,
-					letterSpacing = 0.5.sp,
-					color = MaterialTheme.colorScheme.onSurface,
+					fontWeight = FontWeight.Bold,
+					letterSpacing = 0.1.sp,
+					color = MaterialTheme.colorScheme.primary,
+				)
+				val angle by androidx.compose.animation.core.animateFloatAsState(
+					if (expanded) 180f else 0f, label = "Feed selector",
 				)
 				Icon(
 					painter = painterResource(R.drawable.ic_expand_more),
 					contentDescription = null,
-					tint = MaterialTheme.colorScheme.onSurface,
-					modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
+					tint = MaterialTheme.colorScheme.primary,
+					modifier = Modifier.size(16.dp).rotate(angle),
 				)
 			}
 		}
@@ -457,26 +466,17 @@ private fun QuickPrefsSheet(
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				Icon(painterResource(R.drawable.ic_tune), null, tint = MaterialTheme.colorScheme.primary)
 				Text("Quick preferences", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-				HeaderIcon(R.drawable.ic_settings, "App settings") {
-					onDismiss()
-					actions.onOpenSettings()
-				}
 			}
 
-			if (prefs.providers.isNotEmpty()) {
-				PrefLabel("Metadata provider")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					prefs.providers.forEach { provider ->
-						FilterChip(
-							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-							selected = provider == prefs.provider,
-							onClick = { actions.onProvider(provider) },
-							label = { Text(providerName(provider)) },
-						)
-					}
-				}
-			}
-
+			var section by remember { mutableStateOf(0) }
+			org.koitharu.kotatsu.settings.compose.PreferenceDeck(
+				listOf(R.drawable.ic_grid to "Explore", R.drawable.ic_bookmark to "Library", R.drawable.ic_tune to "Sources"),
+				section, { section = it },
+			)
+			androidx.compose.animation.AnimatedContent(targetState = section, label = "Preferences") { current ->
+				Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+					when (current) {
+						0 -> {
 			PrefLabel("Explore shows")
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				FilterChip(
@@ -583,25 +583,55 @@ private fun QuickPrefsSheet(
 				)
 			}
 
+
+						}
+						1 -> {
+			OutlinedButton(
+				onClick = { onDismiss(); actions.onTrackerLibrary() },
+				shape = RoundedCornerShape(if (angularLibrary) 4.dp else 24.dp),
+				modifier = Modifier.fillMaxWidth(),
+			) { Text("Import from trackers") }
+
+			if (prefs.providers.isNotEmpty()) {
+				PrefLabel("Metadata provider")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					prefs.providers.forEach { provider ->
+						FilterChip(
+							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
+							selected = provider == prefs.provider,
+							onClick = { actions.onProvider(provider) },
+							label = { Text(providerName(provider)) },
+						)
+					}
+				}
+			}
+
 			PrefSwitchRow(
+				icon = R.drawable.ic_bookmark,
 				title = "Covers and info from tracker",
 				subtitle = "Title pages open straight from tracker data; the source loads after",
 				checked = prefs.metadataFromTracker,
 				onChange = actions.onMetadataFromTracker,
 			)
 			PrefSwitchRow(
+				icon = R.drawable.ic_visibility_off,
 				title = "Hide library titles",
 				subtitle = if (prefs.hideLibrary) "${prefs.hiddenCount} hidden in Discover" else "Applies to Discover, Catalogue, source lists and search",
 				checked = prefs.hideLibrary,
 				onChange = actions.onHideLibrary,
 			)
 			PrefSwitchRow(
+				icon = R.drawable.ic_eye_off,
 				title = "Hide adult titles",
 				subtitle = "Keeps 18+ titles out of Home and Discover",
 				checked = prefs.hideAdult,
 				onChange = actions.onHideAdult,
 			)
+
+						}
+						else -> {
 			PrefSwitchRow(
+				icon = R.drawable.ic_sync,
 				title = "Auto-update extensions",
 				subtitle = "Fetch the latest extension builds in the background",
 				checked = prefs.autoUpdateExtensions,
@@ -626,6 +656,10 @@ private fun QuickPrefsSheet(
 					) { Text("Language filter") }
 				}
 			}
+						}
+					}
+				}
+			}
 		}
 	}
 }
@@ -636,11 +670,11 @@ private fun PrefLabel(text: String) {
 }
 
 @Composable
-private fun PrefSwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun PrefSwitchRow(icon: Int, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 	org.koitharu.kotatsu.settings.compose.SettingsGroup {
         item { position ->
             org.koitharu.kotatsu.settings.compose.SwitchSettingsItem(
-                title = title, subtitle = subtitle, checked = checked,
+                icon = icon, title = title, subtitle = subtitle, checked = checked,
                 onCheckedChange = onChange, shape = position.shape,
             )
         }

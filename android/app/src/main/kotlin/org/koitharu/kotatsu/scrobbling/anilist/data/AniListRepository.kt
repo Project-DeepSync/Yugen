@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.scrobbling.anilist.data
 
 import android.content.Context
+import org.koitharu.kotatsu.scrobbling.mal.data.realId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -70,6 +71,7 @@ private fun collectionFields(anime: Boolean) = """
       media {
         id
         title { userPreferred romaji english native }
+        isAdult genres tags { name }
         synonyms
         coverImage { large }
         siteUrl
@@ -133,6 +135,10 @@ class AniListRepository @Inject constructor(
 	@ScrobblerType(ScrobblerService.ANILIST) private val storage: ScrobblerStorage,
 	private val db: MangaDatabase,
 ) : ScrobblerRepository {
+
+	private val exported = context.getSharedPreferences("tracker_export", Context.MODE_PRIVATE)
+	internal fun exportedId(id: Long, service: ScrobblerService) =
+		exported.getLong("id/$id/${service.id}", 0L).takeIf { it > 0 }
 
 	private val clientId = context.getString(R.string.anilist_clientId)
 	private val clientSecret = context.getString(R.string.anilist_clientSecret)
@@ -481,6 +487,9 @@ class AniListRepository @Inject constructor(
 						else -> "READING"
 					},
 					altTitles = names,
+					adult = media.optBoolean("isAdult"),
+					terms = media.optJSONArray("genres")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty() +
+						media.optJSONArray("tags")?.mapJSON { it.optString("name") }.orEmpty(),
 					isNovel = !anime && media.optString("format") == "NOVEL",
 					isAnime = anime,
 				)
@@ -514,8 +523,17 @@ class AniListRepository @Inject constructor(
 			novel -> ", format: NOVEL"
 			else -> ", format_not: NOVEL"
 		}
-		val genreIn = if (include.isEmpty()) "" else ", genre_in: [${include.joinToString { JSONObject.quote(it) }}]"
-		val genreNot = if (exclude.isEmpty()) "" else ", genre_not_in: [${exclude.joinToString { JSONObject.quote(it) }}]"
+		fun arguments(values: Set<String>, suffix: String): String {
+			val (tags, genres) = values.partition { org.koitharu.kotatsu.metadata.DiscoverTags.find(it) != null }
+			return buildString {
+				if (genres.isNotEmpty()) append(", genre_$suffix: [${genres.joinToString { JSONObject.quote(it) }}]")
+				if (tags.isNotEmpty()) append(", tag_$suffix: [${tags.joinToString {
+					JSONObject.quote(org.koitharu.kotatsu.metadata.DiscoverTags.find(it)!!.anilist)
+				}}]")
+			}
+		}
+		val genreIn = arguments(include, "in")
+		val genreNot = arguments(exclude, "not_in")
 		val adult = if (hideAdult) ", isAdult: false" else ""
 		val statusArg = if (status == null) "" else ", status: $status"
 		val searchArg = if (search == null) "" else ", search: ${JSONObject.quote(search)}"
@@ -534,7 +552,7 @@ class AniListRepository @Inject constructor(
 		)
 		val media = response.getJSONObject("data").getJSONObject("Page").getJSONArray("media")
 		return media.mapJSON { json -> metadataOf(json) }
-			.filter { t -> include.all { g -> t.genres.any { it.equals(g, ignoreCase = true) } } }
+			.filter { t -> include.all { g -> org.koitharu.kotatsu.metadata.DiscoverTags.matches(g, t.genres, t.tags) } }
 	}
 
 	/**
@@ -858,6 +876,9 @@ class AniListRepository @Inject constructor(
     private val previewMemory = android.util.LruCache<String, EpisodePreview>(100)
 
     suspend fun episodePreview(id: Long, mal: Boolean, number: Int): EpisodePreview? =
+        cachedEpisode(if (mal) id.realId() else id, mal, number)
+
+    private suspend fun cachedEpisode(id: Long, mal: Boolean, number: Int): EpisodePreview? =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val key = "${mal}_${id}_$number"
             previewMemory.get(key)?.let { return@withContext it }
@@ -924,6 +945,16 @@ class AniListRepository @Inject constructor(
                 data.optLong("duration") * 60000L)
         }
         return runCatchingCancellable { seasonPreview(data, number) }.getOrNull()
+    }
+
+    internal suspend fun linkedSkipId(mangaId: Long): Int? {
+        val links = db.getScrobblingDao().findAll(mangaId)
+        fun id(service: ScrobblerService) = links.firstOrNull { it.scrobbler == service.id }?.targetId
+            ?: exportedId(mangaId, service)
+        id(ScrobblerService.MAL)?.realId()?.takeIf { it > 0 }?.let { return it.toInt() }
+        val ani = id(ScrobblerService.ANILIST) ?: return null
+        return doRequest(REQUEST_QUERY, "Media(type: ANIME, id: $ani) { idMal }")
+            .getJSONObject("data").optJSONObject("Media")?.optInt("idMal")?.takeIf { it > 0 }
     }
 
     private suspend fun doRequest(type: String, payload: String): JSONObject {

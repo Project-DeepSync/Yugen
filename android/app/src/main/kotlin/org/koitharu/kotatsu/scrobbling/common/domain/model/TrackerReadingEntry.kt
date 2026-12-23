@@ -27,6 +27,8 @@ data class TrackerReadingEntry(
 	val isAnime: Boolean = false,
 	/** Simkl only: a TV show (as opposed to an anime). Both are watched in Streaming, in separate halves. */
 	val isTvShow: Boolean = false,
+	val adult: Boolean = false,
+	val terms: List<String> = emptyList(),
 )
 
 enum class AutoLinkResult {

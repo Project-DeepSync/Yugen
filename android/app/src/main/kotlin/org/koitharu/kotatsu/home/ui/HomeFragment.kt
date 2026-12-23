@@ -17,7 +17,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -36,7 +35,6 @@ import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
-import org.koitharu.kotatsu.databinding.DialogHomeFiltersBinding
 import org.koitharu.kotatsu.databinding.DialogHomeSourcesBinding
 import org.koitharu.kotatsu.databinding.FragmentHomeBinding
 import org.koitharu.kotatsu.databinding.ItemHomeQuickButtonBinding
@@ -325,6 +323,14 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 
 	private fun render(binding: FragmentHomeBinding, state: HomeUiState) {
 		val modeChanged = modeShown != null && (modeShown != state.config.mode || kindShown != state.config.streamingKind)
+		if (modeChanged) {
+			heroItems = emptyList()
+			heroIndex = 0
+			spotlightAdapter.submit(emptyList())
+			rowHolders.clear()
+			binding.rowsContainer.removeAllViews()
+			(activity as? MainActivity)?.updateYugenCover(null, visible = false)
+		}
 		kindShown = state.config.streamingKind
 		config = state.config
 		applyHomeVisualTheme(binding, state.config)
@@ -566,7 +572,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 	private var heroVisible = true
 
 	private fun renderHero(binding: FragmentHomeBinding, state: HomeSectionState<HeroItem>) {
-		heroVisible = state !is HomeSectionState.Hidden
+		heroVisible = state !is HomeSectionState.Hidden && (state is HomeSectionState.Content || heroItems.isNotEmpty())
 		renderConfig(binding, config)
 		val getsu = config.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
 		val panels = !getsu && config.banner == HomeBannerStyle.PANELS
@@ -1013,84 +1019,26 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 	}
 
 	private fun showFiltersDialog() {
-		val ctx = requireContext()
-		val b = DialogHomeFiltersBinding.inflate(layoutInflater)
-		val include = config.include.toMutableSet()
-		val exclude = config.exclude.toMutableSet()
-		b.switchNsfw.isChecked = viewModel.isNsfwMode()
-		// Hentai is an adult-only genre, so its chip exists only while NSFW mode is on
-		fun genresFor(nsfw: Boolean) = if (nsfw) GENRES + NSFW_GENRE else GENRES
-		fun addGenreChips() {
-			b.chipGenres.removeAllViews()
-			genresFor(b.switchNsfw.isChecked).forEach { genre -> b.chipGenres.addView(createGenreChip(ctx, genre, include, exclude)) }
-		}
-		addGenreChips()
-		b.switchNsfw.setOnCheckedChangeListener { _, checked ->
-			if (!checked) {
-				// A hidden chip must not keep filtering the feed
-				include -= NSFW_GENRE
-				exclude -= NSFW_GENRE
-			}
-			addGenreChips()
-		}
-		buildAlertDialog(ctx) {
-			setTitle(R.string.ds_home_filters_title)
-			setView(b.root)
-			setPositiveButton(R.string.ds_filters_apply) { _, _ ->
-				viewModel.setNsfwMode(b.switchNsfw.isChecked)
-				viewModel.setFilters(include, exclude, false)
-			}
-			setNeutralButton(R.string.ds_filters_reset) { _, _ -> viewModel.setFilters(emptySet(), emptySet(), false) }
-			setNegativeButton(android.R.string.cancel, null)
-		}.show()
-	}
-
-	private fun createGenreChip(
-		ctx: android.content.Context,
-		genre: String,
-		include: MutableSet<String>,
-		exclude: MutableSet<String>,
-	): Chip {
-		val chip = Chip(ctx).apply { isCheckable = false }
-		fun paint() {
-			val (bg, fg, prefix) = when {
-				genre in include -> Triple(
-					com.google.android.material.R.attr.colorPrimaryContainer,
-					com.google.android.material.R.attr.colorOnPrimaryContainer,
-					"+ ",
-				)
-
-				genre in exclude -> Triple(
-					com.google.android.material.R.attr.colorErrorContainer,
-					com.google.android.material.R.attr.colorOnErrorContainer,
-					"− ",
-				)
-
-				else -> Triple(
-					com.google.android.material.R.attr.colorSurfaceContainerHigh,
-					com.google.android.material.R.attr.colorOnSurface,
-					"",
+		val host = requireActivity().findViewById<ViewGroup>(android.R.id.content)
+		val sheet = androidx.compose.ui.platform.ComposeView(requireContext())
+		fun close() { host.removeView(sheet) }
+		sheet.setContent {
+			org.koitharu.kotatsu.settings.compose.DropSauceTheme {
+				org.koitharu.kotatsu.explore.ui.meta.FiltersSheet(
+					mode = config.mode, tvMovies = config.isTvMovies, provider = config.metadata,
+					current = org.koitharu.kotatsu.metadata.DiscoverFilters(include = config.include, exclude = config.exclude),
+					adultAllowed = viewModel.isNsfwMode(),
+					home = true,
+					onApply = {
+						viewModel.setNsfwMode(!it.hideAdult)
+						viewModel.setFilters(it.include, it.exclude, false)
+						close()
+					},
+					onDismiss = ::close,
 				)
 			}
-			chip.text = prefix + genre
-			chip.chipBackgroundColor = ColorStateList.valueOf(MaterialColors.getColor(chip, bg))
-			chip.setTextColor(MaterialColors.getColor(chip, fg))
 		}
-		chip.setOnClickListener {
-			// none -> include -> exclude -> none
-			when {
-				genre in include -> {
-					include -= genre
-					exclude += genre
-				}
-
-				genre in exclude -> exclude -= genre
-				else -> include += genre
-			}
-			paint()
-		}
-		paint()
-		return chip
+		host.addView(sheet, 1, 1)
 	}
 
 	private fun bindQuickButton(
@@ -1107,15 +1055,5 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 	private companion object {
 
 		const val HERO_INTERVAL_MS = 5_000L
-
-		/** AniList's adult-only genre, offered in the Home filters only while NSFW mode is on. */
-		const val NSFW_GENRE = "Hentai"
-
-		/** AniList's genre names; sources match them without regard to case. */
-		val GENRES = listOf(
-			"Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy", "Horror", "Mahou Shoujo", "Mecha",
-			"Music", "Mystery", "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural",
-			"Thriller",
-		)
 	}
 }

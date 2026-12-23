@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,6 +67,8 @@ internal class PlayerChrome(
 	val canPickStream: Boolean,
 	val canExitFullscreen: Boolean,
 	val skipSeconds: Int,
+	val top:List<String>,
+	val bottom:List<String>,
 )
 
 /** What the control layouts press. Every layout shares these, so behaviour never differs between styles. */
@@ -89,9 +92,6 @@ internal class PlayerChromeActions(
 	val exitFullscreen: () -> Unit,
 )
 
-private val ModernRed = Color(0xFFE50914)
-private val TrackOff = Color(0x66FFFFFF)
-
 /** Same small margin on both sides (the cut-out is ignored on purpose), system bars only top and bottom. */
 @Composable
 internal fun Modifier.fullscreenInsets(): Modifier =
@@ -114,43 +114,58 @@ private fun speedText(speed: Float) = "%.2fx".format(speed)
 
 @Composable
 internal fun KototoroControls(c: PlayerChrome, a: PlayerChromeActions) {
+	val colors = MaterialTheme.colorScheme
 	Box(Modifier.fillMaxSize()) {
 		Row(
 			Modifier.fillMaxWidth().align(Alignment.TopCenter)
-				.background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
+				.background(Brush.verticalGradient(listOf(colors.scrim.copy(alpha = .60f), Color.Transparent)))
 				.fullscreenInsets().padding(top = 4.dp, bottom = 12.dp),
 			verticalAlignment = Alignment.Top,
 		) {
+			c.top.forEach { when(it) {
+				"back" -> {
 			PlainGlyph(R.drawable.ic_ap_back, "Back", 44.dp, onClick = a.back)
+				}
+				"title" -> {
 			Column(Modifier.weight(1f).padding(start = 6.dp, top = 2.dp)) {
-				Text(c.animeTitle, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-				Text(c.episodeChip, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(c.animeTitle, color = colors.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(c.episodeChip, color = colors.onSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
+				}
+				"subtitles" -> {
 			PlainGlyph(R.drawable.ic_ap_subtitles, "Subtitles", 44.dp, onClick = a.subtitles)
+				}
+				"audio" -> {
 			PlainGlyph(R.drawable.ic_ap_music, "Audio track", 44.dp, onClick = a.audio)
+				}
+				"more" -> {
 			PlainGlyph(R.drawable.ic_ap_more, "More", 44.dp, onClick = a.more)
+				}
+			} }
 		}
 		Column(
 			Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-				.background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+				.background(Brush.verticalGradient(listOf(Color.Transparent, colors.scrim.copy(alpha = .70f))))
 				.fullscreenInsets().padding(top = 12.dp, bottom = 4.dp),
 		) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				PlainGlyph(if (c.isPlaying) R.drawable.ic_ap_pause else R.drawable.ic_ap_play, "Play / pause", 44.dp, onClick = a.togglePlay)
-				ThinSeekBar(c, a, Color.White, trackHeight = 2.dp, thumb = 14.dp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
-				Text("${clock(c.position)} / ${clock(c.duration)}", color = Color.White, fontSize = 14.sp, maxLines = 1)
+				ThinSeekBar(c, a, colors.primary, trackHeight = 2.dp, thumb = 14.dp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+				Text("${clock(c.position)} / ${clock(c.duration)}", color = colors.onSurface, fontSize = 14.sp, maxLines = 1)
 			}
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				PlainGlyph(R.drawable.ic_ap_prev, "Previous episode", 44.dp, enabled = c.hasPrevious, onClick = a.previous)
-				PlainGlyph(R.drawable.ic_ap_next, "Next episode", 44.dp, enabled = c.hasNext, onClick = a.next)
-				PlainGlyph(R.drawable.ic_ap_grid, "Episodes", 44.dp, onClick = a.episodes)
-				Spacer(Modifier.weight(1f))
-				TextAction(speedText(c.speed), a.speed)
-				// Intro skips ahead by the skip length; Outro jumps to the next episode (or the very end of the last one).
-				TextAction("Intro") { a.seekBy(c.skipSeconds * 1000L) }
-				TextAction("Outro") { if (c.hasNext) a.next() else a.seekTo(c.duration) }
-				PlainGlyph(R.drawable.ic_ap_lock, "Lock", 44.dp, onClick = a.lock)
-				PlainGlyph(R.drawable.ic_ap_rotate, "Rotate", 44.dp, onClick = a.rotate)
+				c.bottom.forEach { key ->
+					if(key==c.bottom.getOrNull(3)) Spacer(Modifier.weight(1f))
+					when(key) {
+						"prev" -> { PlainGlyph(R.drawable.ic_ap_prev, "Previous episode", 44.dp, enabled = c.hasPrevious, onClick = a.previous) }
+						"next" -> { PlainGlyph(R.drawable.ic_ap_next, "Next episode", 44.dp, enabled = c.hasNext, onClick = a.next) }
+						"episodes" -> { PlainGlyph(R.drawable.ic_ap_grid, "Episodes", 44.dp, onClick = a.episodes) }
+						"speed" -> { TextAction(speedText(c.speed), a.speed) }
+						"outro" -> { TextAction("Outro") { if (c.hasNext) a.next() else a.seekTo(c.duration) } }
+						"lock" -> { PlainGlyph(R.drawable.ic_ap_lock, "Lock", 44.dp, onClick = a.lock) }
+						"rotate" -> { PlainGlyph(R.drawable.ic_ap_rotate, "Rotate", 44.dp, onClick = a.rotate) }
+					}
+				}
 			}
 		}
 	}
@@ -159,27 +174,28 @@ internal fun KototoroControls(c: PlayerChrome, a: PlayerChromeActions) {
 /** Kototoro on the small watch-page video: title strip, then play, bar, time and fullscreen. */
 @Composable
 internal fun KototoroCompactControls(c: PlayerChrome, a: PlayerChromeActions) {
+	val colors = MaterialTheme.colorScheme
 	Box(Modifier.fillMaxSize()) {
 		Row(
 			Modifier.fillMaxWidth().align(Alignment.TopCenter)
-				.background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
+				.background(Brush.verticalGradient(listOf(colors.scrim.copy(alpha = .60f), Color.Transparent)))
 				.padding(horizontal = 4.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			PlainGlyph(R.drawable.ic_ap_back, "Back", 36.dp, onClick = a.back)
-			Text(c.episodeChip, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+			Text(c.episodeChip, color = colors.onSurface, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
 			PlainGlyph(R.drawable.ic_ap_subtitles, "Subtitles", 36.dp, onClick = a.subtitles)
 			PlainGlyph(R.drawable.ic_ap_more, "More", 36.dp, onClick = a.more)
 		}
 		Row(
 			Modifier.fillMaxWidth().align(Alignment.BottomCenter)
-				.background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+				.background(Brush.verticalGradient(listOf(Color.Transparent, colors.scrim.copy(alpha = .70f))))
 				.padding(horizontal = 4.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			PlainGlyph(if (c.isPlaying) R.drawable.ic_ap_pause else R.drawable.ic_ap_play, "Play / pause", 36.dp, onClick = a.togglePlay)
-			ThinSeekBar(c, a, Color.White, trackHeight = 2.dp, thumb = 12.dp, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
-			Text("${clock(c.position)} / ${clock(c.duration)}", color = Color.White, fontSize = 11.sp, maxLines = 1)
+			ThinSeekBar(c, a, colors.primary, trackHeight = 2.dp, thumb = 12.dp, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+			Text("${clock(c.position)} / ${clock(c.duration)}", color = colors.onSurface, fontSize = 11.sp, maxLines = 1)
 			PlainGlyph(R.drawable.ic_ap_fullscreen, "Fullscreen", 36.dp, onClick = a.enterFullscreen)
 		}
 	}
@@ -191,14 +207,13 @@ internal fun KototoroCompactControls(c: PlayerChrome, a: PlayerChromeActions) {
 
 @Composable
 internal fun ModernControls(c: PlayerChrome, a: PlayerChromeActions) {
-	Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
-		Box(Modifier.fillMaxWidth().align(Alignment.TopCenter).fullscreenInsets().padding(top = 4.dp)) {
-			Text(
-				listOf(c.animeTitle, c.episodeChip).filter { it.isNotBlank() }.joinToString(" · "),
-				color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-				modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp),
-			)
-			PlainGlyph(R.drawable.ic_ap_close, "Close", 44.dp, onClick = a.back, modifier = Modifier.align(Alignment.CenterEnd))
+	val colors = MaterialTheme.colorScheme
+	Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .60f))) {
+		Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).fullscreenInsets(),verticalAlignment=Alignment.CenterVertically) {
+			c.top.forEach { key ->
+				if(key=="title") Text(listOf(c.animeTitle,c.episodeChip).joinToString(" · "),Modifier.weight(1f),color=colors.onSurface,textAlign=TextAlign.Center,maxLines=1)
+				if(key=="back") PlainGlyph(R.drawable.ic_ap_close,"Close",44.dp,onClick=a.back)
+			}
 		}
 		Row(
 			Modifier.align(Alignment.Center),
@@ -211,18 +226,22 @@ internal fun ModernControls(c: PlayerChrome, a: PlayerChromeActions) {
 		}
 		Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).fullscreenInsets().padding(bottom = 4.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				ThinSeekBar(c, a, ModernRed, trackHeight = 2.dp, thumb = 14.dp, modifier = Modifier.weight(1f))
+				ThinSeekBar(c, a, colors.primary, trackHeight = 2.dp, thumb = 14.dp, modifier = Modifier.weight(1f))
 				Text(
 					clock((c.duration - c.position).coerceAtLeast(0L)),
-					color = Color.White, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp),
+					color = colors.onSurface, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp),
 				)
 			}
 			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-				Captioned(R.drawable.ic_ap_speed, "Speed (${speedText(c.speed)})", a.speed)
-				Captioned(R.drawable.ic_ap_episodes, "Episodes", a.episodes)
-				Captioned(R.drawable.ic_ap_subtitles, "Audio & Subtitles", a.subtitles)
-				if (c.hasNext) Captioned(R.drawable.ic_ap_next, "Next Ep.", a.next)
-				Captioned(R.drawable.ic_ap_more, "More", a.more)
+				c.bottom.forEach { key ->
+					when(key) {
+						"speed" -> { Captioned(R.drawable.ic_ap_speed, "Speed (${speedText(c.speed)})", a.speed) }
+						"episodes" -> { Captioned(R.drawable.ic_ap_episodes, "Episodes", a.episodes) }
+						"subtitles" -> { Captioned(R.drawable.ic_ap_subtitles, "Audio & Subtitles", a.subtitles) }
+						"next" -> { if (c.hasNext) Captioned(R.drawable.ic_ap_next, "Next Ep.", a.next) }
+						"more" -> { Captioned(R.drawable.ic_ap_more, "More", a.more) }
+					}
+				}
 			}
 		}
 	}
@@ -230,11 +249,12 @@ internal fun ModernControls(c: PlayerChrome, a: PlayerChromeActions) {
 
 @Composable
 internal fun ModernCompactControls(c: PlayerChrome, a: PlayerChromeActions) {
-	Box(Modifier.fillMaxSize().background(Color(0x99000000))) {
+	val colors = MaterialTheme.colorScheme
+	Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .60f))) {
 		Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
 			Text(
 				listOf(c.animeTitle, c.episodeChip).filter { it.isNotBlank() }.joinToString(" · "),
-				color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+				color = colors.onSurface, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
 				modifier = Modifier.weight(1f).padding(start = 8.dp),
 			)
 			PlainGlyph(R.drawable.ic_ap_more, "More", 36.dp, onClick = a.more)
@@ -249,8 +269,8 @@ internal fun ModernCompactControls(c: PlayerChrome, a: PlayerChromeActions) {
 			Skip10(R.drawable.ic_ap_forward, "Forward 10 seconds", 30.dp) { a.seekBy(10_000L) }
 		}
 		Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-			ThinSeekBar(c, a, ModernRed, trackHeight = 2.dp, thumb = 12.dp, modifier = Modifier.weight(1f))
-			Text(clock((c.duration - c.position).coerceAtLeast(0L)), color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+			ThinSeekBar(c, a, colors.primary, trackHeight = 2.dp, thumb = 12.dp, modifier = Modifier.weight(1f))
+			Text(clock((c.duration - c.position).coerceAtLeast(0L)), color = colors.onSurface, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
 			PlainGlyph(R.drawable.ic_ap_fullscreen, "Fullscreen", 36.dp, onClick = a.enterFullscreen)
 		}
 	}
@@ -326,7 +346,7 @@ internal fun ThinTrack(
 			Modifier.fillMaxWidth().padding(horizontal = thumb / 2).onSizeChanged { innerWidth = it.width },
 			contentAlignment = Alignment.CenterStart,
 		) {
-			Box(Modifier.fillMaxWidth().height(trackHeight).clip(CircleShape).background(TrackOff))
+			Box(Modifier.fillMaxWidth().height(trackHeight).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .28f)))
 			Box(Modifier.fillMaxWidth(shown).height(trackHeight).clip(CircleShape).background(color))
 			Box(
 				Modifier
@@ -348,13 +368,14 @@ private fun PlainGlyph(
 	iconScale: Float = 0.55f,
 	onClick: () -> Unit,
 ) {
+	val colors = MaterialTheme.colorScheme
 	Box(
 		modifier.size(size).clip(CircleShape).clickable(enabled = enabled, onClick = onClick),
 		contentAlignment = Alignment.Center,
 	) {
 		Icon(
 			painterResource(icon), description,
-			tint = if (enabled) Color.White else Color(0x55FFFFFF),
+			tint = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f),
 			modifier = Modifier.size(size * iconScale),
 		)
 	}
@@ -362,8 +383,9 @@ private fun PlainGlyph(
 
 @Composable
 private fun TextAction(text: String, onClick: () -> Unit) {
+	val colors = MaterialTheme.colorScheme
 	Text(
-		text, color = Color.White, fontSize = 16.sp, maxLines = 1,
+		text, color = colors.onSurface, fontSize = 16.sp, maxLines = 1,
 		modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
 	)
 }
@@ -371,20 +393,22 @@ private fun TextAction(text: String, onClick: () -> Unit) {
 /** Replay / forward arrow with a small "10" in the middle, like a streaming app's seek buttons. */
 @Composable
 private fun Skip10(icon: Int, description: String, size: Dp, onClick: () -> Unit) {
+	val colors = MaterialTheme.colorScheme
 	Box(Modifier.size(size * 1.3f).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-		Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(size))
-		Text("10", color = Color.White, fontSize = (size.value * 0.25f).sp, fontWeight = FontWeight.Bold)
+		Icon(painterResource(icon), description, tint = colors.onSurface, modifier = Modifier.size(size))
+		Text("10", color = colors.onSurface, fontSize = (size.value * 0.25f).sp, fontWeight = FontWeight.Bold)
 	}
 }
 
 @Composable
 private fun Captioned(icon: Int, label: String, onClick: () -> Unit) {
+	val colors = MaterialTheme.colorScheme
 	Column(
 		Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 6.dp),
 		horizontalAlignment = Alignment.CenterHorizontally,
 	) {
-		Icon(painterResource(icon), label, tint = Color.White, modifier = Modifier.size(22.dp))
-		Text(label, color = Color.White, fontSize = 12.sp, maxLines = 1, softWrap = false)
+		Icon(painterResource(icon), label, tint = colors.onSurface, modifier = Modifier.size(22.dp))
+		Text(label, color = colors.onSurface, fontSize = 12.sp, maxLines = 1, softWrap = false)
 	}
 }
 
@@ -393,44 +417,61 @@ internal fun GetsuControls(c: PlayerChrome, a: PlayerChromeActions) {
 	val colors = androidx.compose.material3.MaterialTheme.colorScheme
 	Column(
 		Modifier.fillMaxSize().background(Brush.verticalGradient(
-			0f to Color(0xCC060609), .35f to Color.Transparent,
-			.58f to Color.Transparent, 1f to Color(0xEB060609),
+			0f to colors.scrim.copy(alpha = .72f), .35f to Color.Transparent,
+			.58f to Color.Transparent, 1f to colors.scrim.copy(alpha = .84f),
 		)).fullscreenInsets().padding(vertical = 8.dp),
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
+			c.top.forEach { when(it) {
+				"back" -> {
 			PlainGlyph(R.drawable.ic_ap_back, "Back", 48.dp, onClick = a.back)
+				}
+				"title" -> {
 			Spacer(Modifier.size(3.dp, 36.dp).background(colors.primary))
 			Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-				Text(c.animeTitle, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+				Text(c.animeTitle, color = colors.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 				Text(listOf(c.episodeChip, c.episodeTitle).distinct().filter { it.isNotBlank() }.joinToString("  ·  "),
 					color = colors.primary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
+				}
+				"quality" -> {
 			if (c.canPickStream) TextAction(c.qualityChip.take(8).ifBlank { "HQ" }, a.quality)
+				}
+				"subtitles" -> {
 			PlainGlyph(R.drawable.ic_ap_subtitles, "Subtitles", 48.dp, onClick = a.subtitles)
+				}
+				"audio" -> {
 			PlainGlyph(R.drawable.ic_ap_audio, "Audio", 48.dp, onClick = a.audio)
+				}
+				"more" -> {
 			PlainGlyph(R.drawable.ic_ap_more, "Settings", 48.dp, onClick = a.more)
+				}
+			} }
 		}
 		Spacer(Modifier.weight(1f))
-		Column(Modifier.fillMaxWidth().background(Color(0xBC101014)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+		Column(Modifier.fillMaxWidth().background(colors.surface.copy(alpha = .82f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				Text(clock(c.position), color = colors.primary, fontSize = 14.sp)
 				ThinSeekBar(c, a, colors.primary, trackHeight = 3.dp, thumb = 12.dp, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-				Text(clock(c.duration), color = Color.White, fontSize = 14.sp)
+				Text(clock(c.duration), color = colors.onSurface, fontSize = 14.sp)
 			}
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				Box(Modifier.size(48.dp).background(colors.primary).clickable(onClick = a.togglePlay), contentAlignment = Alignment.Center) {
+				Box(Modifier.size(48.dp).clickable(onClick = a.togglePlay), contentAlignment = Alignment.Center) {
 					androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(if (c.isPlaying) R.drawable.ic_ap_pause else R.drawable.ic_ap_play),
-						if (c.isPlaying) "Pause" else "Play", tint = colors.onPrimary, modifier = Modifier.size(28.dp))
+						if (c.isPlaying) "Pause" else "Play", tint = colors.onSurface, modifier = Modifier.size(32.dp))
 				}
-				PlainGlyph(R.drawable.ic_ap_prev, "Previous episode", 44.dp, enabled = c.hasPrevious, onClick = a.previous)
-				PlainGlyph(R.drawable.ic_ap_next, "Next episode", 44.dp, enabled = c.hasNext, onClick = a.next)
-				PlainGlyph(R.drawable.ic_ap_grid, "Episodes", 44.dp, onClick = a.episodes)
-				TextAction("+${c.skipSeconds}s") { a.seekBy(c.skipSeconds * 1000L) }
-				Spacer(Modifier.weight(1f))
-				TextAction(speedText(c.speed), a.speed)
-				PlainGlyph(R.drawable.ic_ap_aspect, "Aspect ratio", 44.dp, onClick = a.aspect)
-				PlainGlyph(R.drawable.ic_ap_lock, "Lock", 44.dp, onClick = a.lock)
-				PlainGlyph(R.drawable.ic_ap_rotate, "Rotate", 44.dp, onClick = a.rotate)
+				c.bottom.forEach { key ->
+					if(key==c.bottom.getOrNull(3)) Spacer(Modifier.weight(1f))
+					when(key) {
+						"prev" -> { PlainGlyph(R.drawable.ic_ap_prev, "Previous episode", 44.dp, enabled = c.hasPrevious, onClick = a.previous) }
+						"next" -> { PlainGlyph(R.drawable.ic_ap_next, "Next episode", 44.dp, enabled = c.hasNext, onClick = a.next) }
+						"episodes" -> { PlainGlyph(R.drawable.ic_ap_grid, "Episodes", 44.dp, onClick = a.episodes) }
+						"speed" -> { TextAction(speedText(c.speed), a.speed) }
+						"aspect" -> { PlainGlyph(R.drawable.ic_ap_aspect, "Aspect ratio", 44.dp, onClick = a.aspect) }
+						"lock" -> { PlainGlyph(R.drawable.ic_ap_lock, "Lock", 44.dp, onClick = a.lock) }
+						"rotate" -> { PlainGlyph(R.drawable.ic_ap_rotate, "Rotate", 44.dp, onClick = a.rotate) }
+					}
+				}
 			}
 		}
 	}

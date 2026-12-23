@@ -113,7 +113,7 @@ class TrackerSynchronizer @Inject constructor(
 		active.map { scrobbler ->
 			async(Dispatchers.Default) { scrobbler.scrobblerService to scrobbler.getReadingList(limit * 2, anime) }
 		}.awaitAll().forEach { (service, list) ->
-			val kind = list.filter { if (anime) it.isAnime else !it.isAnime && it.isNovel == novel }
+			val kind = list.filter { if (anime) it.isAnime && !it.isTvShow else !it.isAnime && it.isNovel == novel }
 			if (kind.isNotEmpty()) lists[service] = kind
 		}
 		val links = loadLinks(lists.keys)

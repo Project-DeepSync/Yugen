@@ -14,6 +14,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
+import org.koitharu.kotatsu.core.util.ext.roundTopCorners
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.tabs.TabLayout
 import dagger.hilt.android.AndroidEntryPoint
@@ -55,6 +56,7 @@ class TrackerLibraryDialog : DialogFragment() {
 	@Inject
 	lateinit var settings: AppSettings
 
+	@Inject lateinit var exporter: org.koitharu.kotatsu.scrobbling.common.domain.ExportTrackerLibrary
 	private var binding: DialogLibraryBinding? = null
 	private var entries: List<TrackerReadingEntry> = emptyList()
 	private var links: Map<Long, Long> = emptyMap()
@@ -114,11 +116,14 @@ class TrackerLibraryDialog : DialogFragment() {
 		val grid = GridColumns.columnsFor(resources, GridColumns.referenceWidth(resources), settings.gridSize / 100f)
 		b.list.layoutManager = GridLayoutManager(requireContext(), grid)
 		// Keep the header clear of the status bar and the list clear of the gesture bar
-		val listBottom = b.list.paddingBottom
+		val density = resources.displayMetrics.density
+		b.buttonExport.cornerRadius = ((if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 4 else 28) * density).toInt()
+		val listBottom = b.list.paddingBottom + (96 * density).toInt()
 		ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
 			val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 			v.updatePadding(top = bars.top, left = bars.left, right = bars.right)
 			b.list.updatePadding(bottom = listBottom + bars.bottom)
+			b.buttonExport.translationY = -bars.bottom.toFloat()
 			insets
 		}
 		val cards = LibraryCardAdapter<TrackerReadingEntry>(
@@ -128,6 +133,10 @@ class TrackerLibraryDialog : DialogFragment() {
 			dismissAllowingStateLoss()
 		}
 		adapter = cards
+		b.list.roundTopCorners(
+			radius = resources.getDimension(R.dimen.cover_corner_large),
+			extraInset = resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer),
+		)
 		b.list.adapter = cards
 		if (service == ScrobblerService.SIMKL) {
 			// Simkl has no manga: its tabs are the two halves of Streaming
@@ -171,6 +180,11 @@ class TrackerLibraryDialog : DialogFragment() {
 		} else {
 			anime = false
 		}
+		b.tabsRow.isVisible = true
+		b.buttonExport.setOnClickListener {
+			showLibraryExport(exporter, getString(service.titleResId),
+				entries.map { listOf(it) }, entries.filter { matches(it, status) }.map { listOf(it) })
+		}
 		b.buttonFilter.setOnClickListener { showFilters() }
 		load(scrobbler, service)
 	}
@@ -185,17 +199,21 @@ class TrackerLibraryDialog : DialogFragment() {
 	private fun load(scrobbler: Scrobbler, service: ScrobblerService) {
 		val b = binding ?: return
 		loadJob?.cancel()
+		b.buttonExport.isEnabled = false
 		b.progress.isVisible = true
 		b.textEmpty.isVisible = false
 		adapter?.submitList(emptyList())
 		loadJob = viewLifecycleOwner.lifecycleScope.launch {
 			val loaded = withContext(Dispatchers.Default) { if (tv) scrobbler.getTvLibrary() else scrobbler.getLibrary(anime) }
+				.filter { org.koitharu.kotatsu.metadata.matchesHomeTerms(it.terms, settings.homeGenresInclude,
+					settings.homeGenresExclude, settings.isNsfwContentDisabled || settings.isHomeHideNsfw, it.adult) }
 			links = withContext(Dispatchers.Default) {
 				runCatching { db.getScrobblingDao().observe(service.id).first().associate { it.targetId to it.mangaId } }
 					.getOrDefault(emptyMap())
 			}
 			entries = loaded
 			val bb = binding ?: return@launch
+			bb.buttonExport.isEnabled = loaded.isNotEmpty()
 			bb.progress.isVisible = false
 			// Reading may be empty while something else is not: land on the first status with titles
 			if (loaded.none { it.status == status }) {

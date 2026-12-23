@@ -124,37 +124,37 @@ class SuggestionsFragment : MangaListFragment() {
 
 		override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 			menuInflater.inflate(R.menu.opt_suggestions, menu)
-			val groups = menu.addSubMenu("Recommendation type")
-			for (label in listOf("All", "Franchise", "Similarity")) {
-				groups.add(label).apply {
-					isCheckable = true
-					isChecked = viewModel.group.value == label
-					setOnMenuItemClickListener {
-						viewModel.group.value = label
-						requireActivity().invalidateOptionsMenu()
+			val ctx = requireContext()
+			if (viewModel.supportsAniList) {
+				val sources = org.koitharu.kotatsu.home.ui.model.SuggestionsSource.entries
+				menu.add("Suggestion provider · " + ctx.getString(viewModel.provider.titleRes))
+					.setIcon(R.drawable.ic_suggestion)
+					.setOnMenuItemClickListener {
+						org.koitharu.kotatsu.core.ui.dialog.showSingleChoiceDialog(
+							ctx, R.drawable.ic_suggestion, "Suggestion provider · ${viewModel.providerScope}",
+							sources.map { ctx.getString(it.titleRes) }, sources.indexOf(viewModel.provider), "Apply",
+						) { index ->
+							viewModel.chooseProvider(sources[index])
+							activity?.invalidateMenu()
+						}
 						true
 					}
-				}
 			}
-			val ctx = requireContext()
-			val d = resources.displayMetrics.density
-			menu.findItem(R.id.action_preferred_genres).actionView = TextView(ctx).apply {
-				id = R.id.action_preferred_genres
-				text = genreTitle()
-				gravity = android.view.Gravity.CENTER
-				isFocusable = true
-				setSingleLine()
-				ellipsize = android.text.TextUtils.TruncateAt.END
-				maxWidth = (resources.displayMetrics.widthPixels * 0.55f).toInt()
-				setPaddingRelative((16*d).toInt(), 0, (14*d).toInt(), 0)
-				compoundDrawablePadding = (8*d).toInt()
-				val tint = ctx.getThemeColor(R.attr.colorTopBarIcon)
-				setTextColor(tint)
-				val icon = ctx.getDrawable(R.drawable.ic_tune)?.mutate()?.apply {
-					setTint(tint)
-					setBounds(0, 0, (18*d).toInt(), (18*d).toInt())
+			val labels = listOf("All", "Franchise", "Similarity")
+			menu.add("Recommendation type · ${viewModel.group.value}").setIcon(R.drawable.ic_tune)
+				.setOnMenuItemClickListener {
+					org.koitharu.kotatsu.core.ui.dialog.showSingleChoiceDialog(
+						ctx, R.drawable.ic_tune, "Recommendation type", labels,
+						labels.indexOf(viewModel.group.value), "Apply",
+					) { index ->
+						viewModel.group.value = labels[index]
+						activity?.invalidateMenu()
+					}
+					true
 				}
-				setCompoundDrawablesRelative(icon, null, null, null)
+			menu.findItem(R.id.action_preferred_genres).actionView =
+				org.koitharu.kotatsu.core.ui.util.ToolbarLabel(ctx, genreTitle(), R.drawable.ic_tune).apply {
+				id = R.id.action_preferred_genres
 				setOnClickListener { pickGenres(this) }
 			}
 		}

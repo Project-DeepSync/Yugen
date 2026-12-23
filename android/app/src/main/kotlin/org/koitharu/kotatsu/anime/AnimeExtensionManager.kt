@@ -104,9 +104,6 @@ class AnimeExtensionManager @Inject constructor(
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val initialized = AtomicBoolean(false)
 
-	init {
-		activeInstance = this
-	}
 
 	/** Starts the first extension scan; later calls are no-ops. Safe from any thread. */
 	fun initialize() {
@@ -210,6 +207,10 @@ class AnimeExtensionManager @Inject constructor(
 	}
 
 	@Volatile private var installedSources: List<AnimeMangaSource> = emptyList()
+	private val _sourceKinds = MutableStateFlow<Map<String, String>>(emptyMap())
+	val sourcePackages = _sourceKinds.asStateFlow()
+
+	init { activeInstance = this }
 
 	@Synchronized
 	private fun publishSources() {
@@ -221,6 +222,12 @@ class AnimeExtensionManager @Inject constructor(
 				AnimeMangaSource(catalogue, ext.pkg, ext.name, warning)
 			}
 		}
+		// Both streaming modes store ANIME_<id>. Keep the owning package for cold starts.
+		val owners = installedSources.associate { it.name to it.pkgName }
+		val editor = prefs.edit()
+		for ((name, pkg) in owners) editor.putString("stream_source_$name", pkg)
+		editor.apply()
+		_sourceKinds.value = owners
 		// Keep saved titles resolvable while excluding hidden packages from discovery.
 		_mangaSources.value = installedSources.filterNot { it.pkgName in hiddenPkgs }
 	}
@@ -445,6 +452,12 @@ class AnimeExtensionManager @Inject constructor(
 
 		/** True when the extension [pkg] is tagged TV & Movies, without DI. */
 		fun isTvMoviesPackage(pkg: String): Boolean = activeInstance?.isTvMovies(pkg) == true
+
+		fun storedTvMovies(name: String): Boolean? {
+			val manager = activeInstance ?: return null
+			val pkg = manager.sourcePackages.value[name] ?: manager.prefs.getString("stream_source_$name", null)
+			return pkg?.let(manager::isTvMovies)
+		}
 
 		/** Resolves a stored `ANIME_<id>` source name without DI, mirroring the Mihon/LN lookups. */
 		fun getByName(name: String): AnimeMangaSource? {

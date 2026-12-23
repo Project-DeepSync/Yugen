@@ -212,7 +212,13 @@ private fun ReaderScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "Chapter navigation") {
+			SettingsGroup(title = "Page assistance") {
+                item { pos -> org.koitharu.kotatsu.reader.ui.VisionSettings(pos.shape) }
+            }
+        }
+        item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+        item {
+            SettingsGroup(title = "Chapter navigation") {
 				item { pos ->
 					SwitchSettingsItem(
 						title = "Skip duplicate chapters",

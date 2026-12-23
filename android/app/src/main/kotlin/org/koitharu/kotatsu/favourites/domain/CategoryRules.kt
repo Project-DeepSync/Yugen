@@ -1,5 +1,8 @@
 package org.koitharu.kotatsu.favourites.domain
 
+import org.koitharu.kotatsu.home.ui.model.HomeMode
+import org.koitharu.kotatsu.home.ui.model.StreamingKind
+
 /** How often the background check looks at a category's titles. No value (null) means the global schedule. */
 enum class CategoryUpdateInterval(val key: String, val periodMs: Long?) {
 
@@ -14,6 +17,14 @@ enum class CategoryUpdateInterval(val key: String, val periodMs: Long?) {
 		fun of(key: String?): CategoryUpdateInterval? = entries.firstOrNull { it.key == key }
 	}
 }
+
+fun CategoryMediaTag?.matchesMode(mode: HomeMode, kind: StreamingKind): Boolean =
+	this == null || this == CategoryMediaTag.ANY || this == when (mode) {
+		HomeMode.ANIME ->
+			if (kind == StreamingKind.TV_MOVIES) CategoryMediaTag.TV_MOVIES else CategoryMediaTag.ANIME
+		HomeMode.MANGA -> CategoryMediaTag.MANGA
+		HomeMode.NOVEL -> CategoryMediaTag.NOVEL
+	}
 
 /**
  * What a category is for. [ANY] is a universal category. A category with no tag at all (null) is *Auto*: it follows

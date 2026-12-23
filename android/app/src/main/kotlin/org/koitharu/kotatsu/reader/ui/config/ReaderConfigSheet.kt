@@ -416,6 +416,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
+                                    PageAssistanceControls { dismissAllowingStateLoss() }
                                     QsBannerCard(
                                         icon = R.drawable.ic_settings,
                                         title = stringResource(R.string.qs_advanced_title),
@@ -497,44 +498,6 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                                         sensitivity = value
                                     },
                                 )
-                                QsSectionLabel(stringResource(R.string.qs_section_actions))
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    QsActionRow(
-                                        icon = if (isBookmarkAdded) R.drawable.ic_bookmark_checked else R.drawable.ic_bookmark,
-                                        title = stringResource(if (isBookmarkAdded) R.string.bookmark_remove else R.string.bookmark_add),
-                                        onClick = { viewModel.toggleBookmark() },
-                                    )
-                                    QsActionRow(
-                                        icon = R.drawable.ic_share,
-                                        title = stringResource(R.string.share_page),
-                                        onClick = {
-                                            callback?.onSharePageClick()
-                                            dismissAllowingStateLoss()
-                                        },
-                                    )
-                                    QsActionRow(
-                                        icon = R.drawable.ic_settings,
-                                        title = stringResource(R.string.qs_all_settings),
-                                        onClick = {
-                                            router.openReaderSettings()
-                                            dismissAllowingStateLoss()
-                                        },
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(70.dp))
-                            }
-
-                            else -> Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
                                 QsSectionLabel(stringResource(R.string.qs_section_image))
                                 Column(
                                     modifier = Modifier
@@ -569,6 +532,54 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                                         subtitle = stringResource(R.string.qs_rotate_wide_sub),
                                         checked = rotateWide,
                                         onCheckedChange = { rotateWide = it },
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(70.dp))
+                            }
+
+                            else -> Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                var skipDuplicates by rememberBooleanPref(AppSettings.KEY_SKIP_DUPLICATE_CHAPTERS, false)
+                                QsToggleRow(
+                                    icon = R.drawable.ic_menu_book,
+                                    title = "Skip duplicate chapters",
+                                    subtitle = "Keep one version of each chapter when loading the reader",
+                                    checked = skipDuplicates,
+                                    onCheckedChange = { skipDuplicates = it },
+                                )
+                            }
+                            QsSectionLabel(stringResource(R.string.qs_section_actions))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    QsActionRow(
+                                        icon = if (isBookmarkAdded) R.drawable.ic_bookmark_checked else R.drawable.ic_bookmark,
+                                        title = stringResource(if (isBookmarkAdded) R.string.bookmark_remove else R.string.bookmark_add),
+                                        onClick = { viewModel.toggleBookmark() },
+                                    )
+                                    QsActionRow(
+                                        icon = R.drawable.ic_share,
+                                        title = stringResource(R.string.share_page),
+                                        onClick = {
+                                            callback?.onSharePageClick()
+                                            dismissAllowingStateLoss()
+                                        },
+                                    )
+                                    QsActionRow(
+                                        icon = R.drawable.ic_settings,
+                                        title = stringResource(R.string.qs_all_settings),
+                                        onClick = {
+                                            router.openReaderSettings()
+                                            dismissAllowingStateLoss()
+                                        },
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(70.dp))

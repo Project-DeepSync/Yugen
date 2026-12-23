@@ -7,6 +7,7 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
+import org.koitharu.kotatsu.core.util.ext.roundTopCorners
 import android.view.ViewGroup
 import androidx.appcompat.view.ActionMode
 import androidx.core.graphics.Insets
@@ -90,6 +91,7 @@ class ExploreFragment :
 	private val pages = arrayOfNulls<RecyclerView>(2)
 	private val pageAdapters = arrayOfNulls<ExploreAdapter>(1)
 	private var barsInsets: Insets = Insets.NONE
+	private val catalogueBottom = kotlinx.coroutines.flow.MutableStateFlow(0)
 	private var isMeasuringPages = false
 
 	override fun onCreateViewBinding(inflater: LayoutInflater, container: ViewGroup?): FragmentExploreBinding {
@@ -231,6 +233,7 @@ class ExploreFragment :
 
 	// ---- Explore: Sources / Explore: Metadata ----------------------------------------------------
 
+	internal val brandBounds = android.graphics.Rect()
 	internal val actionBounds = android.graphics.Rect()
 
 	private fun setupMetadataTab(binding: FragmentExploreBinding) {
@@ -284,6 +287,11 @@ class ExploreFragment :
 			onOpenSettings = { router.openSettings() },
 			onSearch = { (activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.openSearch() },
 			onLanguageFilter = ::showLanguageFilterDialog,
+			onTrackerLibrary = {
+				org.koitharu.kotatsu.scrobbling.common.ui.SyncLibraryDialog.show(
+					childFragmentManager, viewModel.currentMode == org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME,
+				)
+			},
 			onOpenExtensionSettings = { router.openExtensionsSettings() },
 			onDiscoverDefault = metaViewModel::setDiscoverDefault,
 			onCatalogueDefault = metaViewModel::setCatalogueDefault,
@@ -306,7 +314,7 @@ class ExploreFragment :
 				val catalogueFilters by catalogueViewModel.filters.collectAsState()
 				ExploreHeader(
 					state = state, tab = tab, sources = sources, prefs = prefs,
-					catalogueFilters = catalogueFilters, actions = headerActions, actionBounds = actionBounds,
+					catalogueFilters = catalogueFilters, actions = headerActions, actionBounds = actionBounds, brandBounds = brandBounds,
 				)
 			}
 		}
@@ -358,6 +366,9 @@ class ExploreFragment :
 		binding.pager.isVisible = index == 0
 		binding.metadataCompose.isVisible = isMetadata
 		binding.catalogueHost.isVisible = isCatalogue
+		val container = binding.layoutContent
+		val bottom = if (isCatalogue) 0 else barsInsets.bottom + resources.getDimensionPixelOffset(R.dimen.list_spacing_normal)
+		container.setPadding(container.paddingLeft, container.paddingTop, container.paddingRight, bottom)
 		updateCatalogueActive()
 		binding.swipeRefreshLayout.isRefreshing = false
 		// The Catalogue scrolls by itself, so pulling down must not start a refresh over it
@@ -395,10 +406,12 @@ class ExploreFragment :
 				val state by catalogueViewModel.state.collectAsState()
 				val prefs by metaViewModel.quickPrefs.collectAsState()
 				val active by catalogueViewModel.isActive.collectAsState()
+				val bottom by catalogueBottom.collectAsState()
 				org.koitharu.kotatsu.explore.ui.catalogue.CatalogueScreen(
 					state = state,
 					imageLoader = coil,
 					autoplay = prefs.catalogueAutoplay,
+					bottomInset = bottom,
 					active = active,
 					resolvePreview = catalogueViewModel::resolvePreview,
 					actions = actions,
@@ -419,6 +432,11 @@ class ExploreFragment :
 			// Your picks when any of them are installed in this mode, otherwise the first few sources
 			val picked = all.filter { it.first.name in chosen }
 			val entries = if (picked.isNotEmpty()) picked else all.take(4)
+			binding.catalogueHost.roundTopCorners(
+				radius = resources.getDimension(R.dimen.cover_corner_large),
+				extraInset = if (mode == org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME)
+					(8 * resources.displayMetrics.density).toInt() else 0,
+			)
 			catalogueViewModel.setSources(
 				mode, kind == org.koitharu.kotatsu.home.ui.model.StreamingKind.TV_MOVIES && mode == org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME, entries,
 			)
@@ -450,9 +468,10 @@ class ExploreFragment :
 		// feed's: counting it made the Catalogue taller than the screen, so its cover sat low and its buttons
 		// fell off the bottom.
 		val content = binding.layoutContent
-		var available = binding.scrollView.height - content.paddingTop - content.paddingBottom -
+		val available = binding.scrollView.height - content.paddingTop -
 			binding.exploreHeader.height
-		// The floating navigation bar is drawn over the bottom of the window; end the feed above it
+		// Keep the scroll viewport behind the dock. Only the end of the list needs clearance.
+		var overlap = barsInsets.bottom
 		val nav = activity?.findViewById<View>(R.id.bottomNav)
 		if (nav != null && nav.isShown && nav.height > 0) {
 			val navAt = IntArray(2)
@@ -460,8 +479,9 @@ class ExploreFragment :
 			nav.getLocationOnScreen(navAt)
 			binding.exploreHeader.getLocationOnScreen(headerAt)
 			val aboveNav = navAt[1] - (headerAt[1] + binding.exploreHeader.height)
-			if (aboveNav > 0) available = minOf(available, aboveNav)
+			if (aboveNav > 0) overlap = maxOf(overlap, available - aboveNav)
 		}
+		catalogueBottom.value = overlap
 		if (available > 0 && binding.catalogueHost.layoutParams.height != available) {
 			binding.catalogueHost.updateLayoutParams { height = available }
 		}
@@ -518,8 +538,9 @@ class ExploreFragment :
 			// The app bar that used to carry the status bar inset is collapsed on this tab, so the inset is ours
 			/* top = */ barsInsets.top,
 			/* right = */ barsInsets.right + basePadding,
-			/* bottom = */ barsInsets.bottom + basePadding,
+			/* bottom = */ if (viewBinding?.catalogueHost?.isVisible == true) 0 else barsInsets.bottom + basePadding,
 		)
+		viewBinding?.takeIf { it.catalogueHost.isVisible }?.let { sizeCatalogue(it) }
 		return insets.consumeAllSystemBarsInsets()
 	}
 

@@ -121,6 +121,7 @@ internal fun MangaQuickSettings(
     callback: ReaderConfigSheet.Callback?,
     router: AppRouter,
     onDismiss: () -> Unit,
+    onOpenComments: () -> Unit = {},
 ) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
     AnimatedVisibility(
@@ -156,7 +157,7 @@ internal fun MangaQuickSettings(
             // The frosted surface draws its own edge, and the black one has none
             border = if (angularReader) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .4f)) else null,
         ) {
-            MangaQuickSettingsContent(mode, settings, viewModel, orientationHelper, callback, router, onDismiss)
+            MangaQuickSettingsContent(mode, settings, viewModel, orientationHelper, callback, router, onDismiss, onOpenComments)
         }
         }
     }
@@ -171,6 +172,7 @@ private fun MangaQuickSettingsContent(
     callback: ReaderConfigSheet.Callback?,
     router: AppRouter,
     onDismiss: () -> Unit,
+    onOpenComments: () -> Unit = {},
 ) {
     var currentMode by remember { mutableStateOf(mode) }
 
@@ -192,6 +194,7 @@ private fun MangaQuickSettingsContent(
     var upscale by rememberBooleanPref(AppSettings.KEY_READER_UPSCALE, false)
     var optimize by rememberBooleanPref(AppSettings.KEY_READER_OPTIMIZE, false)
     var rotateWide by rememberBooleanPref(AppSettings.KEY_READER_ROTATE_WIDE, false)
+    var mangaCommentsButton by rememberBooleanPref("manga_comments_button", false)
 
     // StateFlow observations from ViewModel and OrientationHelper flow
     val isBookmarkAdded by viewModel.isBookmarkAdded.collectAsState()
@@ -298,6 +301,7 @@ private fun MangaQuickSettingsContent(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
+                                PageAssistanceControls { onDismiss() }
                                 QsBannerCard(
                                     icon = R.drawable.ic_settings,
                                     title = stringResource(R.string.qs_advanced_title),
@@ -358,6 +362,13 @@ private fun MangaQuickSettingsContent(
                                     checked = longPress,
                                     onCheckedChange = { longPress = it },
                                 )
+                                QsToggleRow(
+                                    icon = R.drawable.ic_novel_comments,
+                                    title = "Comments floating icon",
+                                    subtitle = "Show chapter comments button above the bar",
+                                    checked = mangaCommentsButton,
+                                    onCheckedChange = { mangaCommentsButton = it },
+                                )
                             }
                             DoublePageConfigSection(
                                 isModeStandardOrReversed = currentMode == ReaderMode.STANDARD || currentMode == ReaderMode.REVERSED,
@@ -379,52 +390,6 @@ private fun MangaQuickSettingsContent(
                                     sensitivity = value
                                 },
                             )
-                            QsSectionLabel(stringResource(R.string.qs_section_actions))
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                QsActionRow(
-                                    icon = if (isBookmarkAdded) R.drawable.ic_bookmark_checked else R.drawable.ic_bookmark,
-                                    title = stringResource(if (isBookmarkAdded) R.string.bookmark_remove else R.string.bookmark_add),
-                                    onClick = { viewModel.toggleBookmark() },
-                                )
-                                QsActionRow(
-                                    icon = R.drawable.ic_share,
-                                    title = stringResource(R.string.share_page),
-                                    onClick = {
-                                        callback?.onSharePageClick()
-                                        onDismiss()
-                                    },
-                                )
-                                QsActionRow(
-                                    icon = R.drawable.ic_tune,
-                                    title = stringResource(R.string.reader_bars_customize),
-                                    onClick = {
-                                        router.openReaderBarSettings()
-                                        onDismiss()
-                                    },
-                                )
-                                QsActionRow(
-                                    icon = R.drawable.ic_settings,
-                                    title = stringResource(R.string.qs_all_settings),
-                                    onClick = {
-                                        router.openReaderSettings()
-                                        onDismiss()
-                                    },
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(70.dp))
-                        }
-
-                        else -> Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
                             QsSectionLabel(stringResource(R.string.qs_section_image))
                             Column(
                                 modifier = Modifier
@@ -459,6 +424,70 @@ private fun MangaQuickSettingsContent(
                                     subtitle = stringResource(R.string.qs_rotate_wide_sub),
                                     checked = rotateWide,
                                     onCheckedChange = { rotateWide = it },
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(70.dp))
+                        }
+
+                        else -> Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                var skipDuplicates by rememberBooleanPref(AppSettings.KEY_SKIP_DUPLICATE_CHAPTERS, false)
+                                QsToggleRow(
+                                    icon = R.drawable.ic_menu_book,
+                                    title = "Skip duplicate chapters",
+                                    subtitle = "Keep one version of each chapter when loading the reader",
+                                    checked = skipDuplicates,
+                                    onCheckedChange = { skipDuplicates = it },
+                                )
+                            }
+                            QsSectionLabel(stringResource(R.string.qs_section_actions))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                QsActionRow(
+                                    icon = R.drawable.ic_novel_comments,
+                                    title = "Chapter comments",
+                                    onClick = {
+                                        onDismiss()
+                                        onOpenComments()
+                                    },
+                                )
+                                QsActionRow(
+                                    icon = if (isBookmarkAdded) R.drawable.ic_bookmark_checked else R.drawable.ic_bookmark,
+                                    title = stringResource(if (isBookmarkAdded) R.string.bookmark_remove else R.string.bookmark_add),
+                                    onClick = { viewModel.toggleBookmark() },
+                                )
+                                QsActionRow(
+                                    icon = R.drawable.ic_share,
+                                    title = stringResource(R.string.share_page),
+                                    onClick = {
+                                        callback?.onSharePageClick()
+                                        onDismiss()
+                                    },
+                                )
+                                QsActionRow(
+                                    icon = R.drawable.ic_tune,
+                                    title = stringResource(R.string.reader_bars_customize),
+                                    onClick = {
+                                        router.openReaderBarSettings()
+                                        onDismiss()
+                                    },
+                                )
+                                QsActionRow(
+                                    icon = R.drawable.ic_settings,
+                                    title = stringResource(R.string.qs_all_settings),
+                                    onClick = {
+                                        router.openReaderSettings()
+                                        onDismiss()
+                                    },
                                 )
                             }
                             Spacer(modifier = Modifier.height(70.dp))

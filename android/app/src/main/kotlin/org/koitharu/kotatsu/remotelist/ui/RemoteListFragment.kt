@@ -193,8 +193,9 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
             menuInflater.inflate(R.menu.opt_list_remote, menu)
             val filter = viewModel.libraryVisibility
             menu.add(filter.label()).apply {
-                setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-                setOnMenuItemClickListener { filter.toggle(); requireActivity().invalidateOptionsMenu(); true }
+                setIcon(if (filter.enabled) R.drawable.ic_visibility else R.drawable.ic_visibility_off)
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+                setOnMenuItemClickListener { filter.toggle(); requireActivity().invalidateMenu(); true }
             }
         }
 

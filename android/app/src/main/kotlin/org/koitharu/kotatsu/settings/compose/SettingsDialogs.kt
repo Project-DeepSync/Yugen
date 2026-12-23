@@ -15,7 +15,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.res.painterResource
+import org.koitharu.kotatsu.R
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,39 +53,8 @@ fun ChoiceDialog(
 		onSelect(index)
 		onDismiss()
 	}
-	AlertDialog(
-		onDismissRequest = onDismiss,
-		title = { Text(title) },
-		text = {
-			Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-				entries.forEachIndexed { index, entry ->
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 12.dp))
-							.clickable { select(index) }
-							.padding(horizontal = 8.dp),
-						verticalAlignment = Alignment.CenterVertically,
-					) {
-						RadioButton(
-							selected = index == selectedIndex,
-							onClick = { select(index) },
-						)
-						Spacer(Modifier.size(8.dp))
-						Text(
-							text = entry,
-							style = MaterialTheme.typography.bodyLarge,
-							modifier = Modifier.fillMaxWidth(),
-						)
-					}
-				}
-			}
-		},
-		confirmButton = {
-			TextButton(onClick = onDismiss) { Text("Cancel") }
-		},
-	)
+	ChoiceSheet(title,entries,setOf(selectedIndex),onDismiss,select)
+
 }
 
 /**
@@ -99,47 +74,65 @@ fun MultiChoiceDialog(
 		haptic(if (checked) HapticEffect.TOGGLE_OFF else HapticEffect.TOGGLE_ON)
 		current = if (checked) current - index else current + index
 	}
-	AlertDialog(
-		onDismissRequest = onDismiss,
-		title = { Text(title) },
-		text = {
-			Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-				entries.forEachIndexed { index, entry ->
-					val checked = index in current
-					Row(
-						modifier = Modifier
-							.fillMaxWidth()
-							.heightIn(min = 48.dp)
-							.clip(RoundedCornerShape(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) 0.dp else 12.dp))
-							.clickable { toggle(index, checked) }
-							.padding(horizontal = 8.dp),
-						verticalAlignment = Alignment.CenterVertically,
-					) {
-						Checkbox(
-							checked = checked,
-							onCheckedChange = { toggle(index, checked) },
-						)
-						Spacer(Modifier.size(8.dp))
-						Text(
-							text = entry,
-							style = MaterialTheme.typography.bodyLarge,
-							modifier = Modifier.fillMaxWidth(),
-						)
+	ChoiceSheet(title,entries,current,onDismiss,{ toggle(it,it in current) }) {
+		haptic(HapticEffect.CONFIRM)
+		onConfirm(current)
+		onDismiss()
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoiceSheet(
+	title:String, entries:List<String>, selected:Set<Int>, dismiss:()->Unit,
+	pick:(Int)->Unit, applySelection:(()->Unit)?=null,
+) {
+	val c=MaterialTheme.colorScheme
+	val angular=org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings
+	val shape=RoundedCornerShape(if(angular) 2.dp else 20.dp)
+	var query by remember { mutableStateOf("") }
+	val matches=remember(entries,query) { entries.indices.filter { entries[it].contains(query.trim(),ignoreCase=true) } }
+	val initial=remember { selected.filter { it in entries.indices }.minOrNull() ?: 0 }
+	ModalBottomSheet(
+		onDismissRequest=dismiss,
+		sheetState=rememberBottomSheetState(SheetValue.Hidden,setOf(SheetValue.Hidden,SheetValue.Expanded)),
+		shape=RoundedCornerShape(topStart=if(angular) 0.dp else 28.dp,topEnd=if(angular) 0.dp else 28.dp),
+		containerColor=c.surface,
+	) {
+		Column(Modifier.fillMaxWidth().imePadding().padding(horizontal=16.dp).padding(bottom=12.dp),
+			verticalArrangement=Arrangement.spacedBy(10.dp)) {
+			Row(verticalAlignment=Alignment.CenterVertically) {
+				Column(Modifier.weight(1f).padding(start=6.dp)) {
+					Text(title,style=MaterialTheme.typography.titleLarge,color=c.onSurface)
+					val summary=if(applySelection==null) entries.getOrNull(initial).takeIf { initial in selected } else "${selected.size} selected"
+					if(summary!=null) Text(summary,style=MaterialTheme.typography.labelLarge,color=c.primary)
+				}
+				IconButton(onClick=dismiss) { Icon(painterResource(R.drawable.ic_ap_close),"Cancel") }
+			}
+			if(entries.size>10) OutlinedTextField(value=query,onValueChange={query=it},singleLine=true,
+				modifier=Modifier.fillMaxWidth(),shape=shape,placeholder={Text("Search options")},
+				trailingIcon={if(query.isNotEmpty()) IconButton(onClick={query=""}) { Icon(painterResource(R.drawable.ic_ap_close),"Clear search") }})
+			androidx.compose.runtime.key(query) {
+				val state=rememberLazyListState(if(query.isEmpty()) (initial-1).coerceAtLeast(0) else 0)
+				LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).heightIn(max=420.dp).clip(shape).background(settingsCardColor()),state=state) {
+					if(matches.isEmpty()) item { Text("No matching options",Modifier.padding(20.dp),color=c.onSurfaceVariant) }
+					items(matches.size) { position ->
+						val index=matches[position]
+						val active=index in selected
+						val fill by androidx.compose.animation.animateColorAsState(if(active) c.primaryContainer else settingsCardColor())
+						Row(Modifier.fillMaxWidth().background(fill).clickable { pick(index) }.heightIn(min=54.dp).padding(horizontal=18.dp,vertical=10.dp),
+							verticalAlignment=Alignment.CenterVertically) {
+							val ink=if(active) c.onPrimaryContainer else c.onSurface
+							Text(entries[index],Modifier.weight(1f),style=MaterialTheme.typography.titleSmall,color=ink)
+							if(active) Icon(painterResource(R.drawable.ic_ap_check),"Selected",Modifier.size(22.dp),tint=ink)
+						}
 					}
 				}
 			}
-		},
-		confirmButton = {
-			TextButton(onClick = {
-				haptic(HapticEffect.CONFIRM)
-				onConfirm(current)
-				onDismiss()
-			}) { Text("OK") }
-		},
-		dismissButton = {
-			TextButton(onClick = onDismiss) { Text("Cancel") }
-		},
-	)
+			if(applySelection!=null) Button(onClick=applySelection,modifier=Modifier.fillMaxWidth(),shape=shape) { Text("Apply") }
+		}
+	}
+
 }
 
 /**

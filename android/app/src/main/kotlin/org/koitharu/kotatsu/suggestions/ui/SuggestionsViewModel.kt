@@ -24,6 +24,10 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.model.isInMode
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.home.ui.model.HomeMode
+import org.koitharu.kotatsu.home.ui.model.StreamingKind
+import org.koitharu.kotatsu.home.ui.model.ModeOverrideArea
+import org.koitharu.kotatsu.home.ui.model.SuggestionsSource
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.util.ext.onFirst
 import org.koitharu.kotatsu.list.domain.MangaListMapper
@@ -70,6 +74,19 @@ class SuggestionsViewModel @Inject constructor(
 	}
 
 	val group = MutableStateFlow("All")
+
+	val supportsAniList get() = prefs.homeMode != HomeMode.ANIME || prefs.streamingKind != StreamingKind.TV_MOVIES
+	val provider get() = prefs.suggestionsSourceFor(prefs.homeMode)
+	val providerScope get() = if (prefs.isModeOverridden(ModeOverrideArea.SUGGESTIONS)) {
+		prefs.homeMode.name.lowercase().replaceFirstChar { it.uppercase() }
+	} else "All supported modes"
+
+	fun chooseProvider(source: SuggestionsSource) {
+		if (!supportsAniList || source == provider) return
+		prefs.setSuggestionsSourceFor(prefs.homeMode, source)
+		group.value = "All"
+		updateSuggestions()
+	}
 
 	private data class Page(val items: List<Manga>, val loading: Boolean, val manual: Boolean = false)
 	private val pages = combine(

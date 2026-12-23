@@ -360,6 +360,8 @@ class MangaBakaRepository @Inject constructor(
 					else -> "PLANNING"
 				},
 				altTitles = names,
+				adult = series.optString("content_rating") in setOf("pornographic", "erotica"),
+				terms = series.optJSONArray("genres").strings() + series.optJSONArray("tags").strings(),
 			)
 		}
 		return result

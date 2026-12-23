@@ -163,7 +163,20 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 		}
 	}
 
-	override fun getCurrentState(): ReaderState? = viewBinding?.run {
+	internal fun speechAnchor() = viewBinding?.recyclerView?.let { list ->
+        val first = (0 until list.childCount).firstOrNull {
+            val view = list.getChildAt(it)
+            view.bottom > 0 && view.top < list.height
+        } ?: return@let null
+        val child = list.getChildAt(first)
+        val index = list.getChildAdapterPosition(child)
+        if (index < 0) return@let null
+        val page = (list.adapter as? BaseReaderAdapter<*>)?.getItemOrNull(index) ?: return@let null
+        val holder = list.getChildViewHolder(child) as? WebtoonHolder
+        Triple(page.chapterId, page.index, (holder?.getScrollY() ?: 0) - child.top)
+    }
+
+    override fun getCurrentState(): ReaderState? = viewBinding?.run {
 		val currentItem = recyclerView.findCurrentPagePosition()
 		val adapter = recyclerView.adapter as? BaseReaderAdapter<*>
 		val page = adapter?.getItemOrNull(currentItem) ?: return@run null
@@ -200,6 +213,29 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 	override fun switchPageTo(position: Int, smooth: Boolean) {
 		requireViewBinding().recyclerView.firstVisibleItemPosition = position
 	}
+
+	internal fun canAdvanceSpeech(): Boolean {
+        val list = viewBinding?.recyclerView ?: return false
+        if (list.canScrollVertically(1)) return true
+        return (0 until list.childCount).any {
+            val view = list.getChildAt(it) as? WebtoonFrameLayout ?: return@any false
+            view.bottom > 0 && view.top < list.height && view.target.getScroll() < view.target.getScrollRange()
+        }
+    }
+
+    internal suspend fun advanceSpeech() {
+        val list = viewBinding?.recyclerView ?: return
+        val target = (list.height * .42f).toInt()
+        val start = android.os.SystemClock.uptimeMillis()
+        var moved = 0
+        while (moved < target && list.isAttachedToWindow && list.scrollState == 0 && !list.isPressed) {
+            val t = ((android.os.SystemClock.uptimeMillis() - start) / 650f).coerceIn(0f, 1f)
+            val next = if (isAnimationEnabled()) (target * t * t * (3f - 2f * t)).toInt() else target
+            list.advanceSpeechFrame(next - moved)
+            moved = next
+            if (moved < target) kotlinx.coroutines.delay(16)
+        }
+    }
 
 	override fun scrollBy(delta: Int, smooth: Boolean): Boolean {
 		if (smooth && isAnimationEnabled()) {

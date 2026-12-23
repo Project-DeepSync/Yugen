@@ -266,7 +266,17 @@ def cloudstreamSanitizedJarTask = tasks.register('prepareCloudstreamRuntimeJar',
 def cloudstreamRuntimeJar = files(cloudstreamSanitizedJarTask.flatMap { it.archiveFile })
 
 
+// Tracing 2 includes the Kotlin extensions in the Android artifact.
+configurations.configureEach {
+	exclude group: 'androidx.tracing', module: 'tracing-ktx'
+}
+
 dependencies {
+	implementation "com.google.mlkit:text-recognition:16.0.1"
+	implementation "com.google.mlkit:text-recognition-japanese:16.0.1"
+	implementation "com.google.mlkit:text-recognition-chinese:16.0.1"
+	implementation "com.google.mlkit:text-recognition-korean:16.0.1"
+	implementation "com.google.mlkit:text-recognition-devanagari:16.0.1"
 	coreLibraryDesugaring libs.desugar.jdk.libs
 	implementation libs.kotlinx.coroutines.android
 	implementation libs.kotlinx.coroutines.core

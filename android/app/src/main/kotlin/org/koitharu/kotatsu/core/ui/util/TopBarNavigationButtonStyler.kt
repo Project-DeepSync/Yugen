@@ -212,10 +212,10 @@ private fun View.routeToExpressiveMenu(menuView: ActionMenuView) {
 	}
 }
 
-/** Only icon-only items belong in the pill; text actions keep their default (wider) layout. */
+/** Allow labelled controls to opt into the connected toolbar without shrinking the text. */
 private fun View.isPillActionItem(): Boolean = when (this) {
 	is ImageView -> true // overflow button & image action views
-	is TextView -> id == R.id.action_preferred_genres || text.isNullOrEmpty() // icon-only ActionMenuItemView (a TextView subclass)
+	is TextView -> this is ToolbarLabel || text.isNullOrEmpty() // icon-only ActionMenuItemView (a TextView subclass)
 	else -> false
 }
 
@@ -241,8 +241,8 @@ private fun View.applyTonalActionCell(
 		setTag(R.id.tag_tonal_action_shape, shapeKey)
 		background = context.createSegmentBackground(metrics, roundLeft, roundRight)
 	}
-	// The genre label shares the segment shape but needs its full text width.
-	if (id == R.id.action_preferred_genres) {
+	// A labelled action shares the segment shape but needs its full text width.
+	if (this is ToolbarLabel) {
 		updateLayoutSize(ViewGroup.LayoutParams.WRAP_CONTENT, metrics.cellSize)
 		return
 	}
@@ -527,3 +527,32 @@ private fun roundRect(color: Int, radii: FloatArray): GradientDrawable = Gradien
 }
 
 // endregion
+
+/** A labelled member of the same segmented group as Search and More. */
+class ToolbarLabel(
+	context: Context,
+	label: String,
+	iconRes: Int,
+	active: Boolean = false,
+) : androidx.appcompat.widget.AppCompatTextView(context) {
+	init {
+		val d = resources.displayMetrics.density
+		val ink = context.getThemeColor(if (active) androidx.appcompat.R.attr.colorPrimary else R.attr.colorTopBarIcon)
+		text = label
+		isAllCaps = false
+		textSize = 14f
+		gravity = android.view.Gravity.CENTER
+		isFocusable = true
+		setSingleLine()
+		ellipsize = android.text.TextUtils.TruncateAt.END
+		maxWidth = (resources.displayMetrics.widthPixels * 0.51f).toInt()
+		setPaddingRelative((14*d).toInt(), 0, (14*d).toInt(), 0)
+		compoundDrawablePadding = (7*d).toInt()
+		setTextColor(ink)
+		val icon = context.getDrawable(iconRes)?.mutate()?.apply {
+			setTint(ink)
+			setBounds(0, 0, (18*d).toInt(), (18*d).toInt())
+		}
+		setCompoundDrawablesRelative(icon, null, null, null)
+	}
+}

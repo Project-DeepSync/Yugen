@@ -117,6 +117,13 @@ import kotlin.math.roundToInt
  */
 @Stable
 class NovelChromeState {
+    internal var communityBook by mutableStateOf("")
+    internal var communityChapter by mutableStateOf("")
+    internal var communitySource by mutableStateOf("")
+    internal var workTitle by mutableStateOf("")
+    internal var coverUrl by mutableStateOf("")
+    internal var discussion by mutableStateOf("")
+    internal var quoteDraft by mutableStateOf<org.koitharu.kotatsu.community.QuoteCardDraft?>(null)
 	var active by mutableStateOf(false)
 	var visible by mutableStateOf(true)
 	var chapterTitle by mutableStateOf("")
@@ -186,7 +193,7 @@ class NovelChromeState {
 
 	/** True when the screen point is on a bar or panel, so the reader must not treat it as a tap. */
 	fun isOnChrome(x: Int, y: Int): Boolean {
-		if (!active) return false
+		if (!active && !ttsOpen) return false
 		val point = Offset(x.toFloat(), y.toFloat())
 		return regions.values.any { it.contains(point) }
 	}
@@ -257,8 +264,22 @@ internal fun observeSettingsRevision(): Int = LocalSettingsRevision.current
 
 @Composable
 fun NovelReaderChrome(state: NovelChromeState, settings: AppSettings, tts: ReaderTts) {
-	if (!state.active) return
-	val layout = rememberNovelBarLayout(settings)
+	if (!state.active) {
+		if (state.ttsOpen) CompositionLocalProvider(LocalChromeColors provides rememberChromeColors()) {
+			Box(Modifier.fillMaxSize()) {
+				NovelSpeechOverlay(state, tts, settings)
+			}
+		}
+		return
+	}
+	if (state.discussion.isNotEmpty()) NovelDiscussion(state)
+	state.quoteDraft?.let { draft ->
+		org.koitharu.kotatsu.community.QuoteCardForgeSheet(
+			initialDraft = draft,
+			onDismiss = { state.quoteDraft = null },
+		)
+	}
+    val layout = rememberNovelBarLayout(settings)
 	CompositionLocalProvider(LocalChromeColors provides rememberChromeColors()) {
 		Box(Modifier.fillMaxSize()) {
 			// The panel belongs to the visible bars; hiding them (or opening the Listen player) closes it.
@@ -274,11 +295,9 @@ fun NovelReaderChrome(state: NovelChromeState, settings: AppSettings, tts: Reade
 				NovelTopBar(state, layout)
 			}
 			LaunchedEffect(state.ttsOpen) { if (!state.ttsOpen) state.ttsMinimized = false }
-			if (state.ttsOpen && state.ttsMinimized) {
-				NovelTtsMiniButton(state, tts, Modifier.align(Alignment.BottomEnd))
-			} else if (state.ttsOpen) {
-				ReaderSurfaceColors { NovelTtsPlayer(state, tts, settings, Modifier.align(Alignment.BottomCenter)) }
-			} else {
+			if (state.ttsOpen) {
+                NovelSpeechOverlay(state, tts, settings)
+            } else {
 				AnimatedVisibility(
 					visible = state.visible,
 					modifier = Modifier.align(Alignment.BottomCenter),
@@ -461,7 +480,22 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 			}
 			ReaderSurfaceColors { NovelBottomBarSurface(state, layout) }
 		}
-		// Round white Listen button floating above the bar; hidden while the settings panel is open
+		val showComments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", false)
+        if (showComments && !showSettings) {
+            DisposableEffect(Unit) { onDispose { state.setRegion("comments", null) } }
+            Surface(
+                onClick = { state.discussion = "Comments" },
+                shape = CircleShape, color = Bar.textPrimary, shadowElevation = 6.dp,
+                modifier = Modifier.align(if (ttsEnabled) Alignment.BottomStart else Alignment.BottomEnd)
+                    .padding(horizontal = 14.dp).padding(bottom = state.bottomInset + BottomBarHeight + 20.dp)
+                    .size(52.dp).onGloballyPositioned { state.setRegion("comments", it.boundsInWindow()) },
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_novel_comments), "Chapter comments", Modifier.size(26.dp), tint = Bar.background)
+                }
+            }
+        }
+        // Round white Listen button floating above the bar; hidden while the settings panel is open
 		if (ttsEnabled && !showSettings) {
 			DisposableEffect(Unit) { onDispose { state.setRegion("fab", null) } }
 			Surface(
@@ -486,6 +520,26 @@ private fun NovelBottomBar(state: NovelChromeState, settings: AppSettings, layou
 			}
 		}
 	}
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.NovelSpeechOverlay(
+    state: NovelChromeState, tts: ReaderTts, settings: AppSettings,
+) {
+    AnimatedVisibility(
+        visible = !state.ttsMinimized, modifier = Modifier.align(Alignment.BottomCenter),
+        enter = slideInVertically(tween(220)) { it } + fadeIn(tween(180)),
+        exit = slideOutVertically(tween(185)) { it } + fadeOut(tween(150)),
+    ) {
+        ReaderSurfaceColors { NovelTtsPlayer(state, tts, settings, Modifier.fillMaxWidth()) }
+    }
+    AnimatedVisibility(
+        visible = state.ttsMinimized, modifier = Modifier.align(Alignment.BottomEnd),
+        enter = androidx.compose.animation.slideInHorizontally(tween(220)) { it } + fadeIn(tween(200)),
+        exit = androidx.compose.animation.slideOutHorizontally(tween(140)) { it } + fadeOut(tween(120)),
+    ) {
+        NovelTtsMiniButton(state, tts)
+    }
 }
 
 /** On the plain black surface (frosted glass off), a light theme needs light text and controls. */
@@ -1112,6 +1166,34 @@ private fun ReadingPage(
 		)
 	}
 	Surface(
+		onClick = { state.discussion = "Comments"; onDismiss() },
+		shape = RoundedCornerShape(if (angularReader) 0.dp else 20.dp),
+		color = Bar.surfaceVariant,
+	) {
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 14.dp, vertical = 12.dp),
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			TileIcon(size = 36.dp) {
+				Icon(painterResource(R.drawable.ic_novel_comments), null, tint = Bar.textPrimary, modifier = Modifier.size(16.dp))
+			}
+			Column(Modifier.weight(1f)) {
+				Text("Comments", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Bar.textPrimary)
+				Text(
+					state.chapterTitle.ifBlank { "Discuss this chapter" },
+					style = MaterialTheme.typography.labelSmall,
+					color = Bar.textMuted,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+			Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Bar.textMuted, modifier = Modifier.size(20.dp))
+		}
+	}
+	Surface(
 		onClick = onOpenAdvanced,
 		shape = RoundedCornerShape(if (angularReader) 0.dp else 20.dp),
 		color = Bar.surfaceVariant,
@@ -1210,7 +1292,9 @@ private fun MorePage(
 	ToggleRow("Enable select text", settings.isEpubTextSelectionEnabled, "Long-press to select. A word gives Dictionary; any text gives Highlight and Exclude. Turn off to avoid accidental selections") {
 		settings.isEpubTextSelectionEnabled = it; refresh()
 	}
-	ToggleRow("TTS floating icon", settings.isEpubTtsEnabled, "Show the round Listen button above the bar") {
+	var comments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", false)
+    ToggleRow("Comments floating icon", comments, "Show chapter comments on the left when Listen is visible") { comments = it }
+    ToggleRow("TTS floating icon", settings.isEpubTtsEnabled, "Show the round Listen button above the bar") {
 		settings.isEpubTtsEnabled = it
 		// Only the shortcut goes away: the TTS mode stays in the quick settings, and anything playing keeps playing
 		onTtsEnabledChange(it)
@@ -1259,6 +1343,18 @@ private fun ExtraPage(
 		settings.isNovelSmartExcludeEnabled = it; refresh()
 	}
 	ActionRow("Excluded text (${NovelExclusions.load(settings).size})", R.drawable.ic_eye_off) { onOpenExcluded() }
+	ActionRow("Create quote card", R.drawable.ic_edit) {
+		onDismiss()
+		state.quoteDraft = org.koitharu.kotatsu.community.QuoteCardDraft(
+			quotedText = "",
+			workTitle = state.workTitle,
+			chapterTitle = state.chapterTitle,
+			coverUrl = state.coverUrl,
+			mediaType = org.koitharu.kotatsu.community.CommunityMediaType.NOVEL,
+			source = state.communitySource,
+			workKey = state.communityBook,
+		)
+	}
 	ActionRow("Dictionary", R.drawable.ic_novel_menu_book) { onDismiss(); state.onDictionaryClick() }
 	ActionRow("Search in book", R.drawable.ic_search) { onDismiss(); state.onSearchClick() }
 	ActionRow(stringResource(R.string.novel_bars_customize), R.drawable.ic_tune) { onDismiss(); state.onCustomizeBarsClick() }

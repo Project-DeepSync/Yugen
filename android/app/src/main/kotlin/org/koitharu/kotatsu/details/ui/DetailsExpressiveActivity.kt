@@ -162,7 +162,7 @@ class DetailsExpressiveActivity :
 					)
 				}
 			},
-			onInfoGenreClick = { name -> router.openSearch(name) },
+			onInfoGenreClick = { name -> router.openSearch(name, org.koitharu.kotatsu.search.domain.SearchKind.TAG) },
 			onInfoMediaClick = { media -> router.openTrackerTitle(media, viewModel.getMangaOrNull()) },
 			onScrobblingMore = {
 				router.showScrobblingSelectorSheet(

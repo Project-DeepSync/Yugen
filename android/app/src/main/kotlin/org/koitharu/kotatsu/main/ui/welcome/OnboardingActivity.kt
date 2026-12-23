@@ -62,11 +62,11 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
                 return@launch
             }
             if (isFinishing || isDestroyed) return@launch
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(this@OnboardingActivity)
-                .setTitle("Restore preview")
-                .setMessage(preview.details + "\nExisting library entries will be skipped. For source reassignment or merging, use Backup and restore in Settings.")
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Restore") { _, _ -> viewModel.restoreBackup(uri) }.show()
+            org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog(
+                this@OnboardingActivity, R.drawable.ic_backup_restore, "Restore preview",
+                preview.details + "\nExisting library entries will be skipped. For source reassignment or merging, use Backup and restore in Settings.",
+                "Restore",
+            ) { viewModel.restoreBackup(uri) }
         }
     }
 

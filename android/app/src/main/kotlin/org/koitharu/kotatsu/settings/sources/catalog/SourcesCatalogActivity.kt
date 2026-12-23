@@ -668,10 +668,10 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			progressBar?.dismiss()
 			progressBar = null
 			if (totalUpdates > 1 && !isFinishing && !isDestroyed) {
-				MaterialAlertDialogBuilder(this)
-					.setTitle("${completedUpdates - failures.size} updated · ${failures.size} failed")
-					.setMessage(failures.joinToString("\n"))
-					.setPositiveButton(android.R.string.ok, null).show()
+				org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog(
+					this, R.drawable.ic_sync, "${completedUpdates - failures.size} updated · ${failures.size} failed",
+					failures.joinToString("\n").ifEmpty { "All updates installed." },
+				) {}
 			}
 			totalUpdates = 0
 			completedUpdates = 0

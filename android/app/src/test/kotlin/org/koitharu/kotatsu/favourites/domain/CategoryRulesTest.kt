@@ -13,6 +13,21 @@ import org.koitharu.kotatsu.favourites.domain.CategoryMediaTag.TV_MOVIES
 
 class CategoryRulesTest {
 
+	@Test
+	fun explicitStreamingTagsStaySeparate() {
+		val mode = org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME
+		val anime = org.koitharu.kotatsu.home.ui.model.StreamingKind.ANIME
+		val movies = org.koitharu.kotatsu.home.ui.model.StreamingKind.TV_MOVIES
+		assertTrue(ANIME.matchesMode(mode, anime))
+		assertTrue(TV_MOVIES.matchesMode(mode, movies))
+		assertFalse(ANIME.matchesMode(mode, movies))
+		assertFalse(TV_MOVIES.matchesMode(mode, anime))
+		assertFalse(MANGA.matchesMode(mode, anime))
+		assertTrue(ANY.matchesMode(mode, movies))
+		assertTrue(null.matchesMode(mode, anime))
+	}
+
+
 	private data class Cat(val id: Long, val parent: Long? = null)
 
 	private fun order(vararg cats: Cat) =

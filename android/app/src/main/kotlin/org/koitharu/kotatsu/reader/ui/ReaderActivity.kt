@@ -166,6 +166,10 @@ class ReaderActivity :
     // Manga quick settings: an inline panel above the bottom bar (see MangaQuickSettings)
     private var quickSettingsVisible by mutableStateOf(false)
     private var quickSettingsMode by mutableStateOf(ReaderMode.STANDARD)
+    private var mangaUiVisible by mutableStateOf(true)
+    private var mangaCommentsOpen by mutableStateOf(false)
+    private var isMangaReader by mutableStateOf(false)
+    private var mangaTarget by mutableStateOf<org.koitharu.kotatsu.community.CommunityTarget?>(null)
     private var quickSettingsOverlay: ComposeView? = null
     private val quickSettingsBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -333,12 +337,15 @@ class ReaderActivity :
         novelChrome.onListenClick = ::onTextToSpeechClick
         novelChrome.onSearchClick = ::openEpubSearch
         novelChrome.onAutoScrollClick = { onScrollTimerClick(isLongClick = true) }
-        novelChrome.onTtsClose = ::closeNovelTts
+        novelChrome.onTtsClose = { if (readerManager.isEpub) closeNovelTts() else pageAssistance.clear() }
         novelChrome.onCustomizeBarsClick = { router.openNovelBarSettings() }
         novelChrome.onDictionaryClick = { (readerManager.currentReader as? EpubReaderFragment)?.openDictionaryLookup() }
         novelChrome.onGlossaryClick = { (readerManager.currentReader as? EpubReaderFragment)?.openGlossaryEditor() }
         novelChrome.onTranslationPrivacyClick = { (readerManager.currentReader as? EpubReaderFragment)?.openTranslationPrivacy() }
-        novelChrome.onTtsChapter = { delta -> (readerManager.currentReader as? EpubReaderFragment)?.ttsSkipChapter(delta) }
+        novelChrome.onTtsChapter = { delta ->
+            if (readerManager.isEpub) (readerManager.currentReader as? EpubReaderFragment)?.ttsSkipChapter(delta)
+            else switchPageBy(delta)
+        }
         val overlay = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             translationZ = 32 * resources.displayMetrics.density // above the XML bars
@@ -362,20 +369,55 @@ class ReaderActivity :
         val overlay = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             translationZ = 32 * resources.displayMetrics.density // above the XML bars
-            // Swallow every touch that lands on the panel so nothing reaches the pages behind it
-            isClickable = true
+            isClickable = false
             setContent {
                 DropSauceTheme {
-                    MangaQuickSettings(
-                        visible = quickSettingsVisible,
-                        mode = quickSettingsMode,
-                        settings = settings,
-                        viewModel = viewModel,
-                        orientationHelper = screenOrientationHelper,
-                        callback = this@ReaderActivity,
-                        router = this@ReaderActivity.router,
-                        onDismiss = { updateQuickSettingsVisibility(false) },
-                    )
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        val showCommentsFab by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("manga_comments_button", false)
+                        if (isMangaReader && mangaUiVisible && showCommentsFab && !quickSettingsVisible) {
+                            androidx.compose.material3.Surface(
+                                onClick = { mangaCommentsOpen = true },
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                shadowElevation = 6.dp,
+                                modifier = androidx.compose.ui.Modifier
+                                    .align(androidx.compose.ui.Alignment.BottomEnd)
+                                    .padding(end = 16.dp, bottom = 84.dp)
+                                    .size(52.dp),
+                            ) {
+                                androidx.compose.foundation.layout.Box(
+                                    androidx.compose.ui.Modifier.fillMaxSize(),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        androidx.compose.ui.res.painterResource(R.drawable.ic_novel_comments),
+                                        "Chapter comments",
+                                        androidx.compose.ui.Modifier.size(26.dp),
+                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.surface,
+                                    )
+                                }
+                            }
+                        }
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
+                            MangaQuickSettings(
+                                visible = quickSettingsVisible,
+                                mode = quickSettingsMode,
+                                settings = settings,
+                                viewModel = viewModel,
+                                orientationHelper = screenOrientationHelper,
+                                callback = this@ReaderActivity,
+                                router = this@ReaderActivity.router,
+                                onDismiss = { updateQuickSettingsVisibility(false) },
+                                onOpenComments = { mangaCommentsOpen = true },
+                            )
+                        }
+                        if (mangaCommentsOpen) {
+                            org.koitharu.kotatsu.community.CommunityDiscussionSheet(
+                                target = mangaTarget,
+                                onDismiss = { mangaCommentsOpen = false },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -383,8 +425,8 @@ class ReaderActivity :
             overlay,
             CoordinatorLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { gravity = Gravity.BOTTOM },
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
         )
         quickSettingsOverlay = overlay
         onBackPressedDispatcher.addCallback(this, quickSettingsBackCallback)
@@ -523,7 +565,43 @@ class ReaderActivity :
         idlingDetector.onUserInteraction()
     }
 
+    internal val speechWebtoon get() = readerManager.currentReader is org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonReaderFragment
+    internal fun speechPosition() = (readerManager.currentReader as? org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonReaderFragment)?.speechAnchor()
+        ?: readerManager.currentReader?.getCurrentState()?.let {
+        Triple(it.chapterId, it.page, if (speechWebtoon) it.scroll else 0)
+    }
+    internal fun speechReady() = readerManager.currentReader?.isResumed == true && !readerManager.isEpub
+
+
+    internal fun openPageSpeech(text: String, language: String, batch: Int, resume: Boolean) {
+        if (readerManager.isEpub) return
+        setUiIsVisible(false)
+        viewBinding.timerControl.hide()
+        if (!novelChrome.ttsOpen) novelChrome.ttsMinimized = false
+        novelChrome.ttsOpen = true
+        tts.setChapter(batch, text, language)
+        if (resume) tts.play(0)
+    }
+
+    internal fun canScrollSpeech() = (readerManager.currentReader as? org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonReaderFragment)?.canAdvanceSpeech() == true
+
+    internal suspend fun advanceSpeech() {
+        val current = readerManager.currentReader ?: return
+        if (current is org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonReaderFragment) {
+            current.advanceSpeech()
+        } else current.switchPageBy(1)
+    }
+
+    internal fun speechChapter() = speechPosition()?.first
+
+    internal fun closePageSpeech() {
+        if (!readerManager.isEpub) closeNovelTts()
+    }
+
+    internal val pageAssistance by lazy { PageAssistance(this) }
+
     override fun onPause() {
+        pageAssistance.clear()
         super.onPause()
         viewModel.onPause()
     }
@@ -672,8 +750,27 @@ class ReaderActivity :
         }
     }
 
+    private var speechDragX = 0f
+    private var speechDragY = 0f
+    private var speechDrag = false
+    private val speechSlop by lazy { android.view.ViewConfiguration.get(this).scaledTouchSlop }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (viewModel.isEyeReminderVisible.value) return super.dispatchTouchEvent(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                speechDrag = novelChrome.ttsOpen && !novelChrome.ttsMinimized && !quickSettingsVisible &&
+                    !novelChrome.isOnChrome(ev.x.toInt(), ev.y.toInt())
+                speechDragX = ev.x
+                speechDragY = ev.y
+            }
+            MotionEvent.ACTION_MOVE -> if (speechDrag && ev.pointerCount == 1 &&
+                (kotlin.math.abs(ev.x - speechDragX) > speechSlop || kotlin.math.abs(ev.y - speechDragY) > speechSlop)) {
+                speechDrag = false
+                if (novelChrome.ttsOpen) novelChrome.ttsMinimized = true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> speechDrag = false
+        }
         touchHelper.dispatchTouchEvent(ev)
         if (!viewBinding.timerControl.hasGlobalPoint(ev.rawX.toInt(), ev.rawY.toInt())) {
             scrollTimer.onTouchEvent(ev)
@@ -873,6 +970,7 @@ class ReaderActivity :
 
     private fun setUiIsVisible(isUiVisible: Boolean) {
         novelChrome.visible = isUiVisible
+        mangaUiVisible = isUiVisible
         if (!isUiVisible) updateQuickSettingsVisibility(false)
         if (viewBinding.appbarTop.isVisible != isUiVisible) {
             var isAnimated = false
@@ -1041,6 +1139,7 @@ class ReaderActivity :
     }
 
     override fun onScrollTimerClick(isLongClick: Boolean) {
+        if (!readerManager.isEpub && novelChrome.ttsOpen) pageAssistance.clear()
         viewBinding.ttsControl.hide()
         novelChrome.ttsOpen = false
         (readerManager.currentReader as? EpubReaderFragment)?.setTtsPickMode(false)
@@ -1129,6 +1228,24 @@ class ReaderActivity :
             getPageAt(uiState.currentPage) != null
         val chapterTitle = uiState.getChapterTitle(resources)
         novelChrome.chapterTitle = chapterTitle
+        val manga = viewModel.getMangaOrNull()
+        isMangaReader = !uiState.isEpub
+        mangaTarget = if (uiState.incognito || manga == null) null else org.koitharu.kotatsu.community.CommunityTarget(
+            mediaType = org.koitharu.kotatsu.community.CommunityMediaType.MANGA,
+            source = manga.source.name,
+            workKey = manga.publicUrl.ifBlank { manga.title },
+            workTitle = manga.title,
+            coverUrl = manga.coverUrl.orEmpty(),
+            publicUrl = manga.publicUrl,
+            chapterKey = uiState.chapter.url,
+            chapterTitle = uiState.getChapterTitle(resources),
+            chapterNumber = uiState.chapterNumber.toFloat(),
+        )
+        novelChrome.communityBook = if (uiState.incognito) "" else manga?.publicUrl.orEmpty()
+        novelChrome.communityChapter = if (uiState.incognito) "" else uiState.chapter.url
+        novelChrome.communitySource = manga?.source?.name.orEmpty()
+        novelChrome.workTitle = manga?.title.orEmpty()
+        novelChrome.coverUrl = manga?.coverUrl.orEmpty()
         novelChrome.chapterNumber = uiState.chapterNumber
         novelChrome.totalChapters = uiState.chaptersTotal
         supportActionBar?.subtitle = when {
@@ -1237,6 +1354,20 @@ class ReaderActivity :
      * (paused, between chapters) and on every novel until it is explicitly stopped.
      */
     private fun isTtsFab() = false // novels have the Compose Listen player instead of the floating TTS button
+
+    internal fun openQuoteCard(quotedText: String) {
+        val manga = viewModel.getMangaOrNull()
+        novelChrome.quoteDraft = org.koitharu.kotatsu.community.QuoteCardDraft(
+            quotedText = quotedText,
+            workTitle = manga?.title.orEmpty(),
+            authorName = manga?.authors?.joinToString(", ").orEmpty(),
+            chapterTitle = novelChrome.chapterTitle,
+            coverUrl = manga?.coverUrl.orEmpty(),
+            mediaType = org.koitharu.kotatsu.community.CommunityMediaType.NOVEL,
+            source = manga?.source?.name.orEmpty(),
+            workKey = manga?.publicUrl.orEmpty(),
+        )
+    }
 
     // Observe foldable window layout to auto-enable double-page if configured
     private fun observeWindowLayout() {

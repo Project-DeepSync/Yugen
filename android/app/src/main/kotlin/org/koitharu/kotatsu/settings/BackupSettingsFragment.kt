@@ -39,6 +39,10 @@ import org.koitharu.kotatsu.backup.local.ui.periodical.PeriodicalBackupSettingsF
 import org.koitharu.kotatsu.backup.local.ui.restore.RestoreDialogFragment
 import org.koitharu.kotatsu.backup.local.ui.restore.RestoreService
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
+import org.koitharu.kotatsu.core.ui.dialog.showMultiChoiceDialog
+import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
+import org.koitharu.kotatsu.core.ui.dialog.showActionChoiceDialog
+import org.koitharu.kotatsu.core.ui.dialog.DialogAction
 import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.observeEvent
@@ -86,17 +90,17 @@ class BackupSettingsFragment : BaseComposeSettingsFragment(R.string.backup_resto
 	) { uri ->
 		if (uri != null) {
 			val sections = org.koitharu.kotatsu.backup.local.domain.BackupSection.entries.drop(1)
-			val checked = BooleanArray(sections.size) { true }
-			com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-				.setTitle("Export sections")
-				.setMultiChoiceItems(sections.map { getString(it.titleResId) }.toTypedArray(), checked) { _, i, value -> checked[i] = value }
-				.setNegativeButton(android.R.string.cancel, null)
-				.setPositiveButton("Export") { _, _ ->
-					val names = sections.filterIndexed { i, _ -> checked[i] }.map { it.name }.toTypedArray()
-					if (names.isNotEmpty() && BackupService.start(requireContext(), uri, names)) {
-						Toast.makeText(requireContext(), R.string.creating_backup, Toast.LENGTH_SHORT).show()
-					}
-				}.show()
+			showMultiChoiceDialog(
+				requireContext(), R.drawable.ic_backup_restore, "Export sections",
+				message = "Favourites include their categories.",
+				options = sections.map { getString(it.titleResId) },
+				selectedIndices = sections.indices.toSet(), confirmLabel = "Export", isValid = { it.isNotEmpty() },
+			) { selected ->
+				val names = sections.filterIndexed { i, _ -> i in selected }.map { it.name }.toTypedArray()
+				if (BackupService.start(requireContext(), uri, names)) {
+					Toast.makeText(requireContext(), R.string.creating_backup, Toast.LENGTH_SHORT).show()
+				}
+			}
 		}
 	}
 
@@ -301,26 +305,24 @@ class BackupSettingsFragment : BaseComposeSettingsFragment(R.string.backup_resto
 				return@launch
 			}
 			if (!isAdded) return@launch
-			val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-				.setNegativeButton(android.R.string.cancel, null)
 			if (configure) {
 				val mappings = preview.proposals.entries.toList()
 				val labels = listOf("Skip existing library entries", "Merge matching titles across sources (keep furthest progress)",
 					"Tracking", "App preferences", "Source preferences", "Extension repositories") + mappings.map { "Reassign · " + it.value.first }
-				val selected = BooleanArray(labels.size) { it == 0 || it in 2..5 }
-				dialog.setTitle("Choose what to restore")
-					.setMultiChoiceItems(labels.toTypedArray(), selected) { _, i, value -> selected[i] = value }
-					.setPositiveButton("Preview") { _, _ ->
-						reviewImport(uri, options.copy(skipExisting = selected[0], mergeTitles = selected[1],
-							tracking = selected[2], appSettings = selected[3], sourceSettings = selected[4],
-							extensionRepoSettings = selected[5], sourceMap = mappings.filterIndexed { i, _ -> selected[i+6] }
-								.associate { it.key to it.value.second }), false)
-					}
+				showMultiChoiceDialog(
+					requireContext(), R.drawable.ic_backup_restore, "Choose what to restore",
+					message = "Review source matches and duplicate titles before importing.",
+					options = labels, selectedIndices = setOf(0, 2, 3, 4, 5), confirmLabel = "Preview",
+				) { selected ->
+					reviewImport(uri, options.copy(skipExisting = 0 in selected, mergeTitles = 1 in selected,
+						tracking = 2 in selected, appSettings = 3 in selected, sourceSettings = 4 in selected,
+						extensionRepoSettings = 5 in selected, sourceMap = mappings.filterIndexed { i, _ -> i + 6 in selected }
+							.associate { it.key to it.value.second }), false)
+				}
 			} else {
-				dialog.setTitle("Restore preview").setMessage(preview.details)
-					.setPositiveButton("Restore") { _, _ -> runMihonRestoreJob(uri, options) }
+				showConfirmDialog(requireContext(), R.drawable.ic_backup_restore,
+					"Restore preview", preview.details, "Restore") { runMihonRestoreJob(uri, options) }
 			}
-			dialog.show()
 		}
 	}
 
@@ -339,21 +341,18 @@ class BackupSettingsFragment : BaseComposeSettingsFragment(R.string.backup_resto
 				restoreReport?.let {
 					val report = it
 					showRestoreNotification(report)
-					val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-						.setTitle("Restored ${report.restoredMangaCount} entries")
-						.setMessage(report.details)
-						.setNeutralButton("Share report") { _, _ ->
-							startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
-								.setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, report.details), null))
-						}
-						.setPositiveButton(android.R.string.ok) { _, _ ->
-							requireContext().showExtensionInstallPromptDialog(report.missingSources)
-						}
-					if (report.deferred.isNotEmpty()) dialog.setNegativeButton("Undo merges") { _, _ ->
-						runMihonRestoreJob(uri, options.copy(onlyDeferred = report.deferred, mergeTitles = false,
-							skipExisting = true, appSettings = false, sourceSettings = false, extensionRepoSettings = false))
-					}
-					dialog.show()
+					showActionChoiceDialog(requireContext(), R.drawable.ic_backup_restore,
+						"Restored ${report.restoredMangaCount} entries", report.details, buildList {
+							add(DialogAction("Done") { requireContext().showExtensionInstallPromptDialog(report.missingSources) })
+							add(DialogAction("Share report") {
+								startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
+									.setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, report.details), null))
+							})
+							if (report.deferred.isNotEmpty()) add(DialogAction("Undo merges", outlined = true) {
+								runMihonRestoreJob(uri, options.copy(onlyDeferred = report.deferred, mergeTitles = false,
+									skipExisting = true, appSettings = false, sourceSettings = false, extensionRepoSettings = false))
+							})
+						})
 				}
 			}
 		}

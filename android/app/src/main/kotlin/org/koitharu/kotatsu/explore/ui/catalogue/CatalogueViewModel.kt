@@ -3,18 +3,12 @@ package org.koitharu.kotatsu.explore.ui.catalogue
 import android.content.Context
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.scrobbling.anilist.data.AniListRepository
-import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
-import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
+import org.koitharu.kotatsu.anime.mappedPreview
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import eu.kanade.tachiyomi.network.NetworkHelper
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -37,7 +31,6 @@ import org.koitharu.kotatsu.anime.AnimeMangaRepository
 import org.koitharu.kotatsu.anime.AnimeStream
 import org.koitharu.kotatsu.anime.player.AnimeStreamAutoPicker
 import org.koitharu.kotatsu.anime.player.AnimeStreamProbe
-import org.koitharu.kotatsu.anime.player.AnimeStreamProxy
 import org.koitharu.kotatsu.anime.player.StreamKind
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -56,16 +49,13 @@ import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.parsers.model.SortOrder
 import org.koitharu.kotatsu.reader.domain.DetectReaderModeUseCase
 import org.koitharu.kotatsu.reader.ui.tts.ReaderTts
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 
 /**
- * One card of the Catalogue. In Anime / TV & Movies it stands for the first episode of a title (thumbnail,
+ * One card of the Catalogue. In Anime / TV & Movies it stands for the next unwatched episode (thumbnail,
  * "anime · Season N" as the channel line); in Manga / Webtoon it carries the first pages of the first chapter;
  * in Novel it carries the start of the first chapter. Everything below [manga] is filled in lazily, only for
  * cards near the screen, because each needs a details call.
@@ -85,7 +75,9 @@ data class CatalogueCard(
 	val excerpt: String? = null,
 	/** Manga: the title reads as a webtoon (the app's own reader-mode detection), so its pages scroll as a strip. */
 	val webtoon: Boolean = false,
-	/** Anime: a frame grabbed from the episode's own stream, as a file:// uri. Null until (unless) one is made. */
+	val resolvingThumb: Boolean = false,
+	val hasProgress: Boolean = false,
+	val caughtUp: Boolean = false,
 	val thumb: String? = null,
     val episodeName: String? = null,
 ) {
@@ -102,6 +94,7 @@ data class CatalogueState(
 	val tvMovies: Boolean = false,
 	val cards: List<CatalogueCard> = emptyList(),
 	val hiddenCount: Int = 0,
+	val caughtUp: Boolean = false,
 	val isLoading: Boolean = false,
 	val isLoadingMore: Boolean = false,
 	val noSources: Boolean = false,
@@ -125,7 +118,8 @@ class CatalogueViewModel @Inject constructor(
 	private val mutableState = MutableStateFlow(CatalogueState())
 	val state = combine(mutableState, libraryVisibility.hidden) { raw, hidden ->
 		val visible = raw.cards.filterNot { it.manga in hidden }
-		raw.copy(cards = visible, hiddenCount = raw.cards.size - visible.size)
+		raw.copy(cards = visible.filterNot { it.caughtUp }, hiddenCount = raw.cards.size - visible.size,
+			caughtUp = visible.any { it.caughtUp })
 	}.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value)
 
 	private var sources: List<Pair<MangaSource, String>> = emptyList()
@@ -146,10 +140,8 @@ class CatalogueViewModel @Inject constructor(
 	// Details calls are heavy (each hits the extension's site); never run more than a few at once
 	private val detailGate = Semaphore(3)
 
-	// Grabbing a frame from a stream is heavier still (stream lookup plus a decode), so fewer at a time
 	private val thumbGate = Semaphore(2)
 
-	private val frames = EpisodeFrames(appContext, repositoryFactory)
 
     /** The whole plain text of each novel card's chapter, kept out of the card so state stays cheap to compare. */
 	private val fullTexts = ConcurrentHashMap<String, String>()
@@ -197,11 +189,13 @@ class CatalogueViewModel @Inject constructor(
 			val hideAdult = settings.isNsfwContentDisabled || settings.isHomeHideNsfw
 			val batches: List<List<CatalogueCard>> = coroutineScope {
 				picked.map { (source, title) ->
+					val initialOffset = offsets[source.name] ?: 0
 					async(Dispatchers.IO) {
-						runCatching {
+						var nextOffset = initialOffset
+						val batch = runCatching {
 							withTimeout(LIST_TIMEOUT_MS) {
 								val repo = repositoryFactory.create(source)
-								val offset = offsets[source.name] ?: 0
+								val offset = initialOffset
 								// The order asked for where the extension offers it, otherwise the nearest it has
 								val f = mutableFilters.value
 								val plan = planFor(repo, f)
@@ -210,7 +204,7 @@ class CatalogueViewModel @Inject constructor(
 								}
 								val list = runCatching { repo.getList(offset, orders[0], plan.filter) }.getOrDefault(emptyList())
 									.ifEmpty { repo.getList(offset, orders[1], plan.filter) }
-								offsets[source.name] = offset + list.size
+								nextOffset = offset + list.size
 								list.asSequence()
 									.filter { !(hideAdult && it.isNsfw()) }
 									.filter(plan::accepts)
@@ -219,6 +213,12 @@ class CatalogueViewModel @Inject constructor(
 									.toList()
 							}
 						}.getOrDefault(emptyList())
+						withContext(Dispatchers.Main.immediate) {
+							offsets[source.name] = nextOffset
+							// Keep visible cards stable while slower extensions finish.
+							if (batch.isNotEmpty()) appendBatch(batch.take(AHEAD + 1), pending = true)
+						}
+						batch
 					}
 				}.awaitAll()
 			}
@@ -229,13 +229,15 @@ class CatalogueViewModel @Inject constructor(
 				batches.forEach { b -> b.getOrNull(i)?.let(merged::add) }
 				i++
 			}
-			mutableState.update { cur ->
-				val known = cur.cards.mapTo(HashSet()) { it.key }
-				val all = if (reset) merged else cur.cards + merged.filter { it.key !in known }
-				cur.copy(cards = all, isLoading = false, isLoadingMore = false, failed = all.isEmpty())
-			}
-			// The first screens need their details at once
-			ensureDetails(0)
+			appendBatch(merged, pending = false)
+		}
+	}
+
+	private fun appendBatch(batch: List<CatalogueCard>, pending: Boolean) {
+		mutableState.update { cur ->
+			val known = cur.cards.mapTo(HashSet()) { it.key }
+			val all = cur.cards + batch.filter { known.add(it.key) }
+			cur.copy(cards = all, isLoading = false, isLoadingMore = pending, failed = !pending && all.isEmpty())
 		}
 	}
 
@@ -249,14 +251,37 @@ class CatalogueViewModel @Inject constructor(
 		val to = (index + AHEAD).coerceAtMost(cards.lastIndex)
 		for (i in from..to) {
 			val card = cards[i]
-			if (card.details != CatalogueCard.DETAILS_NONE) continue
+			if (card.details != CatalogueCard.DETAILS_NONE || detailJobs[card.key]?.isActive == true) continue
 			patch(card.key) { it.copy(details = CatalogueCard.DETAILS_LOADING) }
+			val anime = state.value.mode == HomeMode.ANIME && !state.value.tvMovies
 			detailJobs[card.key] = viewModelScope.launch(Dispatchers.IO) {
+				// Fetch the usual first episode in parallel. Confirm its number before applying the still.
+				val firstPreview = if (anime) async {
+					if (database.getHistoryDao().find(card.manga.id) == null &&
+						database.getScrobblingDao().findAll(card.manga.id).none { it.chapter > 0 }
+					) fetchThumb(card, 1) else null
+				} else null
 				val loaded = detailGate.withPermit {
 					runCatching { withTimeout(DETAILS_TIMEOUT_MS) { loadDetails(card) } }.getOrNull()
 				}
-				patch(card.key) { loaded ?: it.copy(details = CatalogueCard.DETAILS_FAILED) }
-				if (loaded != null && mutableState.value.mode == HomeMode.ANIME) loadThumb(loaded)
+				patch(card.key) { loaded?.copy(resolvingThumb = anime && loaded.episode != null) ?: it.copy(details = CatalogueCard.DETAILS_FAILED) }
+				val episode = loaded?.episode
+				if (firstPreview == null || episode == null) {
+					firstPreview?.cancel()
+					return@launch
+				}
+				val number = episode.number.toInt()
+				val sourceImage = AnimeEpisodeMeta.previews[episode.id]
+				if (!sourceImage.isNullOrBlank() && sourceImage != loaded.manga.coverUrl && sourceImage != loaded.manga.largeCoverUrl) {
+					firstPreview.cancel()
+					patch(card.key) { it.copy(resolvingThumb = false) }
+					return@launch
+				}
+				if (number != 1) firstPreview.cancel()
+				val preview = if (number <= 0 || number.toFloat() != episode.number) null else if (number == 1) {
+					firstPreview.await() ?: if (loaded.hasProgress) fetchThumb(loaded, 1) else null
+				} else fetchThumb(loaded, number)
+				patch(card.key) { it.copy(thumb = preview?.image, episodeName = preview?.title, resolvingThumb = false) }
 			}
 		}
 		if (index >= cards.size - 4) loadMore()
@@ -351,13 +376,33 @@ class CatalogueViewModel @Inject constructor(
 		else -> null
 	}
 
+	private suspend fun selectEpisode(manga: Manga): EpisodeSelection {
+		val chapters = manga.chapters.orEmpty()
+		val history = database.getHistoryDao().find(manga.id)
+		val index = chapters.indexOfFirst { it.id == history?.chapterId }
+		val previous = if (index < 0 && history != null) {
+			database.getChaptersDao().find(manga.id, history.chapterId)?.number
+				?: settings.episodeArt(manga.id, history.chapterId)?.optDouble("number")?.toFloat()
+		} else null
+		val tracked = maxOf(
+			database.getScrobblingDao().findAll(manga.id).maxOfOrNull { it.chapter } ?: 0,
+			appContext.getSharedPreferences("tracker_export", Context.MODE_PRIVATE).getInt("progress/${manga.id}", 0),
+		)
+		return catalogueEpisode(chapters.map { it.number }, index, history?.percent ?: 0f, previous, tracked)
+	}
+
 	private suspend fun loadDetails(card: CatalogueCard): CatalogueCard {
 		val repo = repositoryFactory.create(card.manga.source)
 		val full = repo.getDetails(card.manga)
 		val chapters = full.chapters.orEmpty()
-		// A card shows where a title begins: its first episode / chapter, not the newest
-		val first = firstChapter(chapters) ?: return card.copy(manga = full, details = CatalogueCard.DETAILS_FAILED)
+		val selection = if (mutableState.value.mode == HomeMode.ANIME) selectEpisode(full) else null
+		if (selection != null && selection.index == null && chapters.isNotEmpty()) {
+			return card.copy(manga = full, details = CatalogueCard.DETAILS_DONE, caughtUp = true)
+		}
+		val first = selection?.index?.let { chapters[it] } ?: firstChapter(chapters)
+			?: return card.copy(manga = full, details = CatalogueCard.DETAILS_FAILED)
 		val base = card.copy(
+			hasProgress = selection?.started == true,
 			manga = full,
 			details = CatalogueCard.DETAILS_DONE,
 			episode = first,
@@ -407,46 +452,11 @@ class CatalogueViewModel @Inject constructor(
 			.takeIf { it.isNotBlank() }
 	}
 
-	// ---- Anime thumbnails: a frame of the episode's own stream ---------------------------------------------
-
-	/**
-	 * Gives an episode card a thumbnail grabbed from its stream. An image the extension supplies for the episode
-	 * wins and is left alone; otherwise a frame is decoded once and kept in the cache directory.
-	 */
-	private suspend fun loadThumb(card: CatalogueCard) {
-        val episode = card.episode ?: return
-        val sourceImage = AnimeEpisodeMeta.previews[episode.id]
-        if (!sourceImage.isNullOrBlank() && sourceImage != card.manga.coverUrl && sourceImage != card.manga.largeCoverUrl) return
-        thumbGate.withPermit {
-            val number = episode.number.toInt()
-            if (!mutableState.value.tvMovies && number > 0 && number.toFloat() == episode.number) {
-                val preview = runCatchingCancellable {
-                    withTimeoutOrNull(10000) { mappedPreview(card.manga, number) }
-                }.getOrNull()
-                if (preview != null) {
-                    patch(card.key) { it.copy(thumb = preview.image, episodeName = preview.title) }
-                    return@withPermit
-                }
-            }
-            val uri = runCatchingCancellable { frames.grabFrame(card.manga.source, episode) }.getOrNull()
-            if (uri != null) patch(card.key) { it.copy(thumb = uri) }
-        }
-    }
-
-    private suspend fun mappedPreview(manga: Manga, number: Int): AniListRepository.EpisodePreview? {
-        val links = database.getScrobblingDao().findAll(manga.id)
-        for (service in listOf(ScrobblerService.ANILIST, ScrobblerService.MAL)) {
-            val link = links.firstOrNull { it.scrobbler == service.id } ?: continue
-            return aniList.episodePreview(link.targetId, service == ScrobblerService.MAL, number)
-        }
-        fun normalized(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
-        val title = normalized(manga.title)
-        if (title.isBlank()) return null
-        val match = aniList.search(manga.title, novel = false, anime = true, limit = 5, hideAdult = true)
-            .singleOrNull { candidate -> (candidate.names + candidate.title).any { normalized(it) == title } }
-            ?: return null
-        return aniList.episodePreview(match.id, false, number)
-    }
+	private suspend fun fetchThumb(card: CatalogueCard, number: Int) = thumbGate.withPermit {
+		runCatchingCancellable {
+			withTimeoutOrNull(10000) { aniList.mappedPreview(database, card.manga, number) }
+		}.getOrNull()
+	}
 
     // ---- Novel: read the chapter aloud right here ----------------------------------------------------------
 
@@ -506,13 +516,24 @@ class CatalogueViewModel @Inject constructor(
 		}
 		// Leaving the tab (or the screen) silences the reading as it does the previews
 		viewModelScope.launch {
-			isActive.collect { if (!it) stopListening() }
+			isActive.collect { active ->
+				if (!active) stopListening()
+				else if (state.value.mode == HomeMode.ANIME) {
+					// Recheck progress on returning from the player without refreshing the feed.
+					for (card in state.value.cards.filter { it.episode != null }) {
+						val next = selectEpisode(card.manga).index?.let { card.manga.chapters?.getOrNull(it) }
+						if (next?.id == card.episode?.id) continue
+						detailJobs.remove(card.key)?.cancel()
+						patch(card.key) { it.copy(details = CatalogueCard.DETAILS_NONE, episode = null,
+							thumb = null, episodeName = null, caughtUp = next == null) }
+					}
+				}
+			}
 		}
 	}
 
 	override fun onCleared() {
 		stopListening()
-		frames.close()
 		super.onCleared()
 	}
 
@@ -528,88 +549,9 @@ class CatalogueViewModel @Inject constructor(
 		const val STREAM_TIMEOUT_MS = 20_000L
 		const val PREVIEW_CANDIDATES = 3
 		const val DETECT_TIMEOUT_MS = 8_000L
-		const val FRAME_TIMEOUT_MS = 25_000L
-		const val FRAME_AT_MS = 90_000L
-		const val THUMB_MAX_WIDTH = 720
 		val HTML_TAG = Regex("<[a-zA-Z/!]")
 		val INLINE_SPACE = Regex("[ \\t]+")
 		val SPACE_AROUND_BREAK = Regex(" ?\\n ?")
 		val BLANK_LINES = Regex("\\n{3,}")
 	}
-}
-
-
-class EpisodeFrames @Inject constructor(
-    @ApplicationContext private val appContext: Context,
-    private val repositoryFactory: MangaRepository.Factory,
-) {
-		private val STREAM_TIMEOUT_MS = 20_000L
-		private val PREVIEW_CANDIDATES = 3
-		private val FRAME_TIMEOUT_MS = 25_000L
-		private val FRAME_AT_MS = 90_000L
-		private val THUMB_MAX_WIDTH = 720
-    // Work that blocks in the platform (frame decoding) lives here, so a timeout can walk away from it
-	private val frameScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-	private val thumbDir: File by lazy { File(appContext.cacheDir, "catalogue_thumbs").apply { mkdirs() } }
-
-	suspend fun grabFrame(source: org.koitharu.kotatsu.parsers.model.MangaSource, episode: MangaChapter): String? = withContext(Dispatchers.IO) {
-		val durationFile = File(thumbDir, "${episode.id}.ms")
-        val file = File(thumbDir, "${episode.id}.jpg")
-		if (file.length() > 0L) return@withContext "file://${file.absolutePath}"
-		val repo = repositoryFactory.create(source) as? AnimeMangaRepository ?: return@withContext null
-		val streams = runCatching { withTimeout(STREAM_TIMEOUT_MS) { repo.getStreams(episode) } }
-			.getOrDefault(emptyList())
-		for (i in AnimeStreamAutoPicker.order(appContext, streams, null).take(PREVIEW_CANDIDATES)) {
-			val stream = streams[i]
-			val client = stream.client ?: Injekt.get<NetworkHelper>().client
-			val headers = HashMap<String, String>()
-			stream.video.headers?.let { h -> for (n in 0 until h.size) headers[h.name(n)] = h.value(n) }
-			// Through the local proxy, like the player's fallback: it carries the headers and rewrites HLS playlists
-			val url = AnimeStreamProxy.proxyUrl(client, stream.video.videoUrl, headers)
-			val bitmap = frameAt(url) { ms -> durationFile.writeText(ms.toString()) } ?: continue
-			val saved = runCatching {
-				file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-			}.getOrDefault(false)
-			bitmap.recycle()
-			
-            if (saved) return@withContext "file://${file.absolutePath}"
-			file.delete()
-		}
-		null
-	}
-
-	/** One decoded frame, a little way into the video. Gives up (and walks away from the decoder) on a timeout. */
-	private suspend fun frameAt(url: String, onDuration: (Long) -> Unit): Bitmap? {
-		val work = frameScope.async {
-			val retriever = MediaMetadataRetriever()
-			try {
-				retriever.setDataSource(url, HashMap<String, String>())
-				val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-					?.toLongOrNull() ?: 0L
-				if (durationMs > 0) onDuration(durationMs)
-                val atMs = if (durationMs > 0L) minOf(FRAME_AT_MS, durationMs / 3) else FRAME_AT_MS
-				val raw = retriever.getFrameAtTime(atMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-				raw?.let(::scaledDown)
-			} catch (e: Exception) {
-				null
-			} finally {
-				runCatching { retriever.release() }
-			}
-		}
-		val bitmap = withTimeoutOrNull(FRAME_TIMEOUT_MS) { work.await() }
-		if (bitmap == null) work.cancel()
-		return bitmap
-	}
-
-	private fun scaledDown(src: Bitmap): Bitmap {
-		if (src.width <= THUMB_MAX_WIDTH) return src
-		val height = (src.height * THUMB_MAX_WIDTH.toLong() / src.width).toInt().coerceAtLeast(1)
-		val scaled = Bitmap.createScaledBitmap(src, THUMB_MAX_WIDTH, height, true)
-		if (scaled !== src) src.recycle()
-		return scaled
-	}
-
-	
-    fun duration(id: Long): Long = runCatching { File(thumbDir, "$id.ms").readText().toLong() }.getOrDefault(0L)
-    fun close() = frameScope.cancel()
 }

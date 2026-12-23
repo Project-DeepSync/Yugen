@@ -218,6 +218,7 @@ class HistoryRepository @Inject constructor(
 		manga: Manga,
 		chapters: List<MangaChapter>,
 		targetIndex: Int,
+		completedEpisode: Boolean = false,
 	): Boolean {
 		if (shouldSkip(manga) || targetIndex !in chapters.indices) {
 			return false
@@ -232,7 +233,7 @@ class HistoryRepository @Inject constructor(
 				chapterId = chapters[targetIndex].id,
 				page = 0,
 				scroll = 0,
-				percent = (targetIndex + 1) / chapters.size.toFloat(),
+				percent = if (completedEpisode) 1f else (targetIndex + 1) / chapters.size.toFloat(),
 			)
 			true
 		}

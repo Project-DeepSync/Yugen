@@ -150,16 +150,21 @@ val MangaSource.isAnimeSource: Boolean
 		else -> false
 	}
 
-/**
- * True for an anime-family source whose extension is tagged TV & Movies. Untagged anime sources, and
- * ones whose extension is not loaded yet, count as anime.
- */
-val MangaSource.isTvMoviesSource: Boolean
-	get() = (unwrap() as? AnimeMangaSource)?.let { AnimeExtensionManager.isTvMoviesPackage(it.pkgName) } == true
+/** Unknown streaming sources must wait for classification rather than defaulting to Anime. */
+private fun MangaSource.tvClassification(): Boolean? = when (val source = unwrap()) {
+	is AnimeMangaSource -> AnimeExtensionManager.isTvMoviesPackage(source.pkgName)
+	is MissingMangaSource -> AnimeExtensionManager.storedTvMovies(source.name)
+	else -> null
+}
 
-/** Which half of Streaming this source is in; [kind] is always [StreamingKind.ANIME] for a non-streaming source. */
+val MangaSource.isTvMoviesSource: Boolean
+	get() = tvClassification() == true
+
 fun MangaSource.isInStreamingKind(kind: StreamingKind): Boolean =
-	!isAnimeSource || (isTvMoviesSource == (kind == StreamingKind.TV_MOVIES))
+	!isAnimeSource || matchesStreamingKind(tvClassification(), kind)
+
+internal fun matchesStreamingKind(tv: Boolean?, kind: StreamingKind): Boolean =
+	tv != null && tv == (kind == StreamingKind.TV_MOVIES)
 
 /**
  * Whether a title from this source belongs on the screen for [mode]. In Streaming only the half that is showing

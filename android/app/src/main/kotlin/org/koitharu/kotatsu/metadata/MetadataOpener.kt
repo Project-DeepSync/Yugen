@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.metadata
 
-import org.koitharu.kotatsu.core.model.contentMode
+import org.koitharu.kotatsu.core.model.isInMode
+import org.koitharu.kotatsu.home.ui.model.StreamingKind
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.explore.domain.ExploreRepository
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -24,6 +25,7 @@ sealed interface MetaOpenResult {
 @Singleton
 class MetadataOpener @Inject constructor(
 	private val exploreRepository: ExploreRepository,
+	private val settings: org.koitharu.kotatsu.core.prefs.AppSettings,
 	private val dataRepository: MangaDataRepository,
 	private val links: MetadataLinks,
 	private val favouritesRepository: org.koitharu.kotatsu.favourites.domain.FavouritesRepository,
@@ -34,7 +36,7 @@ class MetadataOpener @Inject constructor(
 	 * A title the user already has - in favourites or history - under any of [names]. Checked before the
 	 * sources, so something saved from a source opens from the library instead of being searched for again.
 	 */
-	suspend fun findInLibrary(names: List<String>, mode: org.koitharu.kotatsu.home.ui.model.HomeMode): Manga? {
+	suspend fun findInLibrary(names: List<String>, mode: org.koitharu.kotatsu.home.ui.model.HomeMode, kind: StreamingKind = settings.streamingKind): Manga? {
 		val wanted = names.filter { it.isNotBlank() }.distinct()
 		if (wanted.isEmpty()) return null
 		val candidates = runCatching {
@@ -42,7 +44,7 @@ class MetadataOpener @Inject constructor(
 		}.getOrDefault(emptyList())
 		return candidates.asSequence()
 			.distinctBy { it.id }
-			.filter { it.source.contentMode == mode }
+			.filter { it.source.isInMode(mode, kind) }
 			.map { it to TitleMatcher.bestScore(wanted, listOf(it.title) + it.altTitles) }
 			.filter { it.second >= LIBRARY_MATCH_SCORE }
 			.maxByOrNull { it.second }
@@ -56,7 +58,7 @@ class MetadataOpener @Inject constructor(
 	suspend fun resolve(ref: MetaRef, names: List<String>, title: String): MetaOpenResult {
 		val key = MetadataLinks.key(ref)
 		links.find(key)?.let { id ->
-			dataRepository.findMangaById(id, withChapters = false)?.let { return MetaOpenResult.Open(it) }
+			dataRepository.findMangaById(id, withChapters = false)?.takeIf { it.source.isInMode(ref.mode, settings.streamingKind) }?.let { return MetaOpenResult.Open(it) }
 		}
 		val searchNames = names.ifEmpty { listOf(title) }
 		findInLibrary(searchNames, ref.mode)?.let { owned ->

@@ -206,7 +206,7 @@ object YugenPreferencesSheet {
 		}
 	}
 
-	private class Sheet(val context: Context, heading: String) {
+	internal class Sheet(val context: Context, heading: String) {
 		val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 		val ui = HomeSheetUi(context)
 		val dialog = BottomSheetDialog(context)

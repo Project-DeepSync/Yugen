@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -129,7 +131,7 @@ internal fun NovelTtsPlayer(
 							when (tab) {
 								TtsTab.VOICE -> VoiceTab(tts, isPlaying, sentenceCount, refresh, tick)
 								TtsTab.PLAYBACK -> PlaybackTab(tts, settings, refresh, tick)
-								TtsTab.OPTIONS -> OptionsTab(tts, settings, sleepMs, sleepAtChapterEnd, refresh, tick)
+								TtsTab.OPTIONS -> OptionsTab(state.active, tts, settings, sleepMs, sleepAtChapterEnd, refresh, tick)
 							}
 						}
 					}
@@ -160,7 +162,8 @@ internal fun NovelTtsPlayer(
 						}
 						Column(Modifier.weight(1f)) {
 							Text(
-								text = "Listening",
+								text = if (!state.active && !isPlaying && tts.completedBatch >= 0 && !settings.isComicTtsAutoAdvance)
+                                    "Scroll or turn the page" else "Listening",
 								style = MaterialTheme.typography.titleSmall,
 								fontWeight = FontWeight.SemiBold,
 								color = Bar.textPrimary,
@@ -230,7 +233,7 @@ internal fun NovelTtsPlayer(
 						horizontalArrangement = Arrangement.SpaceEvenly,
 						verticalAlignment = Alignment.CenterVertically,
 					) {
-						TransportButton(R.drawable.ic_skip_previous, "Previous chapter") { state.onTtsChapter(-1) }
+						TransportButton(R.drawable.ic_skip_previous, if(state.active) "Previous chapter" else "Previous page") { state.onTtsChapter(-1) }
 						TransportButton(R.drawable.ic_novel_prev_sentence, "Previous sentence") { tts.skip(-1) }
 						Surface(
 							onClick = { tts.toggle() },
@@ -248,7 +251,7 @@ internal fun NovelTtsPlayer(
 							}
 						}
 						TransportButton(R.drawable.ic_novel_next_sentence, "Next sentence") { tts.skip(1) }
-						TransportButton(R.drawable.ic_skip_next, "Next chapter") { state.onTtsChapter(1) }
+						TransportButton(R.drawable.ic_skip_next, if(state.active) "Next chapter" else "Next page") { state.onTtsChapter(1) }
 					}
 					// quick speed
 					Row(
@@ -440,6 +443,7 @@ private inline fun PlaybackTab(tts: ReaderTts, settings: AppSettings, noinline r
 
 @Composable
 private inline fun OptionsTab(
+    novel: Boolean,
 	tts: ReaderTts,
 	settings: AppSettings,
 	sleepMs: Long,
@@ -447,8 +451,16 @@ private inline fun OptionsTab(
 	noinline refresh: () -> Unit,
 	rev: Int,
 ) {
+    if (novel) {
 	ToggleRow("Follow reading", settings.isEpubTtsFollowEnabled) { settings.isEpubTtsFollowEnabled = it; refresh() }
 	ToggleRow("Continue to next chapter", settings.isEpubTtsAutoAdvance) { settings.isEpubTtsAutoAdvance = it; refresh() }
+    } else {
+        org.koitharu.kotatsu.reader.ui.RecognitionPicker(translate = false, live = true)
+        var advance by org.koitharu.kotatsu.settings.compose.rememberBooleanPref(AppSettings.KEY_COMIC_TTS_AUTO_ADVANCE, false)
+        ToggleRow("Auto-advance", advance, "Scroll Webtoons or turn manga pages after speech. Off follows your own scrolls and page turns.") {
+            advance = it
+        }
+    }
 	ToggleRow("Skip symbols", settings.isEpubTtsSkipSymbols, "Don't read symbols and emojis aloud") {
 		settings.isEpubTtsSkipSymbols = it; tts.rulesChanged(); refresh()
 	}
@@ -684,22 +696,36 @@ internal fun NovelTtsMiniButton(
 	modifier: Modifier = Modifier,
 ) {
 	val isPlaying by tts.isPlaying.collectAsState()
-	DisposableEffect(Unit) { onDispose { state.setRegion("tts", null) } }
+	var tucked by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(state.ttsMinimized) {
+        tucked = false
+        if (state.ttsMinimized) {
+            kotlinx.coroutines.delay(850)
+            tucked = true
+        }
+    }
+    val inset by androidx.compose.animation.core.animateDpAsState(
+        if (tucked) 14.dp else (-12).dp, tween(300), label = "Listen shortcut position")
+    val opacity by androidx.compose.animation.core.animateFloatAsState(
+        if (tucked) .58f else 1f, tween(300), label = "Listen shortcut opacity")
+    DisposableEffect(Unit) { onDispose { state.setRegion("ttsShortcut", null) } }
 	Surface(
 		onClick = { state.ttsMinimized = false },
 		shape = CircleShape,
 		color = if (isPlaying) Bar.accent else Bar.accentMuted,
 		modifier = modifier
-			.padding(end = 16.dp, bottom = state.bottomInset + 16.dp)
-			.size(52.dp)
-			.onGloballyPositioned { state.setRegion("tts", it.boundsInWindow()) },
+			.padding(bottom = state.bottomInset + 24.dp)
+            .offset(x = inset)
+            .alpha(opacity)
+            .size(width = 62.dp, height = 50.dp)
+			.onGloballyPositioned { state.setRegion("ttsShortcut", it.boundsInWindow()) },
 	) {
 		Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
 			Icon(
 				painter = painterResource(R.drawable.ic_novel_headphones),
 				contentDescription = "Show listen panel",
 				tint = if (isPlaying) Bar.onAccent else Bar.onAccentMuted,
-				modifier = Modifier.size(24.dp),
+				modifier = Modifier.padding(end = 10.dp).size(24.dp),
 			)
 		}
 	}

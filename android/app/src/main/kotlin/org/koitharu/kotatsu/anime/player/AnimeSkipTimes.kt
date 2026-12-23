@@ -32,17 +32,17 @@ object AnimeSkipTimes {
 	private val stamps = ConcurrentHashMap<String, List<SkipStamp>>()
 	private val JSON = "application/json".toMediaType()
 
-	suspend fun fetch(titles: List<String>, episode: Float, durationMs: Long): List<SkipStamp> {
+	suspend fun fetch(titles: List<String>, episode: Float, durationMs: Long, linkedId: Int? = null): List<SkipStamp> {
 		if (episode <= 0f || durationMs <= 0L) return emptyList()
 		val ep = episode.toInt()
 		val names = titles.filter { it.isNotBlank() }.distinct().take(3)
 		if (names.isEmpty()) return emptyList()
-		val cacheKey = names.first() + "#" + ep + "#" + durationMs / 5000L
+		val cacheKey = (linkedId?.toString() ?: names.first()) + "#" + ep + "#" + durationMs / 5000L
 		stamps[cacheKey]?.let { return it }
 		return withContext(Dispatchers.IO) {
 			runCatching {
-				val mal = names.firstNotNullOfOrNull { malIdOf(it) } ?: return@runCatching emptyList()
-				loadStamps(mal, ep, durationMs)
+				val mal = linkedId ?: names.firstNotNullOfOrNull { malIdOf(it) } ?: return@runCatching emptyList()
+				loadStamps(mal, ep, durationMs).ifEmpty { loadStamps(mal, ep, 0L) }
 			}.getOrDefault(emptyList()).also { if (it.isNotEmpty()) stamps[cacheKey] = it }
 		}
 	}

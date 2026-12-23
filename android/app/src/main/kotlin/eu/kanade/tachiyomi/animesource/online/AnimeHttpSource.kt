@@ -465,7 +465,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
      *
      * @param response the response from the site.
      */
-    protected abstract fun videoListParse(response: Response): List<Video>
+    protected open fun videoListParse(response: Response): List<Video> = emptyList()
 
     /**
      * Sorts the hoster list. Override this according to the user's preference.

@@ -235,7 +235,7 @@ class SimklRepository @Inject constructor(
 	private suspend fun library(force: Boolean = false): List<JSONObject> {
 		libraryCache?.let { (at, list) -> if (!force && System.currentTimeMillis() - at < 60_000L) return list }
 		val result = ArrayList<JSONObject>()
-		for (kind in listOf("anime", "shows")) {
+		for (kind in listOf("anime", "shows", "movies")) {
 			val url = "$API_URL/sync/all-items/$kind/".toHttpUrl().newBuilder().addQueryParameter("extended", "full").build()
 			val json = runCatching { okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJson() }.getOrNull()
 				?: continue
@@ -248,7 +248,7 @@ class SimklRepository @Inject constructor(
 	}
 
 	private fun JSONObject.simklId(): Long =
-		optJSONObject("show")?.optJSONObject("ids")?.optLong("simkl", 0L) ?: 0L
+		(optJSONObject("show") ?: optJSONObject("movie"))?.optJSONObject("ids")?.optLong("simkl", 0L) ?: 0L
 
 	private suspend fun findExisting(id: Long, force: Boolean = false): JSONObject? =
 		library(force).firstOrNull { it.simklId() == id }
@@ -376,7 +376,7 @@ class SimklRepository @Inject constructor(
 
 	override suspend fun getReadingList(limit: Int, anime: Boolean): List<TrackerReadingEntry> {
 		if (!anime) return emptyList()
-		return library().filter { it.optString("status") == "watching" }
+		return library().filter { it.optString("_kind") == "anime" && it.optString("status") == "watching" }
 			.sortedByDescending { it.optString("last_watched_at") }
 			.take(limit)
 			.mapNotNull(::toEntry)
@@ -389,7 +389,8 @@ class SimklRepository @Inject constructor(
 		library(force = true).mapNotNull(::toEntry).filter { it.isTvShow }
 
 	private fun toEntry(json: JSONObject): TrackerReadingEntry? {
-		val show = json.optJSONObject("show") ?: return null
+		val movie = json.optString("_kind") == "movies"
+		val show = json.optJSONObject("show") ?: json.optJSONObject("movie") ?: return null
 		val id = json.simklId().takeIf { it > 0 } ?: return null
 		val title = show.optString("title").takeIf { it.isNotBlank() } ?: return null
 		return TrackerReadingEntry(
@@ -397,10 +398,10 @@ class SimklRepository @Inject constructor(
 			targetId = id,
 			title = title,
 			coverUrl = show.optString("poster").takeIf { it.isNotBlank() && it != "null" }?.let { "$POSTER_URL/${it}_m.jpg" },
-			chapter = json.optInt("watched_episodes_count", 0),
-			totalChapters = json.optInt("total_episodes_count", 0),
-			url = "$WEB_URL/tv/$id",
-			updatedAt = 0L,
+			chapter = if (movie && json.optString("status") == "completed") 1 else json.optInt("watched_episodes_count", 0),
+			totalChapters = if (movie) 1 else json.optInt("total_episodes_count", 0),
+			url = if (movie) "$WEB_URL/movies/$id" else "$WEB_URL/tv/$id",
+			updatedAt = runCatching { java.time.Instant.parse(json.optString("last_watched_at")).toEpochMilli() }.getOrDefault(0L),
 			status = when (json.optString("status")) {
 				"plantowatch" -> "PLANNING"
 				"completed" -> "COMPLETED"
@@ -410,7 +411,8 @@ class SimklRepository @Inject constructor(
 			},
 			altTitles = listOfNotNull(show.optString("en_title").takeIf { it.isNotBlank() }),
 			isAnime = true,
-			isTvShow = json.optString("_kind") == "shows",
+			isTvShow = movie || json.optString("_kind") == "shows",
+			terms = show.optJSONArray("genres")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty(),
 		)
 	}
 

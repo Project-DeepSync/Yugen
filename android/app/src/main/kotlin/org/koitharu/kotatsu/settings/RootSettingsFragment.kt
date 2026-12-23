@@ -255,7 +255,8 @@ private fun RootSettingsContent(
 			item {
 				SettingsGroup(title = stringResource(labelRes)) {
 					if (gi == 0) {
-						item { pos -> CloudSyncRow(profile = syncProfile.value, shape = pos.shape, onClick = onSyncClick) }
+						item { pos -> org.koitharu.kotatsu.reader.ui.epub.CommunityProfile(pos.shape) }
+                        item { pos -> CloudSyncRow(profile = syncProfile.value, shape = pos.shape, onClick = onSyncClick) }
 					}
 					sections.forEach { section ->
 						item { pos ->

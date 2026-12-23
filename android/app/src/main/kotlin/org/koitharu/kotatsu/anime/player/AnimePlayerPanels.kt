@@ -61,10 +61,6 @@ import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 
-private val PanelColor = Color(0xFC101013)
-private val PanelDivider = Color(0x16FFFFFF)
-private val PanelMuted = Color(0xFFAAAAAA)
-
 /**
  * The player's pop-up pages (settings, speed, subtitles, audio, servers, episodes) as a YouTube-style panel: docked
  * to the right edge in landscape, a bottom sheet in portrait. A header carries an optional back arrow, the title and
@@ -78,8 +74,9 @@ internal fun PlayerPanel(
 	onClose: () -> Unit,
 	content: @Composable () -> Unit,
 ) {
+	val colors = MaterialTheme.colorScheme
 	BoxWithConstraints(
-		Modifier.fillMaxSize().background(Color(0x80000000)).clickable(interactionSource = null, indication = null, onClick = onClose),
+		Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .50f)).clickable(interactionSource = null, indication = null, onClick = onClose),
 	) {
 		val landscape = maxWidth > maxHeight
 		val visible = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -95,7 +92,7 @@ internal fun PlayerPanel(
 		) {
 			Surface(
 				shape = if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else if (landscape) RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-				color = if (angularPlayer) MaterialTheme.colorScheme.surfaceContainer else PanelColor,
+				color = colors.surfaceContainer,
 				// Swallow taps so touching the panel does not reach the dimmed area and close it.
 				modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } },
 			) {
@@ -109,14 +106,14 @@ internal fun PlayerPanel(
 							Spacer(Modifier.width(12.dp))
 						}
 						Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-							Text(if (angularPlayer) title.uppercase() else title, fontFamily = if (angularPlayer) androidx.compose.ui.text.font.FontFamily.Monospace else null, color = if (angularPlayer) MaterialTheme.colorScheme.primary else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							Text(if (angularPlayer) title.uppercase() else title, fontFamily = if (angularPlayer) androidx.compose.ui.text.font.FontFamily.Monospace else null, color = if (angularPlayer) colors.primary else colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 							if (subtitle != null) {
-								Text(subtitle, color = PanelMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+								Text(subtitle, color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 							}
 						}
 						PanelIcon(R.drawable.ic_ap_close, "Close", onClose)
 					}
-					Box(Modifier.fillMaxWidth().height(1.dp).background(PanelDivider))
+					Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant.copy(alpha = .35f)))
 					Box(Modifier.weight(1f)) { content() }
 				}
 			}
@@ -126,8 +123,9 @@ internal fun PlayerPanel(
 
 @Composable
 private fun PanelIcon(icon: Int, description: String, onClick: () -> Unit) {
+	val colors = MaterialTheme.colorScheme
 	Box(Modifier.size(44.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 22.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-		Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(22.dp))
+		Icon(painterResource(icon), description, tint = colors.onSurface, modifier = Modifier.size(22.dp))
 	}
 }
 
@@ -140,21 +138,23 @@ internal fun PanelScroll(content: @Composable ColumnScope.() -> Unit) {
 /** Settings-menu row: icon, label, the current value on the right and a chevron. */
 @Composable
 internal fun PanelMenuRow(icon: Int, label: String, value: String?, onClick: () -> Unit) {
+	val colors = MaterialTheme.colorScheme
 	Row(
 		Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		Box(Modifier.size(40.dp).background(if (angularPlayer) MaterialTheme.colorScheme.primary.copy(alpha = .15f) else Color.White.copy(alpha = .08f), RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(20.dp)) }
-		Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 8.dp))
-		if (value != null) Text(value, color = PanelMuted, fontSize = 14.sp, maxLines = 1)
-		Icon(painterResource(R.drawable.ic_ap_expand), null, tint = PanelMuted, modifier = Modifier.size(20.dp).rotate(-90f))
+		Box(Modifier.size(40.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(icon), null, tint = colors.primary, modifier = Modifier.size(20.dp)) }
+		Text(label, color = colors.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 14.dp, end = 8.dp))
+		if (value != null) Text(value, color = colors.onSurfaceVariant, fontSize = 14.sp, maxLines = 1)
+		Icon(painterResource(R.drawable.ic_ap_expand), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp).rotate(-90f))
 	}
 }
 
 /** One pickable option: a check on the left marks the current one. */
 @Composable
 internal fun PanelChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-	val accent = MaterialTheme.colorScheme.primary
+	val colors = MaterialTheme.colorScheme
+	val accent = colors.primary
 	Row(
 		Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +164,7 @@ internal fun PanelChoiceRow(label: String, selected: Boolean, onClick: () -> Uni
 		}
 		Text(
 			label,
-			color = if (selected) accent else Color.White,
+			color = if (selected) accent else colors.onSurface,
 			fontSize = 16.sp,
 			fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
 			maxLines = 2,
@@ -176,7 +176,7 @@ internal fun PanelChoiceRow(label: String, selected: Boolean, onClick: () -> Uni
 
 @Composable
 internal fun PanelEmpty(text: String) {
-	Text(text, color = PanelMuted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp))
+	Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp))
 }
 
 /** Episode with its preview image, like a YouTube playlist entry; the playing one is tinted and shows a play mark. */
@@ -188,6 +188,7 @@ internal fun EpisodePanelRow(
 	current: Boolean,
 	onClick: () -> Unit,
 ) {
+	val colors = MaterialTheme.colorScheme
 	val ctx = LocalContext.current
 	val thumb = AnimeEpisodeMeta.previews[chapter.id] ?: manga.coverUrl
 	val request = remember(thumb, manga.source) {
@@ -198,7 +199,7 @@ internal fun EpisodePanelRow(
 	val accent = MaterialTheme.colorScheme.primary
 	Row(
 		Modifier.fillMaxWidth()
-			.background(if (current) Color(0x2EFFFFFF) else Color.Transparent)
+			.background(if (current) colors.primaryContainer.copy(alpha = .42f) else Color.Transparent)
 			.clickable(onClick = onClick)
 			.padding(horizontal = 12.dp, vertical = 6.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -209,17 +210,17 @@ internal fun EpisodePanelRow(
 				imageLoader = imageLoader,
 				contentDescription = null,
 				contentScale = ContentScale.Crop,
-				modifier = Modifier.fillMaxSize().background(Color(0xFF2A2A2E)),
+				modifier = Modifier.fillMaxSize().background(colors.surfaceContainerHighest),
 			)
 			if (current) {
-				Box(Modifier.fillMaxSize().background(Color(0x77000000)), contentAlignment = Alignment.Center) {
-					Icon(painterResource(R.drawable.ic_ap_play), null, tint = Color.White, modifier = Modifier.size(26.dp))
+				Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .46f)), contentAlignment = Alignment.Center) {
+					Icon(painterResource(R.drawable.ic_ap_play), null, tint = colors.onSurface, modifier = Modifier.size(26.dp))
 				}
 			}
 		}
 		Column(Modifier.weight(1f).padding(start = 12.dp)) {
 			Text(label.uppercase(), color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-			Text(title, color = Color.White, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			Text(title, color = colors.onSurface, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 		}
 	}
 }

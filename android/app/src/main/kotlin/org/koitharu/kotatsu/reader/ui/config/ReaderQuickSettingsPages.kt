@@ -50,6 +50,7 @@ internal fun QsActionCard(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	trailingIcon: Int? = null,
+    onConfigure: (() -> Unit)? = null,
 ) {
 	Surface(
 		onClick = onClick,
@@ -71,7 +72,11 @@ internal fun QsActionCard(
 				verticalAlignment = Alignment.Top,
 			) {
 				QsIconChip(icon, size = 40)
-				if (trailingIcon != null) {
+				if (onConfigure != null) {
+                    androidx.compose.material3.IconButton(onClick = onConfigure) {
+                        Icon(painterResource(R.drawable.ic_ap_expand), "Configure $title", tint = MaterialTheme.colorScheme.primary)
+                    }
+                } else if (trailingIcon != null) {
 					Icon(
 						painter = painterResource(trailingIcon),
 						contentDescription = null,

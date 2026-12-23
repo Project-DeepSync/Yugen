@@ -165,7 +165,7 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 			onIncognitoClick = {},
 			onForgetHistoryClick = {},
 			onChaptersClick = {},
-			onInfoGenreClick = { name -> AppRouter(this).openSearch(name) },
+			onInfoGenreClick = { name -> AppRouter(this).openSearch(name, org.koitharu.kotatsu.search.domain.SearchKind.TAG) },
 			onInfoMediaClick = { media -> AppRouter(this).openTrackerTitle(media, null) },
 		)
 		viewBinding.composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)

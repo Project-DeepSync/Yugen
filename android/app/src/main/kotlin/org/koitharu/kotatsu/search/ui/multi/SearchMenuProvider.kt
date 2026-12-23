@@ -66,7 +66,7 @@ class SearchMenuProvider(
 		popup.inflate(R.menu.popup_search_kind)
 		val menu = popup.menu
 		val visibility = viewModel.libraryVisibility
-		menu.add(visibility.label()).setOnMenuItemClickListener {
+		menu.add(visibility.label()).setIcon(if (visibility.enabled) R.drawable.ic_visibility else R.drawable.ic_visibility_off).setOnMenuItemClickListener {
 			visibility.toggle()
 			true
 		}

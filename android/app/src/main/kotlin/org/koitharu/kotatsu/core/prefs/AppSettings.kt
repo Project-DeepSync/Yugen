@@ -440,7 +440,11 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		set(value) = prefs.edit { putBoolean(KEY_EPUB_TTS_FOLLOW, value) }
 
 	/** Continue with the next chapter when the current one has been read out. */
-	var isEpubTtsAutoAdvance: Boolean
+	var isComicTtsAutoAdvance: Boolean
+        get() = prefs.getBoolean(KEY_COMIC_TTS_AUTO_ADVANCE, false)
+        set(value) = prefs.edit { putBoolean(KEY_COMIC_TTS_AUTO_ADVANCE, value) }
+
+    var isEpubTtsAutoAdvance: Boolean
 		get() = prefs.getBoolean(KEY_EPUB_TTS_AUTO_ADVANCE, true)
 		set(value) = prefs.edit { putBoolean(KEY_EPUB_TTS_AUTO_ADVANCE, value) }
 
@@ -2234,7 +2238,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_EPUB_TTS_SLOT_VOICES = "epub_tts_slot_voices_"
 		const val KEY_EPUB_TTS_ENABLED = "epub_tts_enabled"
 		const val KEY_EPUB_TTS_FOLLOW = "epub_tts_follow"
-		const val KEY_EPUB_TTS_AUTO_ADVANCE = "epub_tts_auto_advance"
+		const val KEY_COMIC_TTS_AUTO_ADVANCE = "comic_tts_auto_advance"
+        const val KEY_EPUB_TTS_AUTO_ADVANCE = "epub_tts_auto_advance"
 		const val KEY_EPUB_TTS_VOICE = "epub_tts_voice_index"
 		const val KEY_EPUB_TTS_PITCH = "epub_tts_pitch"
 		const val KEY_EPUB_TEXT_SELECTION = "epub_text_selection"

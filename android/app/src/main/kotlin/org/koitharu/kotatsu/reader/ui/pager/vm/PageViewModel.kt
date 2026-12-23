@@ -41,7 +41,8 @@ class PageViewModel(
 
 	private val scope = loader.loaderScope + Dispatchers.Main.immediate
 	private var job: Job? = null
-	private var cachedBounds: Rect? = null
+	var cachedBounds: Rect? = null
+		private set
 
 	/** Size check for "rotate wide pages", done before the image is shown so it can be rotated up front. */
 	var isWidePage = false

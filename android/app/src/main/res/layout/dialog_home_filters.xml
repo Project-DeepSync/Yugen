@@ -25,6 +25,29 @@
 			android:layout_height="wrap_content"
 			android:layout_marginTop="12dp" />
 
+		<TextView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="16dp"
+			android:text="AniList tags"
+			android:textAppearance="?attr/textAppearanceTitleMedium" />
+		<EditText
+			android:id="@+id/tag_search"
+			android:layout_width="match_parent"
+			android:layout_height="48dp"
+			android:singleLine="true"
+			android:hint="Search tags, e.g. Female Harem" />
+		<com.google.android.material.chip.ChipGroup
+			android:id="@+id/chip_tags"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/more_tags"
+			style="?materialButtonOutlinedStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="Show more tags" />
+
 		<com.google.android.material.materialswitch.MaterialSwitch
 			android:id="@+id/switch_nsfw"
 			android:layout_width="match_parent"

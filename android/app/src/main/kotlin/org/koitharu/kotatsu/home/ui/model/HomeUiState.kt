@@ -42,7 +42,8 @@ data class HomePoster(
 )
 
 data class ResumeInfo(val watching: Boolean, val label: String, val episode: String?,
-    val count: Int, val still: String?, val duration: Long, val progress: Float, val episodeId: Long? = null)
+    val count: Int, val still: String?, val duration: Long, val progress: Float, val episodeId: Long? = null,
+    val episodeNumber: Int? = null)
 
 enum class HomeRowKind { UPDATES, TRACKER, SYNC, LOCAL, FAVOURITES, RECENT, TRENDING, POPULAR }
 

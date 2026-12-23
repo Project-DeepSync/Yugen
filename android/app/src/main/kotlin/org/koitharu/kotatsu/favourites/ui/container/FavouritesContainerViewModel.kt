@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.ui.container
 
+import org.koitharu.kotatsu.favourites.domain.matchesMode
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,10 @@ class FavouritesContainerViewModel @Inject constructor(
 		settings.observeAsFlow(AppSettings.KEY_HOME_MODE) { homeMode },
 		settings.observeAsFlow(AppSettings.KEY_SHOW_EMPTY_MODE_CATEGORIES) { isShowEmptyModeCategories },
 		settings.observeAsFlow(AppSettings.KEY_STREAMING_KIND) { streamingKind },
-	) { list, mode, showAllModes, _ -> Triple(list, mode, showAllModes) }.flatMapLatest { (list, mode, showAllModes) ->
+	) { all, mode, showAllModes, kind ->
+		Triple(all.filter { it.mediaTag.matchesMode(mode, kind) }, mode to kind, showAllModes)
+	}.flatMapLatest { (list, selection, showAllModes) ->
+		val (mode, kind) = selection
 		if (list.isEmpty() || showAllModes) {
 			// Option on: never hide a category just because it has nothing in the current mode.
 			flowOf(list)
@@ -55,7 +59,7 @@ class FavouritesContainerViewModel @Inject constructor(
 			combine(
 				list.map { category ->
 					favouritesRepository.observeAll(category.id, emptySet(), Int.MAX_VALUE)
-						.map { titles -> titles.any { it.source.isInMode(mode, settings.streamingKind) } }
+						.map { titles -> titles.any { it.source.isInMode(mode, kind) } }
 				},
 			) { hasTitles -> list.filterIndexed { index, _ -> hasTitles[index] } }
 		}

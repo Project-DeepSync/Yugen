@@ -38,7 +38,7 @@
 				android:importantForAccessibility="no"
 				android:padding="8dp"
 				android:src="@drawable/ic_bookmark_checked"
-				app:tint="?attr/colorOnSecondaryContainer" />
+				app:tint="?attr/colorOnPrimaryContainer" />
 
 			<LinearLayout
 				android:layout_width="0dp"
@@ -53,18 +53,18 @@
 					android:layout_height="wrap_content"
 					android:text="@string/ds_track_sheet_title"
 					android:textColor="?attr/colorOnSurface"
-					android:textSize="16sp"
+					android:textSize="21sp"
 					android:textStyle="bold" />
 
 				<TextView
 					android:id="@+id/text_message"
 					android:layout_width="match_parent"
 					android:layout_height="wrap_content"
-					android:layout_marginTop="1dp"
+					android:layout_marginTop="4dp"
 					android:ellipsize="end"
 					android:maxLines="2"
 					android:textColor="?attr/colorOnSurfaceVariant"
-					android:textSize="11sp" />
+					android:textSize="14sp" />
 
 			</LinearLayout>
 
@@ -100,7 +100,7 @@
 				android:layout_gravity="center"
 				android:gravity="center"
 				android:textColor="?attr/colorOnSurfaceVariant"
-				android:textSize="12sp"
+				android:textSize="13sp"
 				android:visibility="gone" />
 
 		</FrameLayout>
@@ -108,10 +108,11 @@
 		<LinearLayout
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:layout_marginTop="6dp"
+			android:layout_marginTop="10dp"
 			android:gravity="center_vertical"
 			android:orientation="horizontal"
-			android:paddingHorizontal="2dp">
+			android:background="@drawable/bg_track_remember"
+            android:paddingHorizontal="12dp">
 
 			<TextView
 				android:layout_width="0dp"
@@ -119,41 +120,41 @@
 				android:layout_weight="1"
 				android:text="@string/ds_track_remember"
 				android:textColor="?attr/colorOnSurface"
-				android:textSize="12sp"
+				android:textSize="13sp"
 				android:textStyle="bold" />
 
 			<com.google.android.material.materialswitch.MaterialSwitch
 				android:id="@+id/switch_remember"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:scaleX="0.8"
-				android:scaleY="0.8" />
+				android:contentDescription="@string/ds_track_remember"
+				android:minHeight="48dp" />
 
 		</LinearLayout>
 
 		<LinearLayout
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:layout_marginTop="6dp"
+			android:layout_marginTop="10dp"
 			android:orientation="horizontal">
 
 			<com.google.android.material.button.MaterialButton
 				android:id="@+id/button_device"
 				style="@style/Widget.Material3.Button.TonalButton"
 				android:layout_width="0dp"
-				android:layout_height="40dp"
+				android:layout_height="48dp"
 				android:layout_weight="1"
 				android:insetTop="0dp"
 				android:insetBottom="0dp"
 				android:paddingVertical="0dp"
 				android:text="@string/ds_track_device_only"
-				android:textSize="12sp"
-				app:cornerRadius="20dp" />
+				android:textSize="13sp"
+				app:cornerRadius="16dp" />
 
 			<com.google.android.material.button.MaterialButton
 				android:id="@+id/button_save"
 				android:layout_width="0dp"
-				android:layout_height="40dp"
+				android:layout_height="48dp"
 				android:layout_marginStart="8dp"
 				android:layout_weight="1"
 				android:enabled="false"
@@ -161,30 +162,30 @@
 				android:insetBottom="0dp"
 				android:paddingVertical="0dp"
 				android:text="@string/ds_track_sheet_save"
-				android:textSize="12sp"
-				app:cornerRadius="20dp" />
+				android:textSize="13sp"
+				app:cornerRadius="16dp" />
 
 		</LinearLayout>
 
 		<LinearLayout
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:layout_marginTop="6dp"
+			android:layout_marginTop="10dp"
 			android:orientation="horizontal">
 
 			<com.google.android.material.button.MaterialButton
 				android:id="@+id/button_search"
 				style="@style/Widget.Material3.Button.OutlinedButton"
 				android:layout_width="0dp"
-				android:layout_height="38dp"
+				android:layout_height="48dp"
 				android:layout_weight="1"
 				android:insetTop="0dp"
 				android:insetBottom="0dp"
 				android:paddingHorizontal="10dp"
 				android:paddingVertical="0dp"
 				android:text="@string/ds_track_search_other"
-				android:textSize="12sp"
-				app:cornerRadius="20dp"
+				android:textSize="13sp"
+				app:cornerRadius="16dp"
 				app:icon="@drawable/ic_search"
 				app:iconGravity="textStart"
 				app:iconPadding="6dp"
@@ -194,7 +195,7 @@
 				android:id="@+id/button_no"
 				style="@style/Widget.Material3.Button.OutlinedButton"
 				android:layout_width="wrap_content"
-				android:layout_height="38dp"
+				android:layout_height="48dp"
 				android:layout_marginStart="8dp"
 				android:insetTop="0dp"
 				android:insetBottom="0dp"
@@ -202,8 +203,8 @@
 				android:paddingHorizontal="16dp"
 				android:paddingVertical="0dp"
 				android:text="@string/ds_track_no"
-				android:textSize="12sp"
-				app:cornerRadius="20dp" />
+				android:textSize="13sp"
+				app:cornerRadius="16dp" />
 
 		</LinearLayout>
 

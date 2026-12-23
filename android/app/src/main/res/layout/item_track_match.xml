@@ -13,7 +13,7 @@
 	android:clickable="true"
 	android:focusable="true"
 	app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-	app:cardCornerRadius="14dp"
+	app:cardCornerRadius="18dp"
 	app:cardElevation="0dp"
 	app:strokeWidth="1dp">
 
@@ -54,7 +54,7 @@
 					android:paddingVertical="1dp"
 					android:text="@string/ds_track_best_match"
 					android:textColor="?attr/colorOnPrimaryContainer"
-					android:textSize="9sp"
+					android:textSize="10sp"
 					android:textStyle="bold" />
 
 			</com.google.android.material.card.MaterialCardView>
@@ -65,11 +65,11 @@
 				android:layout_height="wrap_content"
 				android:layout_gravity="bottom|end"
 				android:layout_margin="4dp"
-				android:background="#B3000000"
+				android:background="@drawable/bg_track_score"
 				android:paddingHorizontal="4dp"
 				android:paddingVertical="1dp"
-				android:textColor="#FFFFFFFF"
-				android:textSize="9sp"
+				android:textColor="?attr/colorOnPrimary"
+				android:textSize="10sp"
 				android:textStyle="bold" />
 
 		</FrameLayout>
@@ -83,7 +83,7 @@
 			android:maxLines="2"
 			android:minLines="2"
 			android:textColor="?attr/colorOnSurface"
-			android:textSize="11sp" />
+			android:textSize="12sp" />
 
 		<LinearLayout
 			android:id="@+id/layout_trackers"

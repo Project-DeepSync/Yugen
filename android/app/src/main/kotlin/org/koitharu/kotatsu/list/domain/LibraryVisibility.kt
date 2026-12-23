@@ -26,6 +26,7 @@ class LibraryVisibility @Inject constructor(private val settings: AppSettings, d
 		else flowOf(HiddenLibrary(emptySet(), emptySet()))
 	}
 	val count = MutableStateFlow(0)
+	val enabled get() = settings.hideLibraryTitles
 	fun label() = if (settings.hideLibraryTitles) "Show library titles (${count.value} hidden)" else "Hide library titles"
 	fun toggle() { settings.hideLibraryTitles = !settings.hideLibraryTitles }
 }

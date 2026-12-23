@@ -161,7 +161,9 @@ class AnimeMangaRepository(
 	suspend fun getStreams(chapter: MangaChapter): List<AnimeStream> = withContext(Dispatchers.IO) {
 		val episode = chapter.toSEpisode()
 		val http = anime as? AnimeHttpSource
-		val legacy = try {
+		// Hoster-only extensions inherit the old episode API without implementing its parser.
+		val hosterOnly = http != null && usesHosterApi(http.javaClass)
+		val legacy = if (hosterOnly) emptyList() else try {
 			anime.getVideoList(episode)
 		} catch (e: kotlinx.coroutines.CancellationException) {
 			throw e
@@ -169,11 +171,17 @@ class AnimeMangaRepository(
 			if (anime is org.koitharu.kotatsu.cloudstream.CloudstreamAnimeSource) throw e
 			emptyList()
 		} catch (e: LinkageError) {
-			throw IllegalStateException("Extension is incompatible with this runtime", e)
+			throw IllegalStateException("Extension compatibility error: ${e.javaClass.simpleName} — ${e.message}", e)
 		}
 		val raw = legacy.ifEmpty {
 			anime.getHosterList(episode).flatMap { hoster ->
-				runCatching { anime.getVideoList(hoster) }.getOrDefault(emptyList())
+				hoster.videoList?.takeIf { it.isNotEmpty() } ?: try {
+					anime.getVideoList(hoster)
+				} catch (e: kotlinx.coroutines.CancellationException) {
+					throw e
+				} catch (_: Exception) {
+					emptyList()
+				}
 			}
 		}
 		raw.mapNotNull { v ->
@@ -268,4 +276,12 @@ class AnimeMangaRepository(
 	private companion object {
 		val ADULT_GENRES = setOf("adult", "hentai", "18+", "nsfw", "mature", "ecchi")
 	}
+}
+
+// Both suspend overloads take a Continuation. Compare their declaring classes to
+// skip the legacy network request only when the source overrides the hoster path.
+internal fun usesHosterApi(type: Class<*>): Boolean {
+	val args = arrayOf(SEpisode::class.java, kotlin.coroutines.Continuation::class.java)
+	return type.getMethod("getHosterList", *args).declaringClass != AnimeHttpSource::class.java &&
+		type.getMethod("getVideoList", *args).declaringClass == AnimeHttpSource::class.java
 }

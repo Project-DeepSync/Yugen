@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Typeface
+import androidx.annotation.DrawableRes
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import androidx.preference.PreferenceManager
@@ -24,8 +25,96 @@ object AnimePlayerPrefs {
 	const val KEY_PREFERRED_QUALITY = "anime_player_preferred_quality"
 
 	const val KEY_AUTOPLAY_NEXT = "anime_player_autoplay_next"
+	const val KEY_TOP_ACTIONS = "anime_player_top_actions"
+	const val KEY_BOTTOM_ACTIONS = "anime_player_bottom_actions"
+
+	data class ControlAction(val key: String, val title: String, @DrawableRes val icon: Int)
+	val TOP_ACTIONS = listOf(
+		ControlAction("back", "Back", org.koitharu.kotatsu.R.drawable.ic_ap_back),
+		ControlAction("title", "Title and episode", org.koitharu.kotatsu.R.drawable.ic_ap_episodes),
+		ControlAction("subtitles", "Subtitles", org.koitharu.kotatsu.R.drawable.ic_ap_subtitles),
+		ControlAction("audio", "Audio track", org.koitharu.kotatsu.R.drawable.ic_ap_audio),
+		ControlAction("quality", "Quality", org.koitharu.kotatsu.R.drawable.ic_ap_aspect),
+		ControlAction("more", "More", org.koitharu.kotatsu.R.drawable.ic_ap_more),
+	)
+	val BOTTOM_ACTIONS = listOf(
+		ControlAction("lock", "Lock", org.koitharu.kotatsu.R.drawable.ic_ap_lock),
+		ControlAction("rotate", "Rotate", org.koitharu.kotatsu.R.drawable.ic_ap_rotate),
+		ControlAction("speed", "Speed", org.koitharu.kotatsu.R.drawable.ic_ap_speed),
+		ControlAction("pip", "Picture in picture", org.koitharu.kotatsu.R.drawable.ic_ap_pip),
+		ControlAction("aspect", "Aspect ratio", org.koitharu.kotatsu.R.drawable.ic_ap_aspect),
+		ControlAction("exit", "Exit fullscreen", org.koitharu.kotatsu.R.drawable.ic_ap_fullscreen_exit),
+	)
+	private val extras = listOf(
+		ControlAction("prev","Previous episode",org.koitharu.kotatsu.R.drawable.ic_ap_prev),
+		ControlAction("next","Next episode",org.koitharu.kotatsu.R.drawable.ic_ap_next),
+		ControlAction("episodes","Episodes",org.koitharu.kotatsu.R.drawable.ic_ap_grid),
+		ControlAction("outro","Outro",org.koitharu.kotatsu.R.drawable.ic_ap_forward),
+	)
+	fun barKey(style:String,key:String) = if(style==STYLE_YUGEN) key else key+"_"+style
+	fun actions(style:String,top:Boolean):List<ControlAction> {
+		val lookup = (TOP_ACTIONS+BOTTOM_ACTIONS+extras).associateBy { it.key }
+		val keys = when(style) {
+			STYLE_KOTOTORO -> if(top) "back title subtitles audio more" else "prev next episodes speed outro lock rotate"
+			STYLE_MODERN -> if(top) "title back" else "speed episodes subtitles next more"
+			STYLE_GETSU -> if(top) "back title quality subtitles audio more" else "prev next episodes speed aspect lock rotate"
+			else -> return if(top) TOP_ACTIONS else BOTTOM_ACTIONS
+		}
+		return keys.split(" ").map { lookup.getValue(it) }
+	}
+	fun savedBar(context:Context,style:String,top:Boolean):List<String> {
+		val options=actions(style,top)
+		return controlOrder(context,barKey(style,if(top) KEY_TOP_ACTIONS else KEY_BOTTOM_ACTIONS),options,options.map{it.key})
+	}
+	val DEFAULT_TOP_ACTIONS = TOP_ACTIONS.map { it.key }
+	fun rightGroupStart(order: List<String>): Int {
+		val right = setOf("pip", "aspect", "exit")
+		val count = order.count { it in right }
+		return if (count == 0) -1 else order.size - count
+	}
+
+	val DEFAULT_BOTTOM_ACTIONS = BOTTOM_ACTIONS.map { it.key }
+
+	fun controlOrder(encoded: String, actions: List<ControlAction>, default: List<String>): List<String> {
+		if (encoded.isEmpty()) return emptyList()
+		val valid = actions.map { it.key }.toSet()
+		val stored = encoded.split('|').filter { it in valid }.distinct()
+		return stored.ifEmpty { default }
+	}
+
+	fun controlOrder(context: Context, key: String, actions: List<ControlAction>, default: List<String>) =
+		controlOrder(value(context, key, default.joinToString("|")), actions, default)
 
 	/** Length of the skip pill ("+85 s"), in seconds. */
+	const val KEY_START_SPEED = "player_start_speed"
+	const val KEY_RESIZE = "player_start_resize"
+	const val KEY_HIDE_DELAY = "player_controls_delay"
+	const val KEY_AUTO_SKIP = "player_auto_skip"
+	const val KEY_AUTO_PIP = "player_auto_pip"
+	const val KEY_CENTER = "player_center_pause"
+	const val KEY_HORIZONTAL = "player_swipe_seek"
+	const val KEY_BUFFER = "player_buffer"
+	const val KEY_BACK_BUFFER = "player_back_buffer"
+	const val KEY_SUB_LANG = "player_text_language"
+	const val KEY_SUB_LANG2 = "player_text_language_secondary"
+	const val KEY_SUB_MODE = "player_text_mode"
+	const val KEY_MOBILE = "player_mobile_quality"
+	const val KEY_VOLUME_BOOST = "player_volume_boost"
+	const val KEY_SURROUND = "player_surround"
+	const val KEY_SKIP_FILLER = "player_skip_filler"
+	const val KEY_STILL_ASK = "player_still_watching"
+	const val KEY_SHOW_QUALITY = "player_show_quality"
+	const val KEY_SHOW_COMMENTS = "anime_player_show_comments"
+	const val KEY_SHOW_NOTES = "anime_player_show_notes"
+	fun value(context: Context, key: String, fallback: String) = prefs(context).getString(key, fallback) ?: fallback
+	fun enabled(context: Context, key: String, fallback: Boolean) = prefs(context).getBoolean(key, fallback)
+	fun setValue(context: Context, key: String, value: String) { prefs(context).edit().putString(key, value).apply() }
+	fun setEnabled(context: Context, key: String, value: Boolean) { prefs(context).edit().putBoolean(key, value).apply() }
+
+	const val KEY_HOLD = "player_hold_speed"
+	const val KEY_TAP = "player_double_tap"
+	fun hold(context: Context) = prefs(context).getString(KEY_HOLD, "2")?.toFloatOrNull() ?: 2f
+	fun tap(context: Context) = prefs(context).getString(KEY_TAP, "10")?.toLongOrNull() ?: 10L
 	const val KEY_SKIP_SECONDS = "anime_player_skip_seconds"
 
 	/** Swipe up / down on the right half for volume and on the left half for brightness. */
@@ -128,6 +217,12 @@ object AnimePlayerPrefs {
 
 	/** Styles the player's subtitle view from the saved choices (embedded styles are off, so these always win). */
 	fun applySubtitleStyle(context: Context, view: SubtitleView) {
+		fun number(key: String, fallback: Int) = value(context,key,"").toIntOrNull()?.coerceIn(0,100) ?: fallback
+		fun ink(key: String, fallback: Int, opacity: String, percent: Int): Int {
+			val rgb = value(context,key,"").toIntOrNull() ?: fallback
+			return androidx.core.graphics.ColorUtils.setAlphaComponent(rgb, number(opacity,percent)*255/100)
+		}
+		val font = typefaceOf(subtitleFont(context))
 		val edge = when (subtitleEdge(context)) {
 			"shadow" -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
 			"raised" -> CaptionStyleCompat.EDGE_TYPE_RAISED
@@ -138,16 +233,16 @@ object AnimePlayerPrefs {
 		view.setApplyEmbeddedFontSizes(false)
 		view.setStyle(
 			CaptionStyleCompat(
-				colorOf(subtitleColor(context)),
-				backgroundOf(subtitleBackground(context)),
+				ink("caption_rgb",colorOf(subtitleColor(context)),"caption_alpha",100),
+				ink("box_rgb",Color.BLACK,"box_alpha",Color.alpha(backgroundOf(subtitleBackground(context)))*100/255),
 				Color.TRANSPARENT,
 				edge,
-				Color.BLACK,
-				typefaceOf(subtitleFont(context)),
+				ink("edge_rgb",Color.BLACK,"edge_alpha",100),
+				if (enabled(context,"caption_bold",false)) Typeface.create(font,Typeface.BOLD) else font,
 			),
 		)
-		view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * sizeScale(subtitleSize(context)))
-		view.setBottomPaddingFraction(bottomPadding(subtitlePosition(context)))
+		view.setFractionalTextSize(number("caption_size",(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * sizeScale(subtitleSize(context))*400).toInt()).coerceIn(12,40)/400f)
+		view.setBottomPaddingFraction(number("caption_pos",(bottomPadding(subtitlePosition(context))*100).toInt())/100f)
 	}
 
 	private fun prefs(context: Context): SharedPreferences =
@@ -162,8 +257,11 @@ object AnimePlayerPrefs {
 	/** Default ON: streams are picked for the user unless they turn this off. */
 	fun isAutoPick(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_PICK, true)
 
-	fun preferredQuality(context: Context): String =
-		prefs(context).getString(KEY_PREFERRED_QUALITY, QUALITY_BEST)?.takeIf { it in QUALITY_VALUES } ?: QUALITY_BEST
+	fun preferredQuality(context: Context): String {
+		val mobile = value(context, KEY_MOBILE, "same")
+		if (mobile in QUALITY_VALUES && context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true) return mobile
+		return value(context, KEY_PREFERRED_QUALITY, QUALITY_BEST).takeIf { it in QUALITY_VALUES } ?: QUALITY_BEST
+	}
 
 	fun isAutoPlayNext(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTOPLAY_NEXT, true)
 

@@ -1931,6 +1931,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_HIGHLIGHT, Menu.NONE, R.string.highlight)
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+			menu.add(Menu.NONE, ACTION_QUOTE_CARD, Menu.NONE, "Quote card")
+				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_REMOVE_HIGHLIGHT, Menu.NONE, R.string.remove_highlight_action)
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_EXCLUDE, Menu.NONE, R.string.exclude_text)
@@ -1951,6 +1953,12 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 				ACTION_HIGHLIGHT -> {
 					addHighlight(selection)
+					mode?.finish()
+					true
+				}
+
+				ACTION_QUOTE_CARD -> {
+					(activity as? ReaderActivity)?.openQuoteCard(selection.text)
 					mode?.finish()
 					true
 				}
@@ -3135,6 +3143,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private const val ACTION_HIGHLIGHT = 0x455002
 		private const val ACTION_REMOVE_HIGHLIGHT = 0x455003
 		private const val ACTION_EXCLUDE = 0x455004
+		private const val ACTION_QUOTE_CARD = 0x455005
 		private const val HIGHLIGHT_ALPHA = 0x66
 		private const val DEFAULT_HIGHLIGHT_COLOR = 0x66FFD54F
 		private const val DICTIONARY_URL = "https://api.dictionaryapi.dev/api/v2/entries/en"

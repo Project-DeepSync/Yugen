@@ -109,6 +109,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 	protected open fun pageOrientation(): Int = SubsamplingScaleImageView.ORIENTATION_0
 
 	fun bind(data: ReaderPage) {
+		org.koitharu.kotatsu.reader.ui.PageAssistance.bind(ssiv, data.id)
 		if (boundData?.id != data.id) {
 			clearUpscale()
 		}
@@ -151,6 +152,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 
 	@CallSuper
 	open fun onRecycled() {
+		org.koitharu.kotatsu.reader.ui.PageAssistance.bind(ssiv, null)
 		hideProgress()
 		clearUpscale()
 		viewModel.onRecycle()
@@ -242,7 +244,11 @@ abstract class BasePageHolder<B : ViewBinding>(
 				showProgress(state.progress)
 			}
 
-			is PageState.Shown -> ssiv.post { applyUpscale() }
+			is PageState.Shown -> {
+				val uri = (state.source as? com.davemorrissey.labs.subscaleview.ImageSource.Uri)?.uri
+				org.koitharu.kotatsu.reader.ui.PageAssistance.ready(ssiv, uri, viewModel.cachedBounds)
+				ssiv.post { applyUpscale() }
+			}
 		}
 	}
 

@@ -71,7 +71,7 @@ class UpdatesActivity : FragmentContainerActivity(FeedFragment::class.java) {
 		addMenuProvider(object : MenuProvider {
 			override fun onCreateMenu(menu: Menu, menuInflater: android.view.MenuInflater) {
 				if (airing) return
-				menu.add("Failed updates").setOnMenuItemClickListener {
+				menu.add("Failed updates").setIcon(R.drawable.ic_sync).setOnMenuItemClickListener {
 					val feed = supportFragmentManager.findFragmentById(R.id.container) as? FeedFragment
 					if (feed != null) ViewModelProvider(feed)[FeedViewModel::class.java].showFailures(this@UpdatesActivity)
 					true

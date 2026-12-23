@@ -23,7 +23,7 @@ class DiscoverTag(
 
 object DiscoverTags {
 
-	val all = listOf(
+	private val curated = listOf(
 		DiscoverTag(
 			label = "Boys' Love (BL / Yaoi)",
 			anilist = "Boys' Love",
@@ -36,8 +36,8 @@ object DiscoverTags {
 			aliases = MetadataKinds.gl,
 			suggest = listOf("Girls' Love", "GL", "Yuri", "Shoujo Ai"),
 		),
-		DiscoverTag("Reverse Harem", "Male Harem", setOf("reverse harem", "male harem")),
-		DiscoverTag("Harem", "Female Harem", setOf("harem", "female harem", "mixed gender harem")),
+		DiscoverTag("Male Harem", "Male Harem", setOf("reverse harem", "male harem")),
+		DiscoverTag("Female Harem", "Female Harem", setOf("harem", "female harem")),
 		DiscoverTag("Isekai", "Isekai"),
 		DiscoverTag("Reincarnation", "Reincarnation"),
 		DiscoverTag("Villainess", "Villainess"),
@@ -58,7 +58,17 @@ object DiscoverTags {
 		DiscoverTag("Josei", "Josei"),
 	)
 
-	private val byLabel = all.associateBy { it.label }
+	val all = (curated + (standardTags + adultTags).map { DiscoverTag(it, it) }).distinctBy { it.anilist }
+	private val byLabel = all.associateBy { it.label } + all.associateBy { it.anilist } +
+		mapOf("Harem" to all.first { it.anilist == "Female Harem" }, "Reverse Harem" to all.first { it.anilist == "Male Harem" })
+
+	fun options(query: String, selected: Set<String>, adultAllowed: Boolean, limit: Int): List<String> {
+		val term = query.trim()
+		val available = all.asSequence().filter { adultAllowed || it.anilist !in adultTags }
+			.filter { term.isEmpty() || it.names.any { name -> name.contains(term, true) } }
+			.map { it.label }.take(limit).toList()
+		return (selected.filter { find(it) != null && (adultAllowed || it !in adultTags) } + available).distinct()
+	}
 
 	fun find(label: String): DiscoverTag? = byLabel[label]
 
@@ -79,3 +89,14 @@ object DiscoverTags {
 
 	internal fun clean(name: String) = name.trim().lowercase().replace('\u2019', '\'')
 }
+
+internal fun matchesHomeTerms(
+	terms: List<String>, include: Set<String>, exclude: Set<String>, hideAdult: Boolean, adult: Boolean = false,
+): Boolean {
+	if (hideAdult && (adult || terms.any { it.trim().lowercase() in adultLabels })) return false
+	return include.all { DiscoverTags.matches(it, terms, emptyList()) } &&
+		exclude.none { DiscoverTags.matches(it, terms, emptyList()) }
+}
+
+private val adultLabels = adultTags.mapTo(mutableSetOf()) { it.lowercase() } +
+	setOf("hentai", "adult", "erotica", "smut", "18+", "nsfw", "pornographic", "porn", "explicit")

@@ -176,8 +176,8 @@ class MetadataRepository @Inject constructor(
 			HomeMetadata.MANGABAKA -> if (anime) emptyList() else mangaBaka.metaList(novel, limit, hideAdult, kind = kind)
 		}
 		return raw.filter { t ->
-			include.all { g -> t.genres.any { it.equals(g, ignoreCase = true) } } &&
-				exclude.none { g -> t.genres.any { it.equals(g, ignoreCase = true) } }
+			(!hideAdult || !t.isAdult) && include.all { DiscoverTags.matches(it, t.genres, t.tags) } &&
+				exclude.none { DiscoverTags.matches(it, t.genres, t.tags) }
 		}
 	}
 

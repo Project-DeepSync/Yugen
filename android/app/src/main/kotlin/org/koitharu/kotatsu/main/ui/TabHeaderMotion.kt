@@ -71,7 +71,10 @@ internal class TabHeaderMotion {
 					return@doOnPreDraw
 				}
 				layer.layout(0, 0, host.width, host.height)
-				host.overlay.add(layer)
+				// Keep the moving controls inside the same status-bar blur as the incoming content.
+				val overlay = if (incoming is ExploreFragment && container.top == 0 && container.left == 0)
+					container.overlay else host.overlay
+				overlay.add(layer)
 				before.row.alpha = 0f
 				after.row.alpha = 0f
 				running = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -87,7 +90,7 @@ internal class TabHeaderMotion {
 							if (revealBar) {
 								appBar.alpha = 1f
 							}
-							host.overlay.remove(layer)
+							overlay.remove(layer)
 							before.row.alpha = 1f
 							after.row.alpha = 1f
 							running = null
@@ -130,7 +133,7 @@ internal class TabHeaderMotion {
 		val icons = when (fragment) {
 			is HomeFragment -> listOf(R.drawable.ic_search, R.drawable.ic_notification, R.drawable.ic_settings)
 			is ExploreFragment -> listOfNotNull(
-				R.drawable.ic_search, R.drawable.ic_filter_funnel.takeIf { count == 3 }, R.drawable.ic_tune,
+				R.drawable.ic_search, R.drawable.ic_filter_funnel.takeIf { count == 3 }, R.drawable.ic_settings,
 			)
 			else -> listOfNotNull(R.drawable.ic_search, R.drawable.ic_download.takeIf { count == 3 }, R.drawable.ic_settings)
 		}
@@ -146,7 +149,7 @@ internal class TabHeaderMotion {
 			is ExploreFragment -> null
 			else -> row.findViewById<View>(R.id.library_brand)
 		}
-		return Frame(row, image, position.left, position.top, bounds, icons, brand?.right ?: 0)
+		return Frame(row, image, position.left, position.top, bounds, icons, brand?.right ?: (fragment as? ExploreFragment)?.brandBounds?.right ?: 0)
 	}
 
 	/**

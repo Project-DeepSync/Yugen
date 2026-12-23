@@ -140,8 +140,8 @@ class ExploreRepository @Inject constructor(
 		getSorted(listOf(SortOrder.UPDATED, SortOrder.NEWEST), limit, sourcesLimit, query)
 
 	/** The enabled sources of one kind, for the Home source picker (which shows their real titles and icons). */
-	suspend fun getEnabledSources(mode: HomeMode): List<MangaSource> =
-		sourcesRepository.getEnabledSources().filter { it.isOfMode(mode, settings.streamingKind) }
+	suspend fun getEnabledSources(mode: HomeMode, kind: StreamingKind = settings.streamingKind): List<MangaSource> =
+		sourcesRepository.getEnabledSources().filter { it.isOfMode(mode, kind) }
 
 	/** Names of the enabled sources of one kind. */
 	suspend fun getEnabledSourceNames(mode: HomeMode): List<String> =
@@ -202,9 +202,8 @@ class ExploreRepository @Inject constructor(
 	/** Titles only count as excluded or missing a genre when the source actually reported tags. */
 	private fun Manga.matchesGenres(query: HomeQuery): Boolean {
 		val names = tags.map { it.title }
-		if (names.isEmpty()) return true
-		if (query.exclude.any { g -> names.any { it.equals(g, true) } }) return false
-		return query.include.all { g -> names.any { it.equals(g, true) } }
+		if (names.isEmpty()) return query.include.none { org.koitharu.kotatsu.metadata.DiscoverTags.find(it) != null }
+		return org.koitharu.kotatsu.metadata.matchesHomeTerms(names, query.include, query.exclude, query.hideNsfw)
 	}
 
 	/**
@@ -222,14 +221,14 @@ class ExploreRepository @Inject constructor(
 			}.onFailure { it.printStackTraceDebug() }.getOrDefault(emptyList())
 		}.orEmpty()
 
-	suspend fun findBestSourceMatch(names: List<String>, mode: HomeMode): Manga? = coroutineScope {
+	suspend fun findBestSourceMatch(names: List<String>, mode: HomeMode, kind: StreamingKind = settings.streamingKind): Manga? = coroutineScope {
 		val queries = names.map { it.trim() }.filter { it.isNotEmpty() }
 			.distinctBy { TitleMatcher.normalize(it) }.take(MAX_SEARCH_NAMES)
 		if (queries.isEmpty()) return@coroutineScope null
 		// Search with the wider variants too, but only ever score against the real names
 		val searches = queries.flatMap { listOf(it) + TitleMatcher.searchVariants(it) }
 			.distinctBy { TitleMatcher.normalize(it) + "|" + it.length }.take(MAX_SEARCH_QUERIES)
-		val sources = sourcesRepository.getEnabledSources().filter { it.isOfMode(mode, settings.streamingKind) }.take(MAX_SEARCH_SOURCES)
+		val sources = sourcesRepository.getEnabledSources().filter { it.isOfMode(mode, kind) }.take(MAX_SEARCH_SOURCES)
 		val found = sources.flatMap { source ->
 			searches.map { q ->
 				async {

@@ -192,10 +192,15 @@ class FeedViewModel @Inject constructor(
 				(it.manga.id in library || AppSettings.TRACK_HISTORY in settings.trackSources) &&
 					(settings.isFeedAllModes || it.manga.source.isInMode(settings.homeMode, settings.streamingKind))
 			}
-			val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
-				.setTitle("Failed updates").setNegativeButton(android.R.string.cancel, null)
-			if (failures.isEmpty()) dialog.setMessage("No failed checks this session.")
-			else dialog.setItems(failures.map { "${it.manga.title} · ${it.reason}\nRetry" }.toTypedArray()) { _, i ->
+			if (failures.isEmpty()) {
+				org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog(context, R.drawable.ic_sync,
+					"Failed updates", "No failed checks this session.") {}
+				return@launchJob
+			}
+			org.koitharu.kotatsu.core.ui.dialog.showSingleChoiceDialog(
+				context, R.drawable.ic_sync, "Failed updates",
+				failures.map { "${it.manga.title} · ${it.reason}" }, 0, "Retry"
+			) { i ->
 				launchJob(Dispatchers.IO) {
 					val manga = failures[i].manga
 					val result = try {
@@ -213,7 +218,6 @@ class FeedViewModel @Inject constructor(
 					}
 				}
 			}
-			dialog.show()
 		}
 	}
 

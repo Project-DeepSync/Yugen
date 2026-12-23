@@ -90,6 +90,8 @@ internal class WatchPageData(
 	/** Index into [chapters] of the episode that is loaded or playing, -1 while waiting for a pick. */
 	val selectedIndex: Int,
 	val isPlaying: Boolean,
+	val buffering: Boolean,
+	val failed: Boolean,
 	/** The episode in history, for the watched ticks. */
 	val historyChapterId: Long?,
 	val historyPercent: Float,
@@ -99,6 +101,7 @@ internal class WatchPageData(
 	val noteTag: () -> String,
 	val notes: List<AnimeNote>,
 	val audioPreset: String,
+	val currentPositionSec: () -> Int = { 0 },
 )
 
 internal class WatchPageActions(
@@ -129,6 +132,9 @@ internal fun WatchPage(
 	// The Sub / Dub choice hides episodes that cannot be played that way; this lists them all again.
 	var showAllAudio by rememberSaveable { mutableStateOf(false) }
 	var pickedSeason by rememberSaveable { mutableStateOf<Int?>(null) }
+	val showComments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref(AnimePlayerPrefs.KEY_SHOW_COMMENTS, true)
+	val showNotes by org.koitharu.kotatsu.settings.compose.rememberBooleanPref(AnimePlayerPrefs.KEY_SHOW_NOTES, true)
+	var commentsSheetOpen by remember { mutableStateOf(false) }
 	val chapters = data.chapters
 	val historyIdx = remember(chapters, data.historyChapterId) {
 		chapters.indexOfFirst { it.id == data.historyChapterId }
@@ -171,7 +177,34 @@ internal fun WatchPage(
 			item(key = "controls") { QuickControls(actions) }
 		}
 		item(key = "info") { InfoCard(data.manga, chapters.size) }
-		item(key = "notes") { NotesBlock(data, actions) }
+		if (showNotes) {
+			item(key = "notes") { NotesBlock(data, actions) }
+		}
+		if (showComments) {
+			item(key = "comments") {
+				val ep = chapters.getOrNull(data.selectedIndex)
+				val epLabel = ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
+				Surface(
+					onClick = { commentsSheetOpen = true },
+					shape = RoundedCornerShape(if (angularPlayer) 0.dp else 18.dp),
+					color = MaterialTheme.colorScheme.surfaceContainerHigh,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Row(
+						modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(12.dp),
+					) {
+						Icon(painterResource(R.drawable.ic_novel_comments), null, tint = MaterialTheme.colorScheme.primary)
+						Column(Modifier.weight(1f)) {
+							Text("Episode Comments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+							Text("Join the discussion for $epLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+						}
+						Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+					}
+				}
+			}
+		}
 		if (season != null) {
 			item(key = "seasons") {
 				SeasonPicker(
@@ -231,6 +264,26 @@ internal fun WatchPage(
 			)
 		}
 	}
+
+	if (commentsSheetOpen) {
+		val ep = chapters.getOrNull(data.selectedIndex)
+		val epLabel = ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
+		org.koitharu.kotatsu.community.CommunityDiscussionSheet(
+			target = org.koitharu.kotatsu.community.CommunityTarget(
+				mediaType = org.koitharu.kotatsu.community.CommunityMediaType.ANIME,
+				source = data.manga.source.name,
+				workKey = data.manga.publicUrl.ifBlank { data.manga.title },
+				workTitle = data.manga.title,
+				coverUrl = data.manga.coverUrl.orEmpty(),
+				publicUrl = data.manga.publicUrl,
+				chapterKey = ep?.url ?: data.manga.publicUrl.ifBlank { data.manga.title },
+				chapterTitle = epLabel,
+				chapterNumber = ep?.number,
+			),
+			onDismiss = { commentsSheetOpen = false },
+			currentTimestampSec = if (data.selectedIndex >= 0) data.currentPositionSec() else null,
+		)
+	}
 }
 
 @Composable
@@ -263,7 +316,7 @@ private fun TitleBlock(data: WatchPageData) {
 				modifier = Modifier.weight(1f, fill = false),
 			)
 			Text(
-				"  •  " + if (chapter == null) "Select an episode to begin playback" else if (data.isPlaying) "Now playing" else "Paused",
+				"  •  " + if (chapter == null) "Select an episode to begin playback" else if (data.failed) "Playback unavailable" else if(data.buffering) "Loading…" else if (data.isPlaying) "Now playing" else "Paused",
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 				fontSize = 12.sp,
 				maxLines = 1,
@@ -291,7 +344,7 @@ private fun InfoCard(manga: Manga, episodeCount: Int) {
 		match?.groupValues?.get(1)?.replace(',', '.')
 	}
 	val tags = remember(manga.tags) { manga.tags.map { it.title }.take(10) }
-	val amber = if (angularPlayer) MaterialTheme.colorScheme.primary else Color(0xFFFFB300)
+	val amber = MaterialTheme.colorScheme.primary
 	Surface(shape = RoundedCornerShape(if (angularPlayer) 0.dp else 22.dp), color = org.koitharu.kotatsu.settings.compose.settingsCardColor(), contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .07f)), modifier = Modifier.fillMaxWidth()) {
 		Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			// One wrapping row: rating, episode count and genres share the space instead of each owning a row.
@@ -659,6 +712,7 @@ private fun EpisodeCard(
 	onClick: () -> Unit,
 	onDownload: () -> Unit,
 ) {
+	val colors = MaterialTheme.colorScheme
 	val ctx = LocalContext.current
 	val thumb = AnimeEpisodeMeta.previews[chapter.id] ?: manga.coverUrl
 	val request = remember(thumb, manga.source) {
@@ -687,16 +741,16 @@ private fun EpisodeCard(
 					modifier = Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
 				)
 				Box(
-					Modifier.matchParentSize().background(if (selected) Color(0x99000000) else Color(0x44000000)),
+					Modifier.matchParentSize().background(colors.scrim.copy(alpha = if (selected) .60f else .27f)),
 					contentAlignment = Alignment.Center,
 				) {
 					Box(
-						Modifier.size(28.dp).clip(if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (selected) primary else Color(0x99000000)),
+						Modifier.size(28.dp).clip(if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(if (selected) primary else colors.surface.copy(alpha = .76f)),
 						contentAlignment = Alignment.Center,
 					) {
 						Icon(
 							painterResource(R.drawable.ic_ap_play), null,
-							tint = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White,
+							tint = if (selected) colors.onPrimary else colors.onSurface,
 							modifier = Modifier.size(18.dp),
 						)
 					}
@@ -744,6 +798,7 @@ private fun EpisodeCard(
 /** Video-area overlay while no episode is picked: blurred cover, a pulsing icon and the prompt. */
 @Composable
 internal fun WaitingOverlay(manga: Manga, imageLoader: ImageLoader, modifier: Modifier = Modifier) {
+	val colors = MaterialTheme.colorScheme
 	val ctx = LocalContext.current
 	val request = remember(manga.coverUrl, manga.source) {
 		ImageRequest.Builder(ctx).data(manga.coverUrl).crossfade(true).mangaSourceExtra(manga.source).build()
@@ -769,14 +824,14 @@ internal fun WaitingOverlay(manga: Manga, imageLoader: ImageLoader, modifier: Mo
 		)
 		Box(
 			Modifier.fillMaxSize().background(
-				Brush.verticalGradient(0f to Color(0x99000000), 0.5f to Color(0x66000000), 1f to Color(0xCC000000)),
+				Brush.verticalGradient(0f to colors.scrim.copy(alpha = .60f), 0.5f to colors.scrim.copy(alpha = .40f), 1f to colors.scrim.copy(alpha = .80f)),
 			),
 		)
 		Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
 			Box(contentAlignment = Alignment.Center) {
 				Box(Modifier.size(56.dp).scale(ring).alpha((1.7f - ring).coerceIn(0f, 0.5f)).clip(if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(accent))
 				Box(
-					Modifier.size(56.dp).clip(if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(Color(0xB3000000)).border(1.dp, accent.copy(alpha = 0.6f), CircleShape),
+					Modifier.size(56.dp).clip(if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(colors.surface.copy(alpha = .78f)).border(1.dp, accent.copy(alpha = 0.6f), CircleShape),
 					contentAlignment = Alignment.Center,
 				) {
 					Icon(painterResource(R.drawable.ic_ap_play), null, tint = accent, modifier = Modifier.size(30.dp).alpha(glow))
@@ -784,7 +839,7 @@ internal fun WaitingOverlay(manga: Manga, imageLoader: ImageLoader, modifier: Mo
 			}
 			Text(
 				"Waiting for Episode to be picked",
-				color = Color.White,
+				color = colors.onSurface,
 				fontSize = 15.sp,
 				fontWeight = FontWeight.Medium,
 				textAlign = TextAlign.Center,
@@ -792,7 +847,7 @@ internal fun WaitingOverlay(manga: Manga, imageLoader: ImageLoader, modifier: Mo
 			)
 			Text(
 				"Choose an episode below to begin watching",
-				color = Color(0xCCFFFFFF),
+				color = colors.onSurfaceVariant,
 				fontSize = 12.sp,
 				textAlign = TextAlign.Center,
 				modifier = Modifier.padding(top = 2.dp),

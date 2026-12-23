@@ -249,10 +249,11 @@ internal fun FiltersSheet(
 	resetSort: DiscoverSort = DiscoverSort.POPULAR,
 	/** Seasons are an AniList anime filter; sources in the Catalogue cannot take one. */
 	showSeason: Boolean = true,
+	home: Boolean = false,
 ) {
 	// Hentai is an adult-only genre: its chip exists only while NSFW is on, and a hidden chip never keeps filtering
-	var include by remember { mutableStateOf(if (adultAllowed) current.include else current.include - ADULT_GENRE) }
-	var exclude by remember { mutableStateOf(if (adultAllowed) current.exclude else current.exclude - ADULT_GENRE) }
+	var include by remember { mutableStateOf(if (adultAllowed) current.include else current.include - ADULT_GENRE - org.koitharu.kotatsu.metadata.adultTags) }
+	var exclude by remember { mutableStateOf(if (adultAllowed) current.exclude else current.exclude - ADULT_GENRE - org.koitharu.kotatsu.metadata.adultTags) }
 	var sort by remember { mutableStateOf(current.sort) }
 	var status by remember { mutableStateOf(current.status) }
 	var format by remember { mutableStateOf(current.format) }
@@ -270,19 +271,49 @@ internal fun FiltersSheet(
 			modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
-			Text("Filters", style = MaterialTheme.typography.titleLarge)
+			var allowAdult by remember { mutableStateOf(adultAllowed) }
+			var pane by remember { mutableStateOf("Genres") }
+			val sections = listOf("Genres", "Tags", "Details").filterNot {
+				(it == "Details" && home) || (it == "Tags" && tvMovies)
+			}
+			val colors = MaterialTheme.colorScheme
+			val angular = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
+			val shape = RoundedCornerShape(if(angular) 3.dp else 24.dp)
+			Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+				Text(if(home) "Home filters" else "Discover filters",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+				androidx.compose.material3.IconButton(onClick=onDismiss) {
+					androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(org.koitharu.kotatsu.R.drawable.ic_ap_close),"Close")
+				}
+			}
+			if(sections.size>1) Row(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainerHigh).padding(4.dp)) {
+				sections.forEach { name ->
+					val active = pane==name
+					val fill by androidx.compose.animation.animateColorAsState(if(active) colors.primary else colors.primary.copy(alpha=0f))
+					Box(Modifier.weight(1f).height(42.dp).clip(shape).background(fill).clickable { pane=name },contentAlignment=androidx.compose.ui.Alignment.Center) {
+						Text(name,style=MaterialTheme.typography.titleSmall,color=if(active) colors.onPrimary else colors.onSurfaceVariant)
+					}
+				}
+			}
+			if (home) Row(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainer).padding(horizontal=16.dp,vertical=4.dp),verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+				Text("Allow adult content", modifier = Modifier.weight(1f))
+				androidx.compose.material3.Switch(checked = allowAdult, onCheckedChange = {
+					allowAdult = it
+					if (!it) {
+						include = include - ADULT_GENRE - org.koitharu.kotatsu.metadata.adultTags
+						exclude = exclude - ADULT_GENRE - org.koitharu.kotatsu.metadata.adultTags
+					}
+				})
+			}
+			Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+				Text("✓  Included  ${include.size}",style=MaterialTheme.typography.labelLarge,color=colors.primary)
+				Text("−  Excluded  ${exclude.size}",style=MaterialTheme.typography.labelLarge,color=if(exclude.isEmpty()) colors.onSurfaceVariant else colors.error)
+			}
+			androidx.compose.runtime.key(pane) {
 			// The options scroll; Reset / Apply stay pinned below so they can never be pushed off screen
 			Column(
 				modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
 				verticalArrangement = Arrangement.spacedBy(12.dp),
 			) {
-
-			SheetLabel("Sort by")
-			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				DiscoverSort.entries.forEach { option ->
-					FilterChip(selected = sort == option, onClick = { sort = option }, label = { Text(option.label) })
-				}
-			}
 
 			// Genres and tags share the include / exclude sets: tap once to include, twice to exclude, again to clear
 			val cycle = { term: String ->
@@ -296,21 +327,38 @@ internal fun FiltersSheet(
 					else -> include = include + term
 				}
 			}
-			SheetLabel("Genres (tap once to include, twice to exclude)")
+			if (pane != "Details") SheetLabel("Tap to include, tap again to exclude, then clear")
+			if (pane == "Genres")
 			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				val base = discoverGenres(tvMovies)
-				val genres = if (adultAllowed && !tvMovies) base + ADULT_GENRE else base
+				val genres = if (allowAdult && !tvMovies) base + ADULT_GENRE else base
 				genres.forEach { genre -> TermChip(genre, genre in include, genre in exclude) { cycle(genre) } }
 			}
 			// BL, Yuri, Harem, Isekai and the rest are anime / manga tags; TV & Movies has none of them
-			if (!tvMovies) {
-				SheetLabel("Tags: BL, Yaoi, Yuri, Harem, Reverse Harem, Isekai and more")
+			if (pane == "Tags") {
+				SheetLabel("AniList tags")
+				var tagQuery by remember { mutableStateOf("") }
+				var tagLimit by remember(tagQuery) { mutableStateOf(24) }
+				androidx.compose.material3.OutlinedTextField(shape=shape,
+					value = tagQuery, onValueChange = { tagQuery = it }, singleLine = true,
+					placeholder = { Text("Search tags, e.g. Female Harem") }, modifier = Modifier.fillMaxWidth(),
+				)
+				val tags = DiscoverTags.options(tagQuery, include + exclude, allowAdult, tagLimit + 1)
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					DiscoverTags.all.forEach { tag ->
-						TermChip(tag.label, tag.label in include, tag.label in exclude) { cycle(tag.label) }
+					tags.take(tagLimit).forEach { tag ->
+						TermChip(tag, tag in include, tag in exclude) { cycle(tag) }
 					}
 				}
+				if (tags.size > tagLimit) androidx.compose.material3.TextButton(onClick = { tagLimit += 24 }) { Text("Show more tags") }
 			}
+			if (pane == "Details") {
+			SheetLabel("Sort by")
+			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				DiscoverSort.entries.forEach { option ->
+					FilterChip(shape=shape,border=null,colors=androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor=colors.surfaceContainerHigh,selectedContainerColor=colors.primary,selectedLabelColor=colors.onPrimary),selected = sort == option, onClick = { sort = option }, label = { Text(option.label) })
+				}
+			}
+
 			if (provider != HomeMetadata.ANILIST) {
 				Text(
 					"Genres, tags, year and format are applied to each page of results for this metadata source.",
@@ -323,7 +371,7 @@ internal fun FiltersSheet(
 				SheetLabel("Format")
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					formats.forEach { (key, label) ->
-						FilterChip(
+						FilterChip(shape=shape,border=null,colors=androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor=colors.surfaceContainerHigh,selectedContainerColor=colors.primary,selectedLabelColor=colors.onPrimary),
 							selected = format == key,
 							onClick = { format = if (format == key) null else key },
 							label = { Text(label) },
@@ -336,7 +384,7 @@ internal fun FiltersSheet(
 				SheetLabel("Season (combine with a year)")
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					SEASONS.forEach { key ->
-						FilterChip(
+						FilterChip(shape=shape,border=null,colors=androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor=colors.surfaceContainerHigh,selectedContainerColor=colors.primary,selectedLabelColor=colors.onPrimary),
 							selected = season == key,
 							onClick = { season = if (season == key) null else key },
 							label = { Text(seasonLabel(key)) },
@@ -349,7 +397,7 @@ internal fun FiltersSheet(
 				SheetLabel("Status")
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					STATUSES.forEach { key ->
-						FilterChip(
+						FilterChip(shape=shape,border=null,colors=androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor=colors.surfaceContainerHigh,selectedContainerColor=colors.primary,selectedLabelColor=colors.onPrimary),
 							selected = status == key,
 							onClick = { status = if (status == key) null else key },
 							label = { Text(statusLabel(key)) },
@@ -358,7 +406,7 @@ internal fun FiltersSheet(
 				}
 			}
 
-			OutlinedTextField(
+			OutlinedTextField(shape=shape,
 				value = yearText,
 				onValueChange = { yearText = it.filter(Char::isDigit).take(4) },
 				singleLine = true,
@@ -368,8 +416,10 @@ internal fun FiltersSheet(
 			)
 			}
 
+			}
+			}
 			Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-				OutlinedButton(
+				androidx.compose.material3.FilledTonalButton(shape=shape,
 					onClick = {
 						include = emptySet()
 						exclude = emptySet()
@@ -379,12 +429,13 @@ internal fun FiltersSheet(
 						yearText = ""
 						sort = resetSort
 					},
-					modifier = Modifier.weight(1f),
+					modifier = Modifier.weight(1f).height(50.dp),
 				) { Text("Reset") }
-				FilledTonalButton(
+				androidx.compose.material3.Button(shape=shape,
 					onClick = {
 						onApply(
 							current.copy(
+								hideAdult = if (home) !allowAdult else current.hideAdult,
 								include = include,
 								exclude = exclude,
 								sort = sort,
@@ -395,8 +446,8 @@ internal fun FiltersSheet(
 							),
 						)
 					},
-					modifier = Modifier.weight(1f),
-				) { Text("Apply") }
+					modifier = Modifier.weight(1.6f).height(50.dp),
+				) { Text("Apply filters") }
 			}
 		}
 	}
@@ -404,11 +455,23 @@ internal fun FiltersSheet(
 
 @Composable
 private fun TermChip(label: String, included: Boolean, excluded: Boolean, onClick: () -> Unit) {
-	FilterChip(
-		selected = included || excluded,
-		onClick = onClick,
-		label = { Text(if (excluded) "\u2212 $label" else label) },
-	)
+	val colors=MaterialTheme.colorScheme
+	val fill by androidx.compose.animation.animateColorAsState(when {
+		included -> colors.primary
+		excluded -> colors.errorContainer
+		else -> colors.surfaceContainerHigh
+	})
+	val ink = when {
+		included -> colors.onPrimary
+		excluded -> colors.onErrorContainer
+		else -> colors.onSurface
+	}
+	androidx.compose.material3.Surface(
+		onClick=onClick, color=fill, contentColor=ink, modifier=Modifier.padding(vertical=4.dp),
+		shape=RoundedCornerShape(if(org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 3.dp else 22.dp)
+	) {
+		Text((if(included) "✓  " else if(excluded) "−  " else "")+label,Modifier.padding(horizontal=15.dp,vertical=11.dp),style=MaterialTheme.typography.labelLarge)
+	}
 }
 
 @Composable

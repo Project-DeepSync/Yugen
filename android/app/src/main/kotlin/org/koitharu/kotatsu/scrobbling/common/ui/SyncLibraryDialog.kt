@@ -15,6 +15,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
+import org.koitharu.kotatsu.core.util.ext.roundTopCorners
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.tabs.TabLayout
 import dagger.hilt.android.AndroidEntryPoint
@@ -51,6 +52,7 @@ class SyncLibraryDialog : DialogFragment() {
 	@Inject
 	lateinit var settings: AppSettings
 
+	@Inject lateinit var exporter: org.koitharu.kotatsu.scrobbling.common.domain.ExportTrackerLibrary
 	private var binding: DialogLibraryBinding? = null
 	private var library: TrackerSynchronizer.MergedLibrary? = null
 	private var anime = false
@@ -106,11 +108,14 @@ class SyncLibraryDialog : DialogFragment() {
 		}
 		val grid = GridColumns.columnsFor(resources, GridColumns.referenceWidth(resources), settings.gridSize / 100f)
 		b.list.layoutManager = GridLayoutManager(requireContext(), grid)
-		val listBottom = b.list.paddingBottom
+		val density = resources.displayMetrics.density
+		b.buttonExport.cornerRadius = ((if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 4 else 28) * density).toInt()
+		val listBottom = b.list.paddingBottom + (96 * density).toInt()
 		ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
 			val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 			v.updatePadding(top = bars.top, left = bars.left, right = bars.right)
 			b.list.updatePadding(bottom = listBottom + bars.bottom)
+			b.buttonExport.translationY = -bars.bottom.toFloat()
 			insets
 		}
 		val cards = LibraryCardAdapter<SyncLibraryEntry>(
@@ -121,6 +126,10 @@ class SyncLibraryDialog : DialogFragment() {
 			dismissAllowingStateLoss()
 		}
 		adapter = cards
+		b.list.roundTopCorners(
+			radius = resources.getDimension(R.dimen.cover_corner_large),
+			extraInset = resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer),
+		)
 		b.list.adapter = cards
 		// Manga | Anime tabs, like the Favourites category tabs
 		b.tabsRow.isVisible = true
@@ -140,6 +149,14 @@ class SyncLibraryDialog : DialogFragment() {
 
 			override fun onTabReselected(tab: TabLayout.Tab) = Unit
 		})
+		b.tabsRow.isVisible = true
+		b.buttonExport.setOnClickListener {
+			val all = library?.entries.orEmpty().filter { tracker == null || tracker in it.entries }
+			fun group(e: org.koitharu.kotatsu.scrobbling.common.domain.model.SyncLibraryEntry) =
+				e.entries.filterKeys { tracker == null || tracker == it }.values.toList()
+			showLibraryExport(exporter, tracker?.let { getString(it.titleResId) } ?: "Sync library",
+				all.map(::group), all.filter { matches(it) }.map(::group))
+		}
 		b.buttonFilter.setOnClickListener { showFilters() }
 		load()
 	}
@@ -154,14 +171,21 @@ class SyncLibraryDialog : DialogFragment() {
 	private fun load() {
 		val b = binding ?: return
 		loadJob?.cancel()
+		b.buttonExport.isEnabled = false
 		b.progress.isVisible = true
 		b.textEmpty.isVisible = false
 		b.textWarning.isVisible = false
 		adapter?.submitList(emptyList())
 		loadJob = viewLifecycleOwner.lifecycleScope.launch {
-			val loaded = withContext(Dispatchers.Default) { synchronizer.loadLibrary(anime) }
+			val raw = withContext(Dispatchers.Default) { synchronizer.loadLibrary(anime) }
+			val loaded = TrackerSynchronizer.MergedLibrary(raw.entries.filter { item ->
+				val entry = item.asReadingEntry()
+				org.koitharu.kotatsu.metadata.matchesHomeTerms(entry.terms, settings.homeGenresInclude,
+					settings.homeGenresExclude, settings.isNsfwContentDisabled || settings.isHomeHideNsfw, entry.adult)
+			}, raw.unreachable, raw.links)
 			val bb = binding ?: return@launch
 			library = loaded
+			bb.buttonExport.isEnabled = loaded.entries.isNotEmpty()
 			bb.progress.isVisible = false
 			val active = synchronizer.signedIn().filter { !anime || it.supportsAnime }.map { it.scrobblerService }
 				.sortedBy { it.priority() }
@@ -261,6 +285,7 @@ class SyncLibraryDialog : DialogFragment() {
 			return
 		}
 		b.buttonSync.isEnabled = false
+		b.buttonExport.isEnabled = false
 		b.progress.isVisible = true
 		viewLifecycleOwner.lifecycleScope.launch {
 			val report = withContext(Dispatchers.Default) {

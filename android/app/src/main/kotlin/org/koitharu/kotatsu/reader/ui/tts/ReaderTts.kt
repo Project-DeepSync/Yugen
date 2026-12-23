@@ -43,6 +43,32 @@ class ReaderTts @Inject constructor(
 	private var text: String = ""
 	private var chapter: Int = -1
 	private var pendingPlayFrom: Int? = null
+    @Volatile private var playbackRun = 0L
+    @Volatile internal var pausedByUser = false
+        private set
+    @Volatile internal var completedBatch = -1
+        private set
+
+    @Volatile internal var failedBatch = -1
+        private set
+    @Volatile internal var lastSpeechProgress = 0L
+        private set
+
+    internal fun recoverSpeech() {
+        if (pausedByUser || chapter < 0 || completedBatch == chapter) return
+        val offset = _position.value?.start ?: 0
+        playbackRun++
+        failedBatch = -1
+        tts?.shutdown()
+        tts = null
+        isInitialized = false
+        play(offset)
+    }
+
+    private fun activeIndex(id: String?): Int? {
+        if (id == null || id.substringBefore(':').toLongOrNull() != playbackRun) return null
+        return id.substringAfter(':').toIntOrNull()
+    }
 	private var pendingTestText: String? = null
 
 	/** The user's pronunciation / skip rules in compiled form; rebuilt whenever a read starts. */
@@ -266,26 +292,32 @@ class ReaderTts @Inject constructor(
 	 * Language of the text being read, guessed from its script so novels in other languages get
 	 * their own voices instead of an English one mangling them.
 	 */
-	private fun spokenLocale(): Locale = guessLocale(text) ?: Locale.getDefault()
+	private var pageLocale: Locale? = null
+	private fun spokenLocale(): Locale = pageLocale ?: guessLocale(text) ?: Locale.getDefault()
 
 	/**
 	 * Loads a chapter without starting playback. Re-loading the same chapter keeps the position so
 	 * a style change that re-renders the reader doesn't restart the speech.
 	 */
-	fun setChapter(index: Int, chapterText: String) {
+	fun setChapter(index: Int, chapterText: String, language: String? = null) {
+		pageLocale = language?.let(Locale::forLanguageTag)
 		if (chapter == index && text == chapterText) {
 			return
 		}
-		chapter = index
+		playbackRun++
+        completedBatch = -1
+        chapter = index
 		text = chapterText
-		chunks = splitSentences(chapterText)
+		chunks = if(language!=null && text.isBlank()) listOf(Sentence(0,0)) else splitSentences(chapterText)
 		_sentenceCount.value = chunks.size
 		_position.value = null
 	}
 
 	/** Starts (or restarts) playback from the sentence containing [fromOffset] in the chapter text. */
 	fun play(fromOffset: Int = _position.value?.start ?: 0) {
-		val index = chunks.indexOfFirst { fromOffset < it.end }.coerceAtLeast(0)
+		pausedByUser = false
+        failedBatch = -1
+        val index = chunks.indexOfFirst { fromOffset < it.end }.coerceAtLeast(0)
 		if (!isInitialized) {
 			pendingPlayFrom = index
 			ensureEngine()
@@ -295,7 +327,10 @@ class ReaderTts @Inject constructor(
 	}
 
 	fun pause() {
-		tts?.stop()
+        pausedByUser = true
+        playbackRun++
+        pendingPlayFrom = null
+        tts?.stop()
 		_isPlaying.value = false
 	}
 
@@ -317,13 +352,17 @@ class ReaderTts @Inject constructor(
 	}
 
 	fun stop() {
-		tts?.stop()
+        pausedByUser = false
+        playbackRun++
+        completedBatch = -1
+        tts?.stop()
 		tts?.shutdown()
 		tts = null
 		isInitialized = false
 		pendingPlayFrom = null
 		pendingTestText = null
 		chapter = -1
+		pageLocale = null
 		text = ""
 		chunks = emptyList()
 		_sentenceCount.value = 0
@@ -364,6 +403,7 @@ class ReaderTts @Inject constructor(
 
 	override fun onInit(status: Int) {
 		if (status != TextToSpeech.SUCCESS) {
+            failedBatch = chapter
 			isInitialized = false
 			pendingPlayFrom = null
 			return
@@ -441,20 +481,29 @@ class ReaderTts @Inject constructor(
 		}
 		applySettings()
 		refreshRules()
-		engine.stop()
+        val run = ++playbackRun
+        failedBatch = -1
+        lastSpeechProgress = android.os.SystemClock.elapsedRealtime()
+        completedBatch = -1
+        engine.stop()
 		_isPlaying.value = true
 		spokenPrefix = skipChars
 		spokenOffset = skipChars
 		for (i in startIndex..chunks.lastIndex) {
 			val queueMode = if (i == startIndex) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
 			val sentence = spokenText(i).let { if (i == startIndex) it.drop(skipChars) else it }
-			if (sentence.isBlank()) {
+			val queued = if (sentence.isBlank()) {
 				// Everything in this sentence was skipped. Engines refuse empty text, which would break
 				// the queue (and the end-of-chapter callback), so a silent beat keeps the order intact.
-				engine.playSilentUtterance(1L, queueMode, i.toString())
+				engine.playSilentUtterance(if(pageLocale!=null && text.isBlank()) 5000L else 1L, queueMode, "$run:$i")
 			} else {
-				engine.speak(sentence, queueMode, null, i.toString())
-			}
+				engine.speak(sentence, queueMode, null, "$run:$i")
+            }
+            if (queued == TextToSpeech.ERROR) {
+                failedBatch = chapter
+                _isPlaying.value = false
+                break
+            }
 		}
 	}
 
@@ -470,7 +519,8 @@ class ReaderTts @Inject constructor(
 	private inner class ProgressListener : UtteranceProgressListener() {
 
 		override fun onStart(utteranceId: String?) {
-			val index = utteranceId?.toIntOrNull() ?: return
+			val index = activeIndex(utteranceId) ?: return
+            lastSpeechProgress = android.os.SystemClock.elapsedRealtime()
 			// Only the utterance a re-queue started mid-sentence carries a prefix; every one after
 			// it is spoken whole.
 			if (_position.value?.index != index) {
@@ -481,7 +531,10 @@ class ReaderTts @Inject constructor(
 		}
 
 		override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-			spokenOffset = spokenPrefix + start
+			if (activeIndex(utteranceId) != null) {
+                spokenOffset = spokenPrefix + start
+                lastSpeechProgress = android.os.SystemClock.elapsedRealtime()
+            }
 		}
 
 		/** A sample ending clears the picker's pause button, unless a newer sample already took over. */
@@ -497,18 +550,20 @@ class ReaderTts @Inject constructor(
 
 		override fun onDone(utteranceId: String?) {
 			if (onPreviewEnded(utteranceId)) return
-			val index = utteranceId?.toIntOrNull() ?: return
+			val index = activeIndex(utteranceId) ?: return
 			if (index >= chunks.lastIndex) {
 				_isPlaying.value = false
+				completedBatch = chapter
 				_chapterFinished.tryEmit(chapter)
 			}
 		}
 
 		@Deprecated("Deprecated in Java", ReplaceWith("onError(utteranceId, errorCode)"))
-		override fun onError(utteranceId: String?) = Unit
+		override fun onError(utteranceId: String?) = onError(utteranceId, TextToSpeech.ERROR)
 
 		override fun onError(utteranceId: String?, errorCode: Int) {
-			if (onPreviewEnded(utteranceId)) return
+			if (onPreviewEnded(utteranceId) || activeIndex(utteranceId) == null) return
+            failedBatch = chapter
 			_isPlaying.value = false
 		}
 	}

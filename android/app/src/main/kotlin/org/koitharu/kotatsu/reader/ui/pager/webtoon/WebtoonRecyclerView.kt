@@ -100,7 +100,16 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 		return consumedY != 0 || dy == 0
 	}
 
-	private fun consumeVerticalScroll(dy: Int): Int {
+	// Speech needs the same two stages as a finger drag. RecyclerView's programmatic
+    // smooth scroll alone can bypass the inner scroll of a screen-height image.
+    internal fun advanceSpeechFrame(delta: Int) {
+        if (delta <= 0 || isComputingLayout || isLayoutSuppressed) return
+        val remainder = delta - consumeVerticalScroll(delta)
+        if (remainder > 0) scrollBy(0, remainder)
+        notifyScrollChanged(delta)
+    }
+
+    private fun consumeVerticalScroll(dy: Int): Int {
 		if (isEmpty()) {
 			return 0
 		}

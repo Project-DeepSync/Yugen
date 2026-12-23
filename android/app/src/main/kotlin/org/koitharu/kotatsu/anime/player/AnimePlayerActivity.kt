@@ -34,6 +34,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -72,7 +73,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
@@ -114,6 +114,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import android.os.Build
 import dagger.hilt.android.EntryPointAccessors
 import org.koitharu.kotatsu.core.ui.BaseActivityEntryPoint
+import org.koitharu.kotatsu.core.model.isTvMoviesSource
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +143,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import javax.inject.Inject
 
-private enum class PlayerDialog { NONE, SETTINGS, SPEED, SUBTITLES, AUDIO, QUALITY, EPISODES }
+private enum class PlayerDialog { NONE, SETTINGS, SPEED, SUBTITLES, AUDIO, QUALITY, EPISODES, STILL_WATCHING }
 
 private class TrackOption(val label: String, val selected: Boolean, val onSelect: () -> Unit)
 
@@ -164,6 +165,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	@Inject lateinit var repositoryFactory: MangaRepository.Factory
 	@Inject lateinit var history: HistoryRepository
+	@Inject lateinit var skipLinks: org.koitharu.kotatsu.scrobbling.anilist.data.AniListRepository
 	@Inject lateinit var db: MangaDatabase
 	@Inject lateinit var appSettings: AppSettings
 	@Inject lateinit var downloadScheduler: org.koitharu.kotatsu.download.ui.worker.DownloadWorker.Scheduler
@@ -241,12 +243,37 @@ class AnimePlayerActivity : AppCompatActivity() {
 		tempPreset = preset
 		audioPreset = activePreset
 	}
+	private var horizontalPreview by mutableStateOf<Long?>(null)
+	private var hideDelay = 4000L
+	private var centerPause = true
+	private var swipeSeek = false
+	private var autoSkip = false
+	private var subMode = "preset"
+	private var subLang = "en"
+	private var subLang2 = ""
+	private var holdRate = 2f
+	private var tapMs = 10000L
+	private var temporarySpeed by mutableFloatStateOf(0f)
+	private fun endHold() {
+		if (temporarySpeed == 0f) return
+		temporarySpeed = 0f
+		player?.setPlaybackSpeed(speed)
+	}
 	private var skipSeconds = 85
+	private var skipFiller = false
+	private var stillAsk = 0
+	private var showQualityBadge = true
+	private var pendingNextIndex = -1
+	private var countdown by mutableIntStateOf(0)
+	private var leaving by mutableStateOf(false)
+	private val leftSwipe by lazy { AnimePlayerPrefs.value(this,"swipe_left","light") }
+	private val rightSwipe by lazy { AnimePlayerPrefs.value(this,"swipe_right","sound") }
 
 	// --- swipe gestures (volume on the right half, brightness on the left half) ---
 	private class Hud(val brightness: Boolean, val fraction: Float, val tick: Int)
 
 	private var swipeGestures = true
+	private val sensitivity by lazy { AnimePlayerPrefs.value(this,"gesture_scale","100").toFloatOrNull()?.times(.013f) ?: 1.3f }
 	private var hud by mutableStateOf<Hud?>(null)
 	private var hudTick = 0
 	private var brightnessLevel = 0.5f
@@ -272,13 +299,24 @@ class AnimePlayerActivity : AppCompatActivity() {
 	}
 
 	// --- "Skip Opening" pill (AniSkip timestamps) ---
+	private val singlePause by lazy { AnimePlayerPrefs.enabled(this,"single_pause",false) }
+	private val promptOp by lazy { AnimePlayerPrefs.enabled(this,"skip_op",true) }
+	private val promptEd by lazy { AnimePlayerPrefs.enabled(this,"skip_ed",true) }
+	private val autoRecap by lazy { AnimePlayerPrefs.enabled(this,"skip_recap",autoSkip) }
+	private val autoOp by lazy { AnimePlayerPrefs.enabled(this,"auto_op",autoSkip) }
+	private val autoEd by lazy { AnimePlayerPrefs.enabled(this,"auto_ed",autoSkip) }
+	private val showTime by lazy { AnimePlayerPrefs.enabled(this,"video_clock",true) }
+	private val promptSide by lazy { AnimePlayerPrefs.value(this,"skip_side","end") }
 	private var skipPrompt = true
 	private var skipStamps by mutableStateOf<List<SkipStamp>>(emptyList())
 	private var skipKey = ""
-	private var skipHiddenStart by mutableLongStateOf(-1L)
+	private var skipJob: kotlinx.coroutines.Job? = null
+	private var autoSkipped = -1L
 
 	/** Settings > Player > Player style, read once per launch: one of [AnimePlayerPrefs.STYLE_VALUES]. */
 	private var playerStyle = AnimePlayerPrefs.STYLE_YUGEN
+	private var topBarActions = AnimePlayerPrefs.DEFAULT_TOP_ACTIONS
+	private var bottomBarActions = AnimePlayerPrefs.DEFAULT_BOTTOM_ACTIONS
 
 	/** What the Kototoro / Modern control layouts press; Yugen's own layout calls the same functions directly. */
 	private val chromeActions by lazy {
@@ -317,7 +355,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		hasNext = nextIndex() in chapters.indices,
 		canPickStream = AnimePlaybackSession.streams.size > 1,
 		canExitFullscreen = watchEnabled,
-		skipSeconds = skipSeconds,
+		skipSeconds = skipSeconds, top = topBarActions, bottom = bottomBarActions,
 	)
 
 	/** Streams are resolved but auto-pick is off: waiting for the user to choose a server. */
@@ -364,15 +402,34 @@ class AnimePlayerActivity : AppCompatActivity() {
 			finish()
 			return
 		}
-		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+		if (AnimePlayerPrefs.enabled(this,"keep_screen",true)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 		waitingMode = resolveHere && intent.getBooleanExtra(EXTRA_WAITING, false)
 		watchEnabled = resolveHere && !intent.getBooleanExtra(EXTRA_FULLSCREEN, false)
 		fullscreen = !watchEnabled
 		audioPreset = AnimePlaybackSession.audioPreset(this)
+		holdRate = AnimePlayerPrefs.hold(this)
+		tapMs = AnimePlayerPrefs.tap(this) * 1000L
 		skipSeconds = AnimePlayerPrefs.skipSeconds(this)
 		swipeGestures = AnimePlayerPrefs.isSwipeGestures(this)
+		with(AnimePlayerPrefs) {
+			gainDb = value(this@AnimePlayerActivity, KEY_VOLUME_BOOST, "0").toIntOrNull()?.coerceIn(0, 9) ?: 0
+			speed = value(this@AnimePlayerActivity, KEY_START_SPEED, "1").toFloatOrNull()?.coerceIn(.5f, 3f) ?: 1f
+			resizeIdx = value(this@AnimePlayerActivity, KEY_RESIZE, "0").toIntOrNull()?.coerceIn(0,2) ?: 0
+			hideDelay = value(this@AnimePlayerActivity, KEY_HIDE_DELAY, "4").toLongOrNull()?.times(1000) ?: 4000L
+			autoSkip = enabled(this@AnimePlayerActivity, KEY_AUTO_SKIP, false)
+			centerPause = enabled(this@AnimePlayerActivity, KEY_CENTER, true)
+			swipeSeek = enabled(this@AnimePlayerActivity, KEY_HORIZONTAL, false)
+			subMode = value(this@AnimePlayerActivity, KEY_SUB_MODE, "preset")
+			subLang = value(this@AnimePlayerActivity, KEY_SUB_LANG, "en")
+			subLang2 = value(this@AnimePlayerActivity, KEY_SUB_LANG2, "")
+			skipFiller = enabled(this@AnimePlayerActivity, KEY_SKIP_FILLER, false)
+			stillAsk = value(this@AnimePlayerActivity, KEY_STILL_ASK, "0").toIntOrNull()?.coerceIn(0, 12) ?: 0
+			showQualityBadge = enabled(this@AnimePlayerActivity, KEY_SHOW_QUALITY, true)
+		}
 		skipPrompt = AnimePlayerPrefs.isSkipPrompt(this)
 		playerStyle = AnimePlayerPrefs.playerStyle(this)
+		topBarActions = AnimePlayerPrefs.savedBar(this,playerStyle,true)
+		bottomBarActions = AnimePlayerPrefs.savedBar(this,playerStyle,false)
 		if (parcel != null) {
 			// Opened with just a title: this screen loads the episodes and resolves the stream itself.
 			val seed = parcel.manga
@@ -397,6 +454,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		pageManga?.let { notes = AnimeNotes.load(this, it.id) }
 
 		playerView = PlayerView(this).apply {
+			resizeMode = RESIZE_MODES[resizeIdx]
 			useController = false
 			setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
 			// Subtitles: font, size, colour, edge, box and position come from Settings > Player.
@@ -424,6 +482,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 						position = it.currentPosition
 						duration = it.duration.takeIf { d -> d != C.TIME_UNSET && d > 0 } ?: 0L
 						isPlaying = it.isPlaying
+						if (!it.playWhenReady) endHold()
 					}
 					maybeLoadSkipStamps()
 					delay(300)
@@ -463,19 +522,30 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	/** Looks the opening / ending / recap up once per episode, as soon as the episode length is known. */
 	private fun maybeLoadSkipStamps() {
-		if (!skipPrompt || duration <= 0L) return
+		if ((!skipPrompt && !autoSkip) || duration <= 0L) return
 		val anime = AnimePlaybackSession.manga ?: return
 		val chapter = chapters.getOrNull(index) ?: return
-		val key = "${anime.id}_${chapter.id}"
+		if (anime.source.isTvMoviesSource) return
+		val key = "${anime.id}_${chapter.id}_${duration / 5000}"
 		if (key == skipKey) return
 		skipKey = key
 		skipStamps = emptyList()
-		skipHiddenStart = -1L
+		skipJob?.cancel()
 		val titles = listOf(anime.title) + anime.altTitles
 		val length = duration
-		lifecycleScope.launch {
-			val found = AnimeSkipTimes.fetch(titles, chapter.number, length)
-			if (skipKey == key) skipStamps = found
+		skipJob = lifecycleScope.launch {
+			val id = runCatching { skipLinks.linkedSkipId(anime.id) }.getOrNull()
+			val episode = chapter.number.takeIf { it >= 1f } ?: Regex("""(?i)\b(?:episode|ep)[. ]*(\d+)""")
+				.find(chapter.title.orEmpty())?.groupValues?.get(1)?.toFloatOrNull() ?: return@launch
+			repeat(2) { pass ->
+				if (pass > 0) delay(6000)
+				if (skipKey != key) return@launch
+				val found = AnimeSkipTimes.fetch(titles, episode, length, id)
+				if (skipKey == key && found.isNotEmpty()) {
+					skipStamps = found
+					return@launch
+				}
+			}
 		}
 	}
 
@@ -536,6 +606,11 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	/** Loads [index] — re-resolving its streams when [resolveStreams] — and starts playback. */
 	private fun startEpisode(resolveStreams: Boolean) {
+		skipJob?.cancel()
+		skipKey = ""
+		skipStamps = emptyList()
+		autoSkipped = -1L
+		duration = 0L
 		errorText = null
 		triedProxy = false
 		isBuffering = true
@@ -635,10 +710,20 @@ class AnimePlayerActivity : AppCompatActivity() {
 		val visible = AnimeEpisodeFilters.visibleIndices(
 			chapters.map { AnimeEpisodeFilters.audioOf(it) }, activePreset, index,
 		)
-		return visible.getOrNull(visible.indexOf(index) + step) ?: -1
+		val direction = if (step < 0) -1 else 1
+		var at = visible.indexOf(index) + direction
+		while (at in visible.indices) {
+			val candidate = visible[at]
+			val title = chapters[candidate].title.orEmpty()
+			val filler = Regex("(?i)\\b(filler|recap)\\b").containsMatchIn(title)
+			if (!skipFiller || !filler) return candidate
+			at += direction
+		}
+		return -1
 	}
 
 	private fun go(newIndex: Int) {
+		countdown=0
 		if (newIndex !in chapters.indices) return
 		if (newIndex == index && errorText == null) return
 		saveProgress()
@@ -672,7 +757,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 			// Work out what the URL really is (HLS / DASH / file / web page) before ExoPlayer guesses.
 			val base = stream.probe ?: AnimeStreamProbe.probe(stream).also { stream.probe = it }
 			if (base.kind == StreamKind.ERROR && forceKind == null) {
-				if (tryNextAutoStream()) return@launch
+				if (AnimePlayerPrefs.enabled(this@AnimePlayerActivity,"retry_server",true) && tryNextAutoStream()) return@launch
 				isBuffering = false
 				errorText = (base.note ?: "This stream can't be played") + "\nPick another server from HQ or the ⋮ menu."
 				return@launch
@@ -786,17 +871,22 @@ class AnimePlayerActivity : AppCompatActivity() {
 		val trackSelector = DefaultTrackSelector(this).apply {
 			setParameters(
 				buildUponParameters()
-					.setConstrainAudioChannelCountToDeviceCapabilities(false)
+					.setConstrainAudioChannelCountToDeviceCapabilities(AnimePlayerPrefs.enabled(this@AnimePlayerActivity, AnimePlayerPrefs.KEY_SURROUND, true))
 					.setAllowAudioMixedMimeTypeAdaptiveness(true)
 					.setPreferredAudioLanguages(*if (presetDub) arrayOf("en", "eng") else arrayOf("ja", "jpn"))
-					.setPreferredTextLanguages("en", "eng")
-					.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, presetDub),
+					.setPreferredTextLanguages(*listOf(subLang, subLang2).filter(String::isNotBlank).toTypedArray())
+					.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subMode == "off" || (subMode == "preset" && presetDub)),
 			)
 		}
+		val ahead = AnimePlayerPrefs.value(this, AnimePlayerPrefs.KEY_BUFFER, "50").toIntOrNull()?.coerceIn(15,120) ?: 50
+		val back = AnimePlayerPrefs.value(this, AnimePlayerPrefs.KEY_BACK_BUFFER, "0").toIntOrNull()?.coerceIn(0,60) ?: 0
 		val exo = ExoPlayer.Builder(this, renderers)
+			.setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+				.setBufferDurationsMs(minOf(50, ahead) * 1000, ahead * 1000, 2500, 5000)
+				.setBackBuffer(back * 1000, true).build())
 			.setTrackSelector(trackSelector)
-			.setSeekBackIncrementMs(10_000)
-			.setSeekForwardIncrementMs(10_000)
+			.setSeekBackIncrementMs(tapMs)
+			.setSeekForwardIncrementMs(tapMs)
 			.build()
 		exo.addListener(object : Player.Listener {
 			override fun onAudioSessionIdChanged(audioSessionId: Int) = applyGain(audioSessionId)
@@ -814,7 +904,17 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 			override fun onPlaybackStateChanged(state: Int) {
 				isBuffering = state == Player.STATE_BUFFERING
-				if (state == Player.STATE_ENDED && nextIndex() in chapters.indices && AnimePlayerPrefs.isAutoPlayNext(this@AnimePlayerActivity)) go(nextIndex())
+				if (state == Player.STATE_ENDED && nextIndex() in chapters.indices && AnimePlayerPrefs.isAutoPlayNext(this@AnimePlayerActivity)) {
+					val next = nextIndex()
+					if (stillAsk > 0) saveProgress()
+					if (stillAsk > 0 && watchedEpisodes > 0 && watchedEpisodes % stillAsk == 0) {
+						pendingNextIndex = next
+						dialog = PlayerDialog.STILL_WATCHING
+					} else {
+						val wait = AnimePlayerPrefs.value(this@AnimePlayerActivity,"next_wait","0").toIntOrNull() ?: 0
+						if(wait>0) { pendingNextIndex=next; countdown=wait } else go(next)
+					}
+				}
 			}
 
 			override fun onTracksChanged(t: Tracks) {
@@ -858,7 +958,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 					play(useProxy = true)
 					return
 				}
-				if (tryNextAutoStream()) return
+				if (AnimePlayerPrefs.enabled(this@AnimePlayerActivity,"retry_server",true) && tryNextAutoStream()) return
 				val cause = generateSequence<Throwable>(error) { it.cause }.last()
 				val server = stream.probe?.detail?.let { "\nServer replied: $it" }.orEmpty()
 				errorText = if (parseError) {
@@ -872,7 +972,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 		exo.setMediaSource(source)
 		resumeKey = "pos_" + manga.id + "_" + chapters[index].id
 		val saved = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(resumeKey, 0L)
-		if (saved > 5_000) exo.seekTo(saved)
+		if (saved > 5_000 && AnimePlayerPrefs.enabled(this,"resume_video",true)) exo.seekTo(saved)
 		exo.setPlaybackSpeed(speed)
 		exo.prepare()
 		exo.playWhenReady = true
@@ -925,19 +1025,20 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 		val params = exo.trackSelectionParameters.buildUpon()
 		var changed = false
-		val audioHit = find(audio, wanted)
+		val audioHit = listOf("audio_first","audio_second").map { AnimePlayerPrefs.value(this,it,"") }
+			.filter(String::isNotBlank).firstNotNullOfOrNull { find(audio,listOf(it)) } ?: find(audio, wanted)
 		if (audioHit != null && !audioHit.first.isTrackSelected(audioHit.second)) {
 			params.setOverrideForType(TrackSelectionOverride(audioHit.first.mediaTrackGroup, audioHit.second))
 			changed = true
 		}
 		val textDisabled = exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-		if (dub) {
+		if (subMode == "off" || (subMode == "preset" && dub)) {
 			if (!textDisabled) {
 				params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
 				changed = true
 			}
 		} else {
-			val subs = find(text, listOf("en", "eng", "english")) ?: text.firstNotNullOfOrNull { g ->
+			val subs = listOf(subLang,subLang2).filter(String::isNotBlank).firstNotNullOfOrNull { find(text,if(it=="en") listOf("en","eng","english") else listOf(it)) } ?: text.firstNotNullOfOrNull { g ->
 				(0 until g.length).firstOrNull { g.isTrackSupported(it) }?.let { g to it }
 			}
 			val subsOn = text.any { g -> (0 until g.length).any { g.isTrackSelected(it) } }
@@ -1012,6 +1113,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	}
 
 	private fun releasePlayer() {
+		endHold()
 		presetApplied = false
 		enhancer?.release()
 		enhancer = null
@@ -1089,6 +1191,18 @@ class AnimePlayerActivity : AppCompatActivity() {
 	 */
 	@Composable
 	private fun Root() {
+		if(leaving) androidx.compose.material3.AlertDialog(
+			onDismissRequest={leaving=false},title={Text("Leave playback?")},
+			confirmButton={TextButton(onClick={finish()}){Text("Leave")}},
+			dismissButton={TextButton(onClick={leaving=false}){Text("Stay")}})
+		LaunchedEffect(countdown,isPlaying) {
+			if(isPlaying) countdown=0
+			else if(countdown>0) {
+				delay(1000)
+				if(countdown>0 && --countdown==0 && player?.playbackState==Player.STATE_ENDED &&
+					lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) go(pendingNextIndex)
+			}
+		}
 		val page = !fullscreen && !inPip
 		val videoModifier = if (page) {
 			Modifier.fillMaxWidth().statusBarsPadding().aspectRatio(16f / 9f)
@@ -1123,6 +1237,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 				if (page && shownManga != null) {
 					WatchPage(
 						data = WatchPageData(
+							buffering = isBuffering, failed = errorText != null,
 							manga = shownManga,
 							chapters = pageChapters,
 							selectedIndex = index,
@@ -1134,6 +1249,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 							noteTag = { if (index >= 0 && player != null) "${formatClock(position)} · $episodeChip" else "General anime note" },
 							notes = notes,
 							audioPreset = audioPreset,
+							currentPositionSec = { (position / 1000L).toInt().coerceAtLeast(0) },
 						),
 						actions = actions,
 						imageLoader = coil,
@@ -1158,45 +1274,90 @@ class AnimePlayerActivity : AppCompatActivity() {
 			return
 		}
 		val shown = controlsVisible && !inPip
-		LaunchedEffect(shown, isPlaying, dialog, locked, position / 4000) {
-			if (shown && isPlaying && dialog == PlayerDialog.NONE) {
-				delay(4000)
+		LaunchedEffect(shown, isPlaying, dialog, locked, temporarySpeed) {
+			if (shown && isPlaying && dialog == PlayerDialog.NONE && hideDelay > 0) {
+				delay(hideDelay)
 				controlsVisible = false
 			}
 		}
 		Box(
-			Modifier.fillMaxSize().pointerInput(locked) {
+			Modifier.fillMaxSize().pointerInput(locked, inPip, dialog, compact) {
 				detectTapGestures(
-					onTap = { controlsVisible = !controlsVisible },
+					onPress = {
+						try { tryAwaitRelease() } finally { endHold() }
+					},
+					onLongPress = if (holdRate == 0f || locked || inPip || dialog != PlayerDialog.NONE) null else { offset ->
+						if (player?.isPlaying == true) {
+							temporarySpeed = if (offset.x < size.width / 2f) .5f else holdRate
+							player?.setPlaybackSpeed(temporarySpeed)
+							if (AnimePlayerPrefs.enabled(this@AnimePlayerActivity,"hold_haptic",true)) window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+						}
+					},
+					onTap = { if(!locked && singlePause && it.x in size.width*.35f..size.width*.65f) togglePlay() else controlsVisible = !controlsVisible },
 					onDoubleTap = { offset ->
 						if (locked) return@detectTapGestures
 						val p = player ?: return@detectTapGestures
-						val delta = if (offset.x < size.width / 2f) -10_000L else 10_000L
+						if (centerPause && offset.x in size.width * .35f..size.width * .65f) {
+							togglePlay()
+							return@detectTapGestures
+						}
+						val delta = if (offset.x < size.width / 2f) -tapMs else tapMs
 						p.seekTo((p.currentPosition + delta).coerceIn(0L, if (p.duration > 0) p.duration else Long.MAX_VALUE))
 					},
+				)
+			}.pointerInput(locked, compact, swipeSeek) {
+				if (!swipeSeek || locked || inPip) return@pointerInput
+				var target = 0L
+				detectHorizontalDragGestures(
+					onDragStart = { target = position },
+					onHorizontalDrag = { change, dx ->
+						change.consume()
+						target = (target + (dx * 120000f / size.width).toLong()).coerceIn(0L, duration.coerceAtLeast(0L))
+						horizontalPreview = target
+					},
+					onDragEnd = { if (duration > 0) player?.seekTo(target); horizontalPreview = null },
+					onDragCancel = { horizontalPreview = null },
 				)
 			}.pointerInput(locked, compact) {
 				// Right half: volume. Left half: brightness. Only in fullscreen, never while locked.
 				if (!swipeGestures || compact || locked) return@pointerInput
 				var rightSide = false
+				var ignoreSwipe = false
 				detectVerticalDragGestures(
 					onDragStart = { offset ->
-						rightSide = offset.x >= size.width / 2f
+						val action = if(offset.x >= size.width/2f) rightSwipe else leftSwipe
+						ignoreSwipe = action=="off"
+						rightSide = action=="sound"
 						if (rightSide) syncVolume() else brightnessLevel = currentBrightness()
 					},
-					onVerticalDrag = { change, dragAmount ->
+					onVerticalDrag = drag@{ change, dragAmount ->
+						if(ignoreSwipe) return@drag
 						change.consume()
-						val delta = -dragAmount / size.height * 1.3f
+						val delta = -dragAmount / size.height * sensitivity
 						if (rightSide) adjustVolume(delta) else adjustBrightness(delta)
 					},
 				)
 			},
 		) {
-			if (isBuffering && errorText == null) {
-				CircularProgressIndicator(Modifier.align(Alignment.Center).size(if (compact) 36.dp else 48.dp), color = Color.White)
+			if(countdown>0) Row(Modifier.align(Alignment.Center).background(MaterialTheme.colorScheme.surface,MaterialTheme.shapes.large)) {
+				TextButton(onClick={countdown=0}) { Text("Cancel") }
+				TextButton(onClick={go(pendingNextIndex)}) { Text("Next episode in $countdown s") }
+			}
+			val loading = isBuffering && errorText == null && !chooseServer
+			if (loading && !inPip) {
+				Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally) {
+					CircularProgressIndicator(Modifier.size(if(compact) 30.dp else 40.dp),color=MaterialTheme.colorScheme.primary,strokeWidth=3.dp)
+					if (duration == 0L) Text("Loading video…",Modifier.padding(top=10.dp),color=MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.labelMedium)
+				}
+				if(shown && !locked) Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().safeDrawingPadding()) {
+					PlainIcon(R.drawable.ic_ap_back,"Back") { handleBack() }
+					Spacer(Modifier.weight(1f))
+					if(AnimePlaybackSession.streams.size>1) PlainIcon(R.drawable.ic_ap_aspect,"Change server") { dialog=PlayerDialog.QUALITY }
+					PlainIcon(R.drawable.ic_ap_more,"More") { dialog=PlayerDialog.SETTINGS }
+				}
 			}
 			AnimatedVisibility(
-				shown && !locked,
+				shown && !locked && countdown==0 && !loading && !chooseServer && errorText == null,
 				enter = fadeIn(spring(stiffness = 700f)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 500f), initialScale = 0.96f),
 				exit = fadeOut(spring(stiffness = 900f)) + scaleOut(spring(stiffness = 900f), targetScale = 0.98f),
 			) {
@@ -1224,10 +1385,10 @@ class AnimePlayerActivity : AppCompatActivity() {
 			audioNote?.let {
 				Text(
 					it,
-					color = Color.White,
+					color = MaterialTheme.colorScheme.onErrorContainer,
 					fontSize = if (compact) 11.sp else 13.sp,
 					modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
-						.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).background(Color(0xCCB3261E)).padding(horizontal = 14.dp, vertical = 8.dp),
+						.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 14.dp, vertical = 8.dp),
 				)
 			}
 			hud?.let { h ->
@@ -1237,35 +1398,71 @@ class AnimePlayerActivity : AppCompatActivity() {
 				}
 				GestureHudBar(h, Modifier.align(if (h.brightness) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 40.dp))
 			}
-			val activeSkip = if (skipPrompt && !locked && !inPip && dialog == PlayerDialog.NONE && index >= 0) {
-				skipStamps.firstOrNull { position >= it.startMs && position < it.endMs - 1000L && it.startMs != skipHiddenStart }
-			} else null
-			// The pill stays for ten seconds per segment so it never sits on the picture for a whole opening.
-			LaunchedEffect(activeSkip?.startMs) {
-				val start = activeSkip?.startMs ?: return@LaunchedEffect
-				delay(10_000)
-				skipHiddenStart = start
+			horizontalPreview?.let {
+				Text(formatTime(it), color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center)
+					.background(MaterialTheme.colorScheme.surface.copy(alpha = .82f), RoundedCornerShape(if (angularPlayer) 4.dp else 22.dp)).padding(14.dp))
 			}
-			if (activeSkip != null) {
-				val toNext = activeSkip.kind == SkipStamp.Kind.ENDING && nextIndex() in chapters.indices && duration - activeSkip.endMs < 20_000L
+			val segment = skipStamps.firstOrNull { position in it.startMs until it.endMs }
+			val activeSkip = segment?.takeIf { (it.kind != SkipStamp.Kind.OPENING || promptOp) && (it.kind != SkipStamp.Kind.ENDING || promptEd) && skipPrompt && !locked && !inPip && dialog == PlayerDialog.NONE }
+			LaunchedEffect(segment, isPlaying) {
+				val automatic = when(segment?.kind) {
+					SkipStamp.Kind.OPENING -> autoOp
+					SkipStamp.Kind.ENDING -> autoEd
+					SkipStamp.Kind.RECAP -> autoRecap
+					else -> false
+				}
+				if (automatic && isPlaying && segment != null && autoSkipped != segment.startMs) {
+					autoSkipped = segment.startMs
+					player?.seekTo(segment.endMs)
+				}
+			}
+			val toNext = activeSkip?.kind == SkipStamp.Kind.ENDING && nextIndex() in chapters.indices &&
+				duration - activeSkip.endMs < 20_000L
+			val label = if (toNext) "Next episode" else activeSkip?.kind?.label ?: "+$skipSeconds"
+			androidx.compose.animation.AnimatedVisibility(
+				visible = !loading && !chooseServer && errorText == null && (activeSkip != null || (shown && !locked && !compact && dialog == PlayerDialog.NONE)),
+				modifier = Modifier.align(when(promptSide) { "start" -> Alignment.BottomStart; "center" -> Alignment.BottomCenter; else -> Alignment.BottomEnd })
+					.then(if (compact) Modifier else Modifier.fullscreenInsets())
+					.padding(end = if (compact) 12.dp else 6.dp, bottom = when {
+						compact -> 44.dp
+						playerStyle == AnimePlayerPrefs.STYLE_GETSU -> 96.dp
+						else -> 86.dp
+					}),
+			) {
+				val accent = MaterialTheme.colorScheme.primary
+				val bg by androidx.compose.animation.animateColorAsState(
+					if (activeSkip == null) MaterialTheme.colorScheme.surfaceContainerHigh else accent, label = "Skip color")
 				Row(
-					Modifier.align(Alignment.BottomEnd)
-						.padding(end = if (compact) 12.dp else 32.dp, bottom = if (shown) (if (compact) 52.dp else 112.dp) else (if (compact) 12.dp else 36.dp))
-						.clip(RoundedCornerShape(if (angularPlayer) 0 else 50)).background(Color(0xCC000000))
-						.clickable { if (toNext) go(nextIndex()) else player?.seekTo(activeSkip.endMs) }
-						.padding(horizontal = 18.dp, vertical = 10.dp),
+					Modifier.clip(RoundedCornerShape(if (angularPlayer) 4.dp else 24.dp))
+						.background(bg).clickable {
+							when {
+								toNext -> go(nextIndex())
+								activeSkip != null -> player?.seekTo(activeSkip.endMs)
+								else -> seekBy(skipSeconds * 1000L)
+							}
+						}.padding(horizontal = 15.dp, vertical = 9.dp),
 					verticalAlignment = Alignment.CenterVertically,
 				) {
-					Text(if (toNext) "Next Episode" else activeSkip.kind.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-					Spacer(Modifier.width(8.dp))
-					Icon(painterResource(R.drawable.ic_ap_next), null, tint = Color.White, modifier = Modifier.size(20.dp))
+					val ink = if (activeSkip == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
+					androidx.compose.animation.AnimatedContent(targetState = label, label = "Skip label") {
+						Text(it, color = ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+					}
+					Spacer(Modifier.width(7.dp))
+					Icon(painterResource(R.drawable.ic_ap_next), null, tint = ink, modifier = Modifier.size(18.dp))
 				}
+			}
+			androidx.compose.animation.AnimatedVisibility(
+				visible = temporarySpeed > 0f, modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp),
+			) {
+				Text(speedLabel(temporarySpeed), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier
+					.background(MaterialTheme.colorScheme.surface.copy(alpha = .88f), RoundedCornerShape(if (angularPlayer) 3.dp else 24.dp))
+					.padding(horizontal = 20.dp, vertical = 10.dp))
 			}
 			if (chooseServer && dialog == PlayerDialog.NONE && errorText == null) {
 				TextButton(
 					onClick = { dialog = PlayerDialog.QUALITY },
 					modifier = Modifier.align(Alignment.Center),
-				) { Text("Choose a server", color = Color.White, fontSize = 16.sp) }
+				) { Text("Choose a server", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp) }
 			}
 			errorText?.let { ErrorCard(it, compact, Modifier.align(Alignment.Center)) }
 		}
@@ -1274,20 +1471,21 @@ class AnimePlayerActivity : AppCompatActivity() {
 	/** Vertical level bar shown while swiping: brightness on the left edge, volume on the right. */
 	@Composable
 	private fun GestureHudBar(h: Hud, modifier: Modifier) {
+		val colors = MaterialTheme.colorScheme
 		Column(
-			modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 24.dp)).background(Color(0x99000000)).padding(vertical = 14.dp, horizontal = 12.dp),
+			modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 24.dp)).background(colors.surfaceContainerHigh.copy(alpha = .92f)).padding(vertical = 14.dp, horizontal = 12.dp),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
-			Text("${(h.fraction * 100).roundToInt()}%", color = Color.White, fontSize = 12.sp)
+			Text("${(h.fraction * 100).roundToInt()}%", color = colors.onSurface, fontSize = 12.sp)
 			Spacer(Modifier.height(8.dp))
-			Box(Modifier.width(6.dp).height(110.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 3.dp)).background(Color(0x44FFFFFF))) {
-				Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(h.fraction.coerceIn(0.001f, 1f)).background(Color.White))
+			Box(Modifier.width(6.dp).height(110.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 3.dp)).background(colors.onSurface.copy(alpha = .28f))) {
+				Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(h.fraction.coerceIn(0.001f, 1f)).background(colors.primary))
 			}
 			Spacer(Modifier.height(8.dp))
 			Icon(
 				painterResource(if (h.brightness) R.drawable.ic_ap_brightness else R.drawable.ic_ap_volume),
 				if (h.brightness) "Brightness" else "Volume",
-				tint = Color.White,
+				tint = colors.onSurface,
 				modifier = Modifier.size(22.dp),
 			)
 		}
@@ -1296,17 +1494,11 @@ class AnimePlayerActivity : AppCompatActivity() {
 	/** Controls of the 16:9 video on the watch page: close, subtitles, more; transport; seek bar and fullscreen. */
 	@Composable
 	private fun CompactControls() {
-		Box(
-			Modifier.fillMaxSize().background(
-				Brush.verticalGradient(
-					0f to Color(0x99000000), 0.3f to Color(0x22000000), 0.7f to Color(0x22000000), 1f to Color(0xAA000000),
-				),
-			),
-		) {
+		Box(Modifier.fillMaxSize()) {
 			Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
 				PlainIcon(R.drawable.ic_ap_back, "Back") { handleBack() }
 				Spacer(Modifier.weight(1f))
-				if (qualityChip.isNotBlank()) Chip(qualityChip)
+				if (showQualityBadge && qualityChip.isNotBlank()) Text(qualityChip, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
 				PlainIcon(R.drawable.ic_ap_subtitles, "Subtitles") { dialog = PlayerDialog.SUBTITLES }
 				PlainIcon(R.drawable.ic_ap_more, "More") { dialog = PlayerDialog.SETTINGS }
 			}
@@ -1329,9 +1521,9 @@ class AnimePlayerActivity : AppCompatActivity() {
 				Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 8.dp, end = 0.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				Text(formatTime(position), color = Color.White, fontSize = 12.sp)
+				Text(formatTime(position), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
 				SeekBar(Modifier.weight(1f).padding(horizontal = 6.dp))
-				Text(formatTime(duration), color = Color.White, fontSize = 12.sp)
+				Text(formatTime(duration), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
 				PlainIcon(R.drawable.ic_ap_fullscreen, "Fullscreen", size = 44.dp, iconSize = 22.dp) { setFullscreen(true, viaRotation = false) }
 			}
 		}
@@ -1339,83 +1531,56 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	@Composable
 	private fun Controls() {
-		Box(
-			Modifier.fillMaxSize().background(
-				Brush.verticalGradient(
-					0f to Color(0x99000000), 0.25f to Color(0x22000000), 0.75f to Color(0x22000000), 1f to Color(0xAA000000),
-				),
-			),
-		) {
+		val colors = MaterialTheme.colorScheme
+		Box(Modifier.fillMaxSize()) {
 			Column(Modifier.fillMaxSize().fullscreenInsets().padding(vertical = 4.dp)) {
-				// top bar: back, title + episode, then subtitles / audio / quality / more
 				Row(verticalAlignment = Alignment.CenterVertically) {
-					PlainIcon(R.drawable.ic_ap_back, "Back") { handleBack() }
-					Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-						Text(
-							animeTitle,
-							color = Color.White,
-							fontSize = 17.sp,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis,
-						)
-						Text(
-							if (episodeTitle == episodeChip) episodeChip else "$episodeChip  ·  $episodeTitle",
-							color = Color(0xFFB8B8C0),
-							fontSize = 14.sp,
-							fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis,
-						)
-					}
-					PlainIcon(R.drawable.ic_ap_subtitles, "Subtitles") { dialog = PlayerDialog.SUBTITLES }
-					PlainIcon(R.drawable.ic_ap_audio, "Audio") { dialog = PlayerDialog.AUDIO }
-					if (AnimePlaybackSession.streams.size > 1) {
-						// "HQ": pick another server / quality
-						Box(Modifier.size(48.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.QUALITY }, contentAlignment = Alignment.Center) {
-							Text(
-								"HQ",
-								color = MaterialTheme.colorScheme.onPrimary,
-								fontSize = 11.sp,
-								fontWeight = FontWeight.Bold,
-								modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 8.dp)).background(MaterialTheme.colorScheme.primary)
-									.padding(horizontal = 8.dp, vertical = 3.dp),
-							)
+					val hasTitle = "title" in topBarActions
+					topBarActions.forEachIndexed { slot, action ->
+						if (!hasTitle && slot == (if (topBarActions.firstOrNull()=="back") 1 else 0)) Spacer(Modifier.weight(1f))
+						when (action) {
+							"back" -> PlainIcon(R.drawable.ic_ap_back, "Back") { handleBack() }
+							"title" -> {
+							Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+								Text(animeTitle, color = colors.onSurface, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+								Text(if (episodeTitle == episodeChip) episodeChip else "$episodeChip  ·  $episodeTitle",
+									color = colors.onSurfaceVariant, fontSize = 14.sp,
+									fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							}
+							}
+							"subtitles" -> PlainIcon(R.drawable.ic_ap_subtitles, "Subtitles") { dialog = PlayerDialog.SUBTITLES }
+							"audio" -> PlainIcon(R.drawable.ic_ap_audio, "Audio") { dialog = PlayerDialog.AUDIO }
+							"quality" -> if (AnimePlaybackSession.streams.size > 1) PlainIcon(R.drawable.ic_ap_aspect, "Video quality") { dialog = PlayerDialog.QUALITY }
+							"more" -> PlainIcon(R.drawable.ic_ap_more, "More") { dialog = PlayerDialog.SETTINGS }
 						}
 					}
-					PlainIcon(R.drawable.ic_ap_more, "More") { dialog = PlayerDialog.SETTINGS }
+
 				}
 				Spacer(Modifier.weight(1f))
-				// skip +85 s (typical opening length), tonal blue pill
-				Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
-					Surface(
-						shape = RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp),
-						color = MaterialTheme.colorScheme.primaryContainer,
-						modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).clickable { seekBy(skipSeconds * 1000L) },
-					) { Text("+$skipSeconds s", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) }
-				}
-				Spacer(Modifier.height(4.dp))
 				// time - seek bar - time on one row
 				Row(verticalAlignment = Alignment.CenterVertically) {
-					Text(formatTime(position), color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp))
+					if(showTime) Text(formatTime(position), color = colors.onSurface, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp))
 					SeekBar(Modifier.weight(1f).padding(horizontal = 8.dp))
-					Text(formatTime(duration), color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(end = 4.dp))
+					if(showTime) Text("−"+formatTime((duration-position).coerceAtLeast(0L)), color = colors.onSurface, fontSize = 15.sp, modifier = Modifier.padding(end = 4.dp))
 				}
-				// bottom row: lock, rotate, speed ... pip, aspect
 				Row(verticalAlignment = Alignment.CenterVertically) {
-					PlainIcon(R.drawable.ic_ap_unlock, "Lock") { locked = true }
-					PlainIcon(R.drawable.ic_ap_rotate, "Rotate") { toggleOrientation() }
-					Text(
-						"%.2fx".format(speed),
-						color = Color(0xFFE0E0E6),
-						fontSize = 15.sp,
-						modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.SPEED }
-							.padding(horizontal = 14.dp, vertical = 12.dp),
-					)
-					Spacer(Modifier.weight(1f))
-					PlainIcon(R.drawable.ic_ap_pip, "Picture in picture") { enterPip() }
-					PlainIcon(R.drawable.ic_ap_aspect, "Aspect ratio") { cycleResize() }
-					if (watchEnabled) {
-						PlainIcon(R.drawable.ic_ap_fullscreen_exit, "Exit fullscreen") { setFullscreen(false, viaRotation = false) }
+					val split = AnimePlayerPrefs.rightGroupStart(bottomBarActions)
+					bottomBarActions.forEachIndexed { slot, action ->
+						if (slot == split) Spacer(Modifier.weight(1f))
+						when (action) {
+							"lock" -> PlainIcon(R.drawable.ic_ap_unlock, "Lock") { locked = true }
+							"rotate" -> PlainIcon(R.drawable.ic_ap_rotate, "Rotate") { toggleOrientation() }
+							"speed" -> Row(
+								Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).clickable { dialog = PlayerDialog.SPEED }
+									.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+							) {
+								Icon(painterResource(R.drawable.ic_ap_speed), "Playback speed", tint = colors.primary, modifier = Modifier.size(20.dp))
+								Text("%.2fx".format(speed), color = colors.onSurface, fontSize = 14.sp, modifier = Modifier.padding(start = 5.dp))
+							}
+							"pip" -> PlainIcon(R.drawable.ic_ap_pip, "Picture in picture") { enterPip() }
+							"aspect" -> PlainIcon(R.drawable.ic_ap_aspect, "Aspect ratio") { cycleResize() }
+							"exit" -> if (watchEnabled) PlainIcon(R.drawable.ic_ap_fullscreen_exit, "Exit fullscreen") { setFullscreen(false, viaRotation = false) }
+						}
 					}
 				}
 			}
@@ -1457,11 +1622,11 @@ class AnimePlayerActivity : AppCompatActivity() {
 	private fun ErrorCard(message: String, compact: Boolean, modifier: Modifier) {
 		Surface(
 			shape = RoundedCornerShape(if (angularPlayer) 0.dp else if (compact) 14.dp else 20.dp),
-			color = Color(0xE6101010),
+			color = MaterialTheme.colorScheme.errorContainer,
 			modifier = modifier.padding(if (compact) 8.dp else 32.dp),
 		) {
 			Column(Modifier.padding(if (compact) 12.dp else 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-				Text(message, color = Color.White, fontSize = if (compact) 12.sp else 15.sp, maxLines = if (compact) 5 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+				Text(message, color = MaterialTheme.colorScheme.onErrorContainer, fontSize = if (compact) 12.sp else 15.sp, maxLines = if (compact) 5 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
 				Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
 				FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
 					TextButton(onClick = {
@@ -1499,6 +1664,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	@Composable
 	private fun DialogHost() {
 		val title = when (dialog) {
+			PlayerDialog.STILL_WATCHING -> "Still watching?"
 			PlayerDialog.SPEED -> "Playback speed"
 			PlayerDialog.QUALITY -> "Server / quality"
 			PlayerDialog.SUBTITLES -> "Subtitles"
@@ -1555,6 +1721,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 								items(listOf(0, 3, 6, 9)) { db ->
 									PanelChoiceRow(if (db == 0) "Player boost off" else "Player boost +$db dB", gainDb == db) {
 										gainDb = db
+										AnimePlayerPrefs.setValue(this@AnimePlayerActivity, AnimePlayerPrefs.KEY_VOLUME_BOOST, db.toString())
 										applyGain(player?.audioSessionId ?: 0)
 									}
 								}
@@ -1583,6 +1750,14 @@ class AnimePlayerActivity : AppCompatActivity() {
 					}
 				}
 
+				PlayerDialog.STILL_WATCHING -> PanelScroll {
+					PanelMenuRow(R.drawable.ic_ap_next, "Continue to next episode", null) {
+						dialog = PlayerDialog.NONE
+						if (pendingNextIndex in chapters.indices) go(pendingNextIndex)
+					}
+					PanelMenuRow(R.drawable.ic_ap_close, "Stop watching", null) { finish() }
+				}
+
 				PlayerDialog.NONE -> Unit
 			}
 		}
@@ -1597,14 +1772,15 @@ class AnimePlayerActivity : AppCompatActivity() {
 		enabled: Boolean = true,
 		onClick: () -> Unit,
 	) {
+		val colors = MaterialTheme.colorScheme
 		Box(
-			modifier.size(size).clip(RoundedCornerShape(if (angularPlayer) 0.dp else size * 0.3f)).background(Color(0x66000000))
+			modifier.size(size).clip(RoundedCornerShape(if (angularPlayer) 0.dp else size * 0.3f))
 				.clickable(enabled = enabled, onClick = onClick),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
 				painterResource(icon), description,
-				tint = if (enabled) Color.White else Color(0x66FFFFFF),
+				tint = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f),
 				modifier = Modifier.size(size * 0.5f),
 			)
 		}
@@ -1620,13 +1796,14 @@ class AnimePlayerActivity : AppCompatActivity() {
 		enabled: Boolean = true,
 		onClick: () -> Unit,
 	) {
+		val colors = MaterialTheme.colorScheme
 		Box(
-			Modifier.size(size).clip(RoundedCornerShape(if (angularPlayer) 0.dp else size * 0.3f)).background(Color(0x33000000)).clickable(enabled = enabled, onClick = onClick),
+			Modifier.size(size).clip(RoundedCornerShape(if (angularPlayer) 0.dp else size * 0.3f)).clickable(enabled = enabled, onClick = onClick),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
 				painterResource(icon), description,
-				tint = if (enabled) Color.White else Color(0x55FFFFFF),
+				tint = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f),
 				modifier = Modifier.size(iconSize),
 			)
 		}
@@ -1646,26 +1823,29 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	@Composable
 	private fun Pill(text: String) {
+		val colors = MaterialTheme.colorScheme
 		Text(
 			text,
-			color = Color.White,
+			color = colors.onSurface,
 			fontSize = 16.sp,
-			modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 18.dp, vertical = 12.dp),
+			modifier = Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).background(colors.surface.copy(alpha = .72f)).padding(horizontal = 18.dp, vertical = 12.dp),
 		)
 	}
 
 	@Composable
 	private fun GroupPill(content: @Composable () -> Unit) {
+		val colors = MaterialTheme.colorScheme
 		Row(
-			Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).background(Color(0x66000000)).padding(horizontal = 6.dp),
+			Modifier.clip(RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp)).background(colors.surface.copy(alpha = .72f)).padding(horizontal = 6.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) { content() }
 	}
 
 	@Composable
 	private fun PillIcon(icon: Int, description: String, onClick: () -> Unit) {
+		val colors = MaterialTheme.colorScheme
 		Box(Modifier.size(46.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-			Icon(painterResource(icon), description, tint = Color.White, modifier = Modifier.size(22.dp))
+			Icon(painterResource(icon), description, tint = colors.onSurface, modifier = Modifier.size(22.dp))
 		}
 	}
 
@@ -1795,7 +1975,9 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	/** Back leaves fullscreen first when there is a watch page to return to, else closes the player. */
 	private fun handleBack() {
-		if (fullscreen && watchEnabled) setFullscreen(false, viaRotation = false) else finish()
+		if (fullscreen && watchEnabled) setFullscreen(false, viaRotation = false)
+		else if (isPlaying && AnimePlayerPrefs.enabled(this,"confirm_leave",false)) leaving=true
+		else finish()
 	}
 
 	/**
@@ -1884,7 +2066,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 	override fun onUserLeaveHint() {
 		super.onUserLeaveHint()
-		if (player?.isPlaying == true && !locked) enterPip()
+		if (player?.isPlaying == true && !locked && AnimePlayerPrefs.enabled(this, AnimePlayerPrefs.KEY_AUTO_PIP, true)) enterPip()
 	}
 
 	override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -1893,6 +2075,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	}
 
 	override fun onStop() {
+		endHold()
 		super.onStop()
 		saveProgress()
 		if (!isInPictureInPictureMode) player?.pause()
