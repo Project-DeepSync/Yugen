@@ -291,7 +291,7 @@ fun CommunityDiscussionSheet(
 				if (session == null) {
 					Surface(shape = RoundedCornerShape(16.dp), color = c.surfaceContainerHigh) {
 						Text(
-							"Sign in via Settings → Community profile (Google, GitHub, or Email) to post.",
+							"Sign in via Settings → Community profile (GitHub or Email) to post.",
 							modifier = Modifier.fillMaxWidth().padding(12.dp),
 							style = MaterialTheme.typography.bodySmall,
 							color = c.onSurfaceVariant,

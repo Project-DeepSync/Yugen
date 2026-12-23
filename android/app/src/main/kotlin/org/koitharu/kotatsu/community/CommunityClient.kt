@@ -49,21 +49,10 @@ object CommunityPrefs {
 
 	fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-	fun serverUrl(context: Context): String {
-		val raw = prefs(context).getString(KEY_SERVER, DEFAULT_SERVER).orEmpty().trim().trimEnd('/')
-		return raw.ifBlank { DEFAULT_SERVER }
-	}
+	fun serverUrl(@Suppress("UNUSED_PARAMETER") context: Context): String = DEFAULT_SERVER
 
-	fun setServerUrl(context: Context, url: String) {
-		val clean = url.trim().trimEnd('/')
-		prefs(context).edit().putString(KEY_SERVER, clean.ifBlank { DEFAULT_SERVER }).apply()
-	}
-
-	fun isValidServerUrl(url: String): Boolean {
-		val parsed = url.trim().trimEnd('/').toHttpUrlOrNull() ?: return false
-		val schemeOk = parsed.isHttps || parsed.host in setOf("localhost", "127.0.0.1", "10.0.2.2") || parsed.host.startsWith("192.168.")
-		return schemeOk && parsed.username.isEmpty() && parsed.password.isEmpty() && parsed.query == null && parsed.fragment == null
-	}
+	fun existingGithubToken(context: Context): String? =
+		SecretStore(context.applicationContext).get("github_token")?.takeIf { it.isNotBlank() }
 
 	suspend fun loadSession(context: Context): CommunitySession? = withContext(Dispatchers.IO) {
 		val server = serverUrl(context)
@@ -87,7 +76,6 @@ object CommunityPrefs {
 			.put("token", session.token)
 			.put("provider", session.provider)
 		SecretStore(context.applicationContext).set(ACCOUNT_KEY, data.toString())
-		setServerUrl(context, session.server)
 	}
 
 	suspend fun clearSession(context: Context) = withContext(Dispatchers.IO) {

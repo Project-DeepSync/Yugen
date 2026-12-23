@@ -50,7 +50,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 
 	SettingsItem(
 		title = "Community profile",
-		subtitle = if (account.isNotBlank()) "$account · ${provider.ifBlank { "email" }}" else "Sign in with Google, GitHub, or Email",
+		subtitle = if (account.isNotBlank()) "$account · ${provider.ifBlank { "email" }}" else "Sign in with GitHub or Email",
 		icon = R.drawable.ic_novel_comments,
 		shape = shape,
 		onClick = { open = true },
@@ -73,7 +73,6 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 	var email by remember { mutableStateOf("") }
 	var password by remember { mutableStateOf("") }
 	var pseudo by remember { mutableStateOf("") }
-	var serverInput by remember { mutableStateOf(server) }
 	var error by remember { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
 	val c = MaterialTheme.colorScheme
@@ -97,27 +96,6 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 				}
 			}
 
-			item {
-				OutlinedTextField(
-					value = serverInput,
-					onValueChange = { serverInput = it },
-					label = { Text("Community server URL") },
-					singleLine = true,
-					modifier = Modifier.fillMaxWidth(),
-					trailingIcon = {
-						TextButton(onClick = {
-							if (CommunityPrefs.isValidServerUrl(serverInput)) {
-								CommunityPrefs.setServerUrl(context, serverInput)
-								server = CommunityPrefs.serverUrl(context)
-								error = ""
-							} else {
-								error = "Enter a valid https:// (or localhost) server URL."
-							}
-						}) { Text("Save") }
-					},
-				)
-			}
-
 			if (account.isNotBlank()) {
 				item {
 					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,18 +116,38 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 			} else {
 				item {
 					Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-						Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-							OutlinedButton(
-								onClick = { CommunityPrefs.launchOAuthSignIn(context, "google") },
-								modifier = Modifier.weight(1f),
-								enabled = !busy,
-							) { Text("Google") }
-							OutlinedButton(
-								onClick = { CommunityPrefs.launchOAuthSignIn(context, "github") },
-								modifier = Modifier.weight(1f),
-								enabled = !busy,
-							) { Text("GitHub") }
-						}
+						OutlinedButton(
+							onClick = {
+								busy = true
+								error = ""
+								scope.launch {
+									try {
+										val existingToken = withContext(Dispatchers.IO) {
+											CommunityPrefs.existingGithubToken(context)
+										}
+										if (!existingToken.isNullOrBlank()) {
+											val session = withContext(Dispatchers.IO) {
+												CommunityClient(CommunityPrefs.DEFAULT_SERVER).loginGitHubToken(existingToken)
+											}
+											CommunityPrefs.saveSession(context, session)
+											account = session.name
+											provider = session.provider
+											server = CommunityPrefs.DEFAULT_SERVER
+										} else {
+											CommunityPrefs.launchOAuthSignIn(context, "github")
+										}
+									} catch (e: CancellationException) {
+										throw e
+									} catch (_: Exception) {
+										CommunityPrefs.launchOAuthSignIn(context, "github")
+									} finally {
+										busy = false
+									}
+								}
+							},
+							modifier = Modifier.fillMaxWidth(),
+							enabled = !busy,
+						) { Text("Continue with GitHub") }
 
 						HorizontalDivider()
 
@@ -209,11 +207,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 
 						Button(
 							onClick = {
-								val base = serverInput.trim().trimEnd('/')
-								if (!CommunityPrefs.isValidServerUrl(base)) {
-									error = "Enter a valid server URL."
-									return@Button
-								}
+								val base = CommunityPrefs.DEFAULT_SERVER
 								busy = true
 								val pw = password
 								password = ""
@@ -233,7 +227,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 									} catch (e: CommunityError) {
 										error = e.message.orEmpty()
 									} catch (_: Exception) {
-										error = "Sign-in failed. Check the server URL, email and password."
+										error = "Sign-in failed. Check your email and password."
 									} finally {
 										busy = false
 									}
