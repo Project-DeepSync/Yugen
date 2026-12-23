@@ -367,6 +367,7 @@ class ExploreFragment :
 		val isMetadata = index == 1
 		val isCatalogue = index == 2
 		val isFeed = index == 3
+		(activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setExplorePostMode(isFeed)
 		val isHosted = isCatalogue || isFeed
 		binding.header.root.isVisible = index == 0
 		binding.pager.isVisible = index == 0
@@ -477,6 +478,14 @@ class ExploreFragment :
 		// Opening the player (or leaving the app) must silence the preview at once
 		catalogueViewModel.isActive.value = false
 		super.onPause()
+	}
+
+	internal fun handleExploreReselectedForFeed(): Boolean {
+		if (metaViewModel.selectedTab.value == 3) {
+			feedComposerTick.value++
+			return true
+		}
+		return false
 	}
 
 	private fun sizeCatalogue(binding: FragmentExploreBinding) {

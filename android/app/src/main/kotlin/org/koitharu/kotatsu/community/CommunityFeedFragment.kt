@@ -236,7 +236,6 @@ internal fun CommunityFeedScreen(
 	}
 
 	val bottomDp = with(density) { bottomInsetPx.toDp() }
-	val fabBottomDp = bottomDp + 12.dp
 
 	Box(modifier = Modifier.fillMaxSize()) {
 		androidx.compose.material3.pulltorefresh.PullToRefreshBox(
@@ -247,7 +246,7 @@ internal fun CommunityFeedScreen(
 			LazyColumn(
 				modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
 				verticalArrangement = Arrangement.spacedBy(10.dp),
-				contentPadding = PaddingValues(top = 8.dp, bottom = bottomDp + 96.dp),
+				contentPadding = PaddingValues(top = 8.dp, bottom = bottomDp + 24.dp),
 			) {
 				if (error.isNotBlank()) {
 					item { Text(error, color = c.error, style = MaterialTheme.typography.bodySmall) }
@@ -257,7 +256,7 @@ internal fun CommunityFeedScreen(
 						Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
 							Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
 								Text("No posts in $modeTitle yet", style = MaterialTheme.typography.titleMedium)
-								Text("Tap + to share a post or quote card.", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+								Text("Tap Post in the bottom bar to share a post or quote card.", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 							}
 						}
 					}
@@ -285,18 +284,6 @@ internal fun CommunityFeedScreen(
 					}
 				}
 			}
-		}
-
-		FloatingActionButton(
-			onClick = { composerOpen = true },
-			shape = CircleShape,
-			containerColor = c.primaryContainer,
-			contentColor = c.onPrimaryContainer,
-			modifier = Modifier
-				.align(Alignment.BottomEnd)
-				.padding(end = 16.dp, bottom = fabBottomDp),
-		) {
-			Icon(painterResource(R.drawable.ic_add), "New post")
 		}
 	}
 }

@@ -195,6 +195,10 @@ class MainNavigationDelegate(
 		(navBar as? FloatingBottomNavigationView)?.setComposeBadge(id, counter)
 	}
 
+	fun setExploreAsPost(value: Boolean) {
+		(navBar as? FloatingBottomNavigationView)?.setExploreAsPost(value)
+	}
+
 	fun setItemVisibility(@IdRes itemId: Int, isVisible: Boolean) {
 		val item = navBar.menu.findItem(itemId) ?: return
 		item.isVisible = isVisible
@@ -257,6 +261,9 @@ class MainNavigationDelegate(
 		// preserves the fragment's ViewModel, loaded content and scroll position, so returning to a
 		// tab is instant instead of triggering a full reload. Hidden tabs are capped at STARTED so
 		// their RESUMED-bound menu providers stay inactive and don't leak into the visible toolbar.
+		if (fragmentClass != ExploreFragment::class.java) {
+			setExploreAsPost(false)
+		}
 		val tag = fragmentClass.name
 		val current = primaryFragment
 		val transaction = fragmentManager.beginTransaction()
