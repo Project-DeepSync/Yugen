@@ -161,9 +161,6 @@ fun ExploreHeader(
 						}
 					}
 				}
-				if (tab == 3) {
-					HeaderIcon(R.drawable.ic_add, "New post", actions.onNewFeedPost)
-				}
 				HeaderIcon(R.drawable.ic_settings, "App settings", actions.onOpenSettings)
 			}
 		}

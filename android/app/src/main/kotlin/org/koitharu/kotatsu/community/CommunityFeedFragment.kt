@@ -10,8 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -233,50 +235,29 @@ internal fun CommunityFeedScreen(
 		}
 	}
 
-	val bottomDp = with(density) { bottomInsetPx.toDp() } + 88.dp
+	val bottomDp = with(density) { bottomInsetPx.toDp() }
+	val fabBottomDp = bottomDp + 72.dp
 
-	Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
-		Column(
-			modifier = Modifier
-				.fillMaxSize()
-				.padding(horizontal = 16.dp),
-			verticalArrangement = Arrangement.spacedBy(10.dp),
+	Box(modifier = Modifier.fillMaxSize()) {
+		androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+			isRefreshing = busy,
+			onRefresh = { cursor = ""; refresh++ },
+			modifier = Modifier.fillMaxSize(),
 		) {
-			Row(
-				modifier = Modifier.fillMaxWidth().padding(top = if (showStandaloneHeader) 12.dp else 4.dp),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.SpaceBetween,
-			) {
-				Column {
-					Text(modeTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-					Text("Isolated feed for ${mediaType.name.lowercase()} mode", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-				}
-				Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-					FilledTonalIconButton(onClick = { cursor = ""; refresh++ }) {
-						Icon(painterResource(R.drawable.ic_sync), "Refresh")
-					}
-					if (showStandaloneHeader) {
-						FilledIconButton(onClick = { composerOpen = true }) {
-							Icon(painterResource(R.drawable.ic_add), "New post")
-						}
-					}
-				}
-			}
-
-			if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-			if (error.isNotBlank()) Text(error, color = c.error, style = MaterialTheme.typography.bodySmall)
-
 			LazyColumn(
-				modifier = Modifier.weight(1f),
+				modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
 				verticalArrangement = Arrangement.spacedBy(10.dp),
-				contentPadding = PaddingValues(bottom = bottomDp),
+				contentPadding = PaddingValues(top = 8.dp, bottom = bottomDp + 96.dp),
 			) {
+				if (error.isNotBlank()) {
+					item { Text(error, color = c.error, style = MaterialTheme.typography.bodySmall) }
+				}
 				if (entries.isEmpty() && !busy) {
 					item {
 						Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
 							Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
 								Text("No posts in $modeTitle yet", style = MaterialTheme.typography.titleMedium)
-								Text("Tap + at the top to share a post or quote card.", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+								Text("Tap + to share a post or quote card.", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 							}
 						}
 					}
@@ -304,6 +285,18 @@ internal fun CommunityFeedScreen(
 					}
 				}
 			}
+		}
+
+		FloatingActionButton(
+			onClick = { composerOpen = true },
+			shape = CircleShape,
+			containerColor = c.primaryContainer,
+			contentColor = c.onPrimaryContainer,
+			modifier = Modifier
+				.align(Alignment.BottomEnd)
+				.padding(end = 16.dp, bottom = fabBottomDp),
+		) {
+			Icon(painterResource(R.drawable.ic_add), "New post")
 		}
 	}
 }

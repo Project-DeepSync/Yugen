@@ -460,10 +460,10 @@ class ExploreFragment :
 		// Keep the Catalogue exactly one screen tall (below the header) whenever the layout changes
 		// (Vertical drags are protected from the outer scroller by TouchOwnerFrameLayout, the Catalogue's host.)
 		binding.exploreHeader.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-			if (metaViewModel.selectedTab.value == 2) sizeCatalogue(binding)
+			if (metaViewModel.selectedTab.value in 2..3) sizeCatalogue(binding)
 		}
 		binding.scrollView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-			if (metaViewModel.selectedTab.value == 2) sizeCatalogue(binding)
+			if (metaViewModel.selectedTab.value in 2..3) sizeCatalogue(binding)
 		}
 	}
 
