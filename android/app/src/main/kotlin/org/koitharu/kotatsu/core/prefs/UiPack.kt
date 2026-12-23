@@ -83,28 +83,28 @@ enum class NavIconSet(val label: String, val license: String, private val prefix
 			NavItem.HOME -> R.drawable.ic_pk_lucide_home; NavItem.HISTORY -> R.drawable.ic_pk_lucide_clock
 			NavItem.FAVORITES -> R.drawable.ic_pk_lucide_heart; NavItem.LOCAL -> R.drawable.ic_pk_lucide_local
 			NavItem.EXPLORE -> R.drawable.ic_pk_lucide_explore; NavItem.SUGGESTIONS -> R.drawable.ic_pk_lucide_suggest
-			NavItem.FEED -> R.drawable.ic_pk_lucide_feed; NavItem.UPDATED -> R.drawable.ic_pk_lucide_updated
+			NavItem.FEED, NavItem.COMMUNITY_FEED -> R.drawable.ic_pk_lucide_feed; NavItem.UPDATED -> R.drawable.ic_pk_lucide_updated
 			NavItem.BOOKMARKS -> R.drawable.ic_pk_lucide_bookmark
 		}
 		TABLER -> when (item) {
 			NavItem.HOME -> R.drawable.ic_pk_tabler_home; NavItem.HISTORY -> R.drawable.ic_pk_tabler_clock
 			NavItem.FAVORITES -> R.drawable.ic_pk_tabler_heart; NavItem.LOCAL -> R.drawable.ic_pk_tabler_local
 			NavItem.EXPLORE -> R.drawable.ic_pk_tabler_explore; NavItem.SUGGESTIONS -> R.drawable.ic_pk_tabler_suggest
-			NavItem.FEED -> R.drawable.ic_pk_tabler_feed; NavItem.UPDATED -> R.drawable.ic_pk_tabler_updated
+			NavItem.FEED, NavItem.COMMUNITY_FEED -> R.drawable.ic_pk_tabler_feed; NavItem.UPDATED -> R.drawable.ic_pk_tabler_updated
 			NavItem.BOOKMARKS -> R.drawable.ic_pk_tabler_bookmark
 		}
 		PHOSPHOR -> when (item) {
 			NavItem.HOME -> R.drawable.ic_pk_phosphor_home; NavItem.HISTORY -> R.drawable.ic_pk_phosphor_clock
 			NavItem.FAVORITES -> R.drawable.ic_pk_phosphor_heart; NavItem.LOCAL -> R.drawable.ic_pk_phosphor_local
 			NavItem.EXPLORE -> R.drawable.ic_pk_phosphor_explore; NavItem.SUGGESTIONS -> R.drawable.ic_pk_phosphor_suggest
-			NavItem.FEED -> R.drawable.ic_pk_phosphor_feed; NavItem.UPDATED -> R.drawable.ic_pk_phosphor_updated
+			NavItem.FEED, NavItem.COMMUNITY_FEED -> R.drawable.ic_pk_phosphor_feed; NavItem.UPDATED -> R.drawable.ic_pk_phosphor_updated
 			NavItem.BOOKMARKS -> R.drawable.ic_pk_phosphor_bookmark
 		}
 		MATERIAL -> when (item) {
 			NavItem.HOME -> R.drawable.ic_pk_material_home; NavItem.HISTORY -> R.drawable.ic_pk_material_clock
 			NavItem.FAVORITES -> R.drawable.ic_pk_material_heart; NavItem.LOCAL -> R.drawable.ic_pk_material_local
 			NavItem.EXPLORE -> R.drawable.ic_pk_material_explore; NavItem.SUGGESTIONS -> R.drawable.ic_pk_material_suggest
-			NavItem.FEED -> R.drawable.ic_pk_material_feed; NavItem.UPDATED -> R.drawable.ic_pk_material_updated
+			NavItem.FEED, NavItem.COMMUNITY_FEED -> R.drawable.ic_pk_material_feed; NavItem.UPDATED -> R.drawable.ic_pk_material_updated
 			NavItem.BOOKMARKS -> R.drawable.ic_pk_material_bookmark
 		}
 	}
