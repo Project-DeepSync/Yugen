@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.os.SystemClock
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
@@ -372,10 +374,40 @@ class ReaderActivity :
         val overlay = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             translationZ = 32 * resources.displayMetrics.density // above the XML bars
+            // Swallow every touch that lands on the panel so nothing reaches the pages behind it
+            isClickable = true
+            setContent {
+                DropSauceTheme {
+                    MangaQuickSettings(
+                        visible = quickSettingsVisible,
+                        mode = quickSettingsMode,
+                        settings = settings,
+                        viewModel = viewModel,
+                        orientationHelper = screenOrientationHelper,
+                        callback = this@ReaderActivity,
+                        router = this@ReaderActivity.router,
+                        onDismiss = { updateQuickSettingsVisibility(false) },
+                        onOpenComments = { mangaCommentsOpen = true },
+                    )
+                }
+            }
+        }
+        viewBinding.root.addView(
+            overlay,
+            CoordinatorLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { gravity = Gravity.BOTTOM },
+        )
+        quickSettingsOverlay = overlay
+
+        val commentsOverlay = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            translationZ = 31 * resources.displayMetrics.density
             isClickable = false
             setContent {
                 DropSauceTheme {
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
                         val showCommentsFab by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("manga_comments_button", false)
                         if (isMangaReader && mangaUiVisible && showCommentsFab && !quickSettingsVisible) {
                             androidx.compose.material3.Surface(
@@ -383,36 +415,23 @@ class ReaderActivity :
                                 shape = androidx.compose.foundation.shape.CircleShape,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                                 shadowElevation = 6.dp,
-                                modifier = androidx.compose.ui.Modifier
+                                modifier = Modifier
                                     .align(androidx.compose.ui.Alignment.BottomEnd)
                                     .padding(end = 16.dp, bottom = 84.dp)
                                     .size(52.dp),
                             ) {
-                                androidx.compose.foundation.layout.Box(
-                                    androidx.compose.ui.Modifier.fillMaxSize(),
+                                Box(
+                                    Modifier.fillMaxSize(),
                                     contentAlignment = androidx.compose.ui.Alignment.Center,
                                 ) {
                                     androidx.compose.material3.Icon(
                                         androidx.compose.ui.res.painterResource(R.drawable.ic_novel_comments),
                                         "Chapter comments",
-                                        androidx.compose.ui.Modifier.size(26.dp),
+                                        Modifier.size(26.dp),
                                         tint = androidx.compose.material3.MaterialTheme.colorScheme.surface,
                                     )
                                 }
                             }
-                        }
-                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
-                            MangaQuickSettings(
-                                visible = quickSettingsVisible,
-                                mode = quickSettingsMode,
-                                settings = settings,
-                                viewModel = viewModel,
-                                orientationHelper = screenOrientationHelper,
-                                callback = this@ReaderActivity,
-                                router = this@ReaderActivity.router,
-                                onDismiss = { updateQuickSettingsVisibility(false) },
-                                onOpenComments = { mangaCommentsOpen = true },
-                            )
                         }
                         if (mangaCommentsOpen) {
                             org.koitharu.kotatsu.community.CommunityDiscussionSheet(
@@ -425,13 +444,12 @@ class ReaderActivity :
             }
         }
         viewBinding.root.addView(
-            overlay,
+            commentsOverlay,
             CoordinatorLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        quickSettingsOverlay = overlay
         onBackPressedDispatcher.addCallback(this, quickSettingsBackCallback)
         // The panel sits right above the dock, so follow it when it moves (rotation, insets)
         viewBinding.toolbarDocked?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->

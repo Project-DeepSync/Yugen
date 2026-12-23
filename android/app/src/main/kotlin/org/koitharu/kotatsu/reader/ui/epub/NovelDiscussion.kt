@@ -80,27 +80,57 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 	ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
 		LazyColumn(
 			Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp),
-			contentPadding = PaddingValues(bottom = 24.dp),
+			verticalArrangement = Arrangement.spacedBy(14.dp),
+			contentPadding = PaddingValues(bottom = 26.dp),
 		) {
 			item {
-				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-					Surface(shape = RoundedCornerShape(20.dp), color = c.primaryContainer) {
-						Icon(painterResource(R.drawable.ic_novel_comments), null, Modifier.padding(15.dp).size(26.dp), tint = c.onPrimaryContainer)
+				Surface(
+					shape = RoundedCornerShape(24.dp),
+					color = c.surfaceContainerHigh,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Row(
+						modifier = Modifier.padding(16.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(14.dp),
+					) {
+						Surface(shape = RoundedCornerShape(16.dp), color = c.primaryContainer) {
+							Icon(
+								painterResource(R.drawable.ic_novel_comments),
+								null,
+								Modifier.padding(12.dp).size(26.dp),
+								tint = c.onPrimaryContainer,
+							)
+						}
+						Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+							Text("Yugen Community", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+							Text(
+								if (account.isNotBlank()) "Signed in as $account · ${provider.ifBlank { "email" }}"
+								else "Anime, Manga & Novel Discussions",
+								color = c.onSurfaceVariant,
+								style = MaterialTheme.typography.bodySmall,
+							)
+						}
+						FilledTonalIconButton(onClick = { open = false }, modifier = Modifier.size(36.dp)) {
+							Icon(painterResource(R.drawable.ic_close), "Close", modifier = Modifier.size(18.dp))
+						}
 					}
-					Column(Modifier.weight(1f)) {
-						Text("Yugen Community", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-						Text(account.ifBlank { "Anime, Manga & Novel Discussions" }, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-					}
-					IconButton({ open = false }) { Icon(painterResource(R.drawable.ic_close), "Close") }
 				}
 			}
 
 			if (account.isNotBlank()) {
 				item {
-					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-						Button({ open = false; openFeed = true }, Modifier.fillMaxWidth()) { Text("Open Community Feed") }
-						FilledTonalButton({ open = false; openQuotes = true }, Modifier.fillMaxWidth()) { Text("My Quote Cards") }
+					Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+						Button(
+							onClick = { open = false; openFeed = true },
+							modifier = Modifier.fillMaxWidth().height(50.dp),
+							shape = RoundedCornerShape(16.dp),
+						) { Text("Open Community Feed", fontWeight = FontWeight.SemiBold) }
+						FilledTonalButton(
+							onClick = { open = false; openQuotes = true },
+							modifier = Modifier.fillMaxWidth().height(50.dp),
+							shape = RoundedCornerShape(16.dp),
+						) { Text("My Quote Cards", fontWeight = FontWeight.SemiBold) }
 						TextButton(
 							onClick = {
 								scope.launch {
@@ -110,13 +140,13 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 								}
 							},
 							modifier = Modifier.fillMaxWidth(),
-						) { Text("Sign out on this device") }
+						) { Text("Sign out on this device", color = c.error) }
 					}
 				}
 			} else {
 				item {
-					Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-						OutlinedButton(
+					Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+						FilledTonalButton(
 							onClick = {
 								busy = true
 								error = ""
@@ -145,15 +175,46 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 									}
 								}
 							},
-							modifier = Modifier.fillMaxWidth(),
+							modifier = Modifier.fillMaxWidth().height(52.dp),
+							shape = RoundedCornerShape(16.dp),
 							enabled = !busy,
-						) { Text("Continue with GitHub") }
+						) {
+							Icon(painterResource(R.drawable.ic_github), null, modifier = Modifier.size(20.dp))
+							Spacer(Modifier.width(10.dp))
+							Text("Continue with GitHub", fontWeight = FontWeight.SemiBold)
+						}
 
-						HorizontalDivider()
+						Row(
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp),
+							modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+						) {
+							HorizontalDivider(Modifier.weight(1f), color = c.outlineVariant.copy(alpha = 0.5f))
+							Text("or with email", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+							HorizontalDivider(Modifier.weight(1f), color = c.outlineVariant.copy(alpha = 0.5f))
+						}
 
-						Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-							FilterChip(selected = !isRegister, onClick = { isRegister = false }, label = { Text("Email Sign In") })
-							FilterChip(selected = isRegister, onClick = { isRegister = true }, label = { Text("Create Account") })
+						Surface(
+							shape = RoundedCornerShape(16.dp),
+							color = c.surfaceContainerHighest,
+							modifier = Modifier.fillMaxWidth(),
+						) {
+							Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+								listOf(false to "Sign In", true to "Create Account").forEach { (reg, label) ->
+									val selected = isRegister == reg
+									Surface(
+										onClick = { isRegister = reg; error = "" },
+										shape = RoundedCornerShape(12.dp),
+										color = if (selected) c.primary else Color.Transparent,
+										contentColor = if (selected) c.onPrimary else c.onSurfaceVariant,
+										modifier = Modifier.weight(1f).height(40.dp),
+									) {
+										Box(contentAlignment = Alignment.Center) {
+											Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+										}
+									}
+								}
+							}
 						}
 
 						val colors = communityFieldColors()
@@ -163,9 +224,10 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 								onValueChange = { pseudo = it },
 								modifier = Modifier.fillMaxWidth(),
 								label = { Text("Display name") },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_account_circle), null) },
 								singleLine = true,
 								enabled = !busy,
-								shape = RoundedCornerShape(20.dp),
+								shape = RoundedCornerShape(16.dp),
 								colors = colors,
 							)
 						}
@@ -173,11 +235,11 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 							value = email,
 							onValueChange = { email = it },
 							modifier = Modifier.fillMaxWidth(),
-							label = { Text("Email") },
+							label = { Text("Email address") },
 							leadingIcon = { Icon(painterResource(R.drawable.ic_account_circle), null) },
 							singleLine = true,
 							enabled = !busy,
-							shape = RoundedCornerShape(20.dp),
+							shape = RoundedCornerShape(16.dp),
 							colors = colors,
 							keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
 						)
@@ -195,14 +257,27 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 									)
 								}
 							},
-							shape = RoundedCornerShape(20.dp),
+							shape = RoundedCornerShape(16.dp),
 							colors = colors,
 							singleLine = true,
 							enabled = !busy,
 							keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
 							visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
 						)
-						if (error.isNotEmpty()) Text(error, color = c.error)
+						if (error.isNotEmpty()) {
+							Surface(
+								shape = RoundedCornerShape(12.dp),
+								color = c.errorContainer,
+								modifier = Modifier.fillMaxWidth(),
+							) {
+								Text(
+									error,
+									color = c.onErrorContainer,
+									style = MaterialTheme.typography.bodySmall,
+									modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+								)
+							}
+						}
 						if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
 						Button(
@@ -233,9 +308,10 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 									}
 								}
 							},
-							modifier = Modifier.fillMaxWidth().height(50.dp),
+							modifier = Modifier.fillMaxWidth().height(52.dp),
+							shape = RoundedCornerShape(16.dp),
 							enabled = !busy && email.isNotBlank() && password.isNotBlank(),
-						) { Text(if (isRegister) "Create Account" else "Sign in with Email") }
+						) { Text(if (isRegister) "Create Account" else "Sign In", fontWeight = FontWeight.SemiBold) }
 					}
 				}
 			}
