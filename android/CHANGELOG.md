@@ -7,10 +7,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-23
+
+Changes since [0.1.7](https://github.com/Project-DeepSync/Yugen/releases/tag/android-v0.1.7).
+
 ### Added
 
-- Backup & restore: **Restore from Kototoro/Usagi**, **Export for Kototoro** and **Export for Usagi**. Titles are re-keyed to the other app's ids and sources, tracker ids are renumbered, and anything the other app cannot open is counted and skipped.
-- Desktop (Yomi and Shinkai): *Import Android backup* also reads Kototoro and Usagi backups.
+- **Yugen Community & global server.** Connected to the dedicated community backend (`yugen-community.onrender.com`) with **GitHub** (reusing your existing GitHub login) and **Email** sign-in, GitHub/custom profile avatars, and image uploads in comments and posts.
+- **Mode-isolated Community Feed.** Added **Community Feed** to **Explore** sub-tabs with separate feeds for **Anime**, **Manga**, **Novel**, and **Movies**. Includes pull-to-refresh, a **Post (+)** navigation action while viewing the feed, an emoji reaction picker, like/dislike voting, and threaded post replies.
+- **Novel Realm features.**
+  - **Quote Cards:** uses the work's cover art as the default backdrop with an adjustable **Cover blur** slider, gradient scrim, and image export/gallery.
+  - **Paragraph comments & highlights:** long-pressing a paragraph shows an accent-colored pulsing outline and floating pill toolbar for emoji reactions, quoting, and paragraph comments (controlled by the **Paragraph comment** toggle), with outline-box passage highlights.
+- **Anime & Manga discussion controls.**
+  - **Anime:** toggles in player settings for **Comments** and **Notes**, plus Episode Comments on the watch page.
+  - **Manga:** **Floating comments button** toggle in quick settings (enabled by default), positioned above the docked toolbar.
+- **Reader assistance & tracker export.** Added **Page Assistance** / **Page Lens** controls in the manga reader, episode artwork/thumbnail support, and **Export tracker library** (`LibraryExportDialog`).
+- **Backup, migration & library updates.** Backup & restore support for **Kototoro/Usagi** (restore and export), backup restore progress previews, source migration identity matching, library visibility/filter improvements, AniList/Discover tag support, and database migration (v40 → v41).
+
+### Changed
+
+- **Feed persistence & `Post (+)` navigation.** **Community Feed** selection persists across app restarts, and the bottom **Explore** pill switches to **Post (+)** whenever the feed is active (including when switching tabs and returning).
+- **Faster comment & feed interactions.** Single-call thread resolution (`includeComments`) speeds up loading, and reactions, votes, and replies update optimistically in place without triggering the pull-to-refresh spinner.
+- **Streamlined Community sign-in.** Restyled the Community login UI, pre-configured the community server URL, and removed the Google sign-in option.
+- **Suggestions, updates, audio & WebDAV.** Refined suggestions, tracker updates quick filtering, anime player controls/skip times, and WebDAV connection/sign-in checks.
+
+### Fixed
+
+- Stripped raw Markdown banner links and formatting from anime watch page descriptions.
+- Fixed the Manga reader floating comments button overlapping the bottom dock and prevented taps on it from turning pages.
+- Fixed Novel reader quick settings overlay issues.
 
 ## [0.1.7]
 
