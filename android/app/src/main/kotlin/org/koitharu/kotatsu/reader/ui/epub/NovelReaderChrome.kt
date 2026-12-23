@@ -125,8 +125,16 @@ class NovelChromeState {
     internal var discussion by mutableStateOf("")
     internal var passageBlockIndex by mutableStateOf<Int?>(null)
     internal var passageExcerpt by mutableStateOf("")
-    internal var passageSheet by mutableStateOf<Pair<Int, String>?>(null)
+    internal var passageSheet by mutableStateOf<PassageHoldState?>(null)
     internal var quoteDraft by mutableStateOf<org.koitharu.kotatsu.community.QuoteCardDraft?>(null)
+
+    internal class PassageHoldState(
+        val blockIndex: Int,
+        val paragraphText: String,
+        val anchorTopPx: Int,
+        val onHighlight: () -> Unit,
+        val onClearOutline: () -> Unit,
+    )
 	var active by mutableStateOf(false)
 	var visible by mutableStateOf(true)
 	var chapterTitle by mutableStateOf("")
@@ -276,12 +284,14 @@ fun NovelReaderChrome(state: NovelChromeState, settings: AppSettings, tts: Reade
 		return
 	}
 	if (state.discussion.isNotEmpty()) NovelDiscussion(state)
-	state.passageSheet?.let { (blockIndex, paragraphText) ->
-		PassageActionSheet(
+	state.passageSheet?.let { hold ->
+		PassageFloatingToolbar(
 			state = state,
-			blockIndex = blockIndex,
-			paragraphText = paragraphText,
-			onDismiss = { state.passageSheet = null },
+			hold = hold,
+			onDismiss = {
+				hold.onClearOutline()
+				state.passageSheet = null
+			},
 		)
 	}
 	state.quoteDraft?.let { draft ->
@@ -1303,6 +1313,8 @@ private fun MorePage(
 	ToggleRow("Enable select text", settings.isEpubTextSelectionEnabled, "Long-press to select. A word gives Dictionary; any text gives Highlight and Exclude. Turn off to avoid accidental selections") {
 		settings.isEpubTextSelectionEnabled = it; refresh()
 	}
+	var paragraphComments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_paragraph_comments", true)
+	ToggleRow("Paragraph comment", paragraphComments, "Hold a paragraph to react, quote, highlight, or comment") { paragraphComments = it }
 	var comments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", true)
     ToggleRow("Comments floating icon", comments, "Show chapter comments on the left when Listen is visible") { comments = it }
     ToggleRow("TTS floating icon", settings.isEpubTtsEnabled, "Show the round Listen button above the bar") {

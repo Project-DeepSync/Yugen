@@ -26,6 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -90,6 +91,7 @@ data class QuoteCardDraft(
 	val align: String = "LEFT",
 	val signature: String = "",
 	val spoiler: Boolean = false,
+	val blurRadius: Float = 0f,
 )
 
 @Composable
@@ -143,7 +145,9 @@ fun QuoteCardPreview(
 					model = draft.coverUrl,
 					contentDescription = null,
 					contentScale = ContentScale.Crop,
-					modifier = Modifier.matchParentSize(),
+					modifier = Modifier
+						.matchParentSize()
+						.then(if (draft.blurRadius > 0f) Modifier.blur(draft.blurRadius.dp) else Modifier),
 				)
 				Box(
 					modifier = Modifier
@@ -318,6 +322,18 @@ fun QuoteCardForgeSheet(
 								Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(bd.startHex), Color(bd.endHex)))))
 							}
 						}
+					}
+				}
+				if (draft.backdrop == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
+					Spacer(Modifier.height(8.dp))
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+						Text("Cover blur", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+						Slider(
+							value = draft.blurRadius,
+							onValueChange = { draft = draft.copy(blurRadius = it) },
+							valueRange = 0f..25f,
+							modifier = Modifier.weight(1f),
+						)
 					}
 				}
 			}
@@ -562,12 +578,14 @@ suspend fun shareQuoteCardImage(context: Context, draft: QuoteCardDraft) {
 	}
 
 	if (coverBmp != null) {
-		val scale = maxOf(width.toFloat() / coverBmp.width, height.toFloat() / coverBmp.height)
-		val dw = coverBmp.width * scale
-		val dh = coverBmp.height * scale
+		val sourceBmp = if (draft.blurRadius > 0.5f) fastBlur(coverBmp, draft.blurRadius.toInt().coerceIn(1, 25)) else coverBmp
+		val scale = maxOf(width.toFloat() / sourceBmp.width, height.toFloat() / sourceBmp.height)
+		val dw = sourceBmp.width * scale
+		val dh = sourceBmp.height * scale
 		val left = (width - dw) / 2f
 		val top = (height - dh) / 2f
-		canvas.drawBitmap(coverBmp, Rect(0, 0, coverBmp.width, coverBmp.height), RectF(left, top, left + dw, top + dh), null)
+		canvas.drawBitmap(sourceBmp, Rect(0, 0, sourceBmp.width, sourceBmp.height), RectF(left, top, left + dw, top + dh), null)
+		if (sourceBmp !== coverBmp) sourceBmp.recycle()
 		coverBmp.recycle()
 		val scrimPaint = Paint().apply {
 			shader = LinearGradient(0f, 0f, 0f, height.toFloat(), 0x85000000.toInt(), 0xBD000000.toInt(), Shader.TileMode.CLAMP)
@@ -626,4 +644,48 @@ suspend fun shareQuoteCardImage(context: Context, draft: QuoteCardDraft) {
 		addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 	}
 	context.startActivity(Intent.createChooser(intent, "Share Quote Card"))
+}
+
+private fun fastBlur(src: Bitmap, radius: Int): Bitmap {
+	val down = Bitmap.createScaledBitmap(src, (src.width / 6).coerceAtLeast(16), (src.height / 6).coerceAtLeast(16), true)
+	val w = down.width
+	val h = down.height
+	val pix = IntArray(w * h)
+	down.getPixels(pix, 0, w, 0, 0, w, h)
+	val r = (radius / 2).coerceIn(1, 10)
+	val out = IntArray(w * h)
+	repeat(2) {
+		for (y in 0 until h) {
+			for (x in 0 until w) {
+				var a = 0; var red = 0; var g = 0; var b = 0; var count = 0
+				for (dx in -r..r) {
+					val nx = (x + dx).coerceIn(0, w - 1)
+					val c = pix[y * w + nx]
+					a += (c ushr 24) and 0xFF
+					red += (c ushr 16) and 0xFF
+					g += (c ushr 8) and 0xFF
+					b += c and 0xFF
+					count++
+				}
+				out[y * w + x] = ((a / count) shl 24) or ((red / count) shl 16) or ((g / count) shl 8) or (b / count)
+			}
+		}
+		for (x in 0 until w) {
+			for (y in 0 until h) {
+				var a = 0; var red = 0; var g = 0; var b = 0; var count = 0
+				for (dy in -r..r) {
+					val ny = (y + dy).coerceIn(0, h - 1)
+					val c = out[ny * w + x]
+					a += (c ushr 24) and 0xFF
+					red += (c ushr 16) and 0xFF
+					g += (c ushr 8) and 0xFF
+					b += c and 0xFF
+					count++
+				}
+				pix[y * w + x] = ((a / count) shl 24) or ((red / count) shl 16) or ((g / count) shl 8) or (b / count)
+			}
+		}
+	}
+	down.setPixels(pix, 0, w, 0, 0, w, h)
+	return down
 }

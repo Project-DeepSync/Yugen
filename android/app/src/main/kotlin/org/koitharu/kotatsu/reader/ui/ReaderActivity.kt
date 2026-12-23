@@ -1425,8 +1425,20 @@ class ReaderActivity :
         novelChrome.discussion = "Comments"
     }
 
-    internal fun openPassageSheet(blockIndex: Int, paragraphText: String) {
-        novelChrome.passageSheet = blockIndex to paragraphText
+    internal fun openPassageSheet(
+        blockIndex: Int,
+        paragraphText: String,
+        anchorTopPx: Int,
+        onHighlight: () -> Unit,
+        onClearOutline: () -> Unit,
+    ) {
+        novelChrome.passageSheet = NovelChromeState.PassageHoldState(
+            blockIndex = blockIndex,
+            paragraphText = paragraphText,
+            anchorTopPx = anchorTopPx,
+            onHighlight = onHighlight,
+            onClearOutline = onClearOutline,
+        )
     }
 
     // Observe foldable window layout to auto-enable double-page if configured

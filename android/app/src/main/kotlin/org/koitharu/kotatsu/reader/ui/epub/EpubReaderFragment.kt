@@ -2115,6 +2115,9 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 			override fun onLongPress(e: MotionEvent) {
 				if ((textView as? EpubSelectableTextView)?.selectionEnabled == true) return
+				val paragraphCommentsEnabled = androidx.preference.PreferenceManager.getDefaultSharedPreferences(textView.context)
+					.getBoolean("novel_paragraph_comments", true)
+				if (!paragraphCommentsEnabled) return
 				val layout = textView.layout ?: return
 				val x = (e.x - textView.totalPaddingLeft + textView.scrollX).toInt().coerceIn(0, layout.width.coerceAtLeast(0))
 				val y = (e.y - textView.totalPaddingTop + textView.scrollY).toInt().coerceIn(0, layout.height.coerceAtLeast(0))
@@ -2127,11 +2130,26 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				val paragraph = raw.substring(pStart, pEnd).trim()
 				if (paragraph.isBlank()) return
 				val blockIndex = paragraphIndexAt(raw, pStart)
+				val selectable = textView as? EpubSelectableTextView
+				val accentColor = textView.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary, Color.WHITE)
+				selectable?.setPassageOutline(pStart, pEnd, accentColor)
 				textView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-				textView.animate().scaleX(0.98f).scaleY(0.98f).setDuration(90).withEndAction {
-					textView.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
-				}.start()
-				(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageSheet(blockIndex, paragraph)
+				val loc = IntArray(2)
+				textView.getLocationInWindow(loc)
+				val firstLine = layout.getLineForOffset(pStart)
+				val anchorTopPx = loc[1] + textView.extendedPaddingTop + layout.getLineTop(firstLine) - textView.scrollY
+				val location = textView.tag as? TextLocation
+				(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageSheet(
+					blockIndex = blockIndex,
+					paragraphText = paragraph,
+					anchorTopPx = anchorTopPx,
+					onHighlight = {
+						if (location != null) {
+							addHighlight(SelectedText(location.chapter, pStart, pEnd, paragraph))
+						}
+					},
+					onClearOutline = { selectable?.clearPassageOutline() },
+				)
 			}
 		})
 		textView.setOnTouchListener { _, event ->
@@ -2694,7 +2712,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	}
 	private class HighlightColorSpan(var color: Int) : CharacterStyle(), UpdateAppearance {
 		override fun updateDrawState(tp: TextPaint) {
-			tp.bgColor = color
+			// Drawn as an outline box in EpubSelectableTextView.onDraw instead of a solid fill.
+			tp.bgColor = Color.TRANSPARENT
 		}
 	}
 
@@ -2722,6 +2741,44 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private val ttsOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 		private val ttsRect = RectF()
 
+		private var passageStart = -1
+		private var passageEnd = -1
+		private var passagePath: Path? = null
+		private var passagePathLayout: Layout? = null
+		private val passageOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+		private var passageAnimator: android.animation.ValueAnimator? = null
+		private val highlightOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+		fun setPassageOutline(start: Int, end: Int, color: Int) {
+			passageStart = start
+			passageEnd = end
+			passagePath = null
+			passageOutlinePaint.color = color
+			passageOutlinePaint.strokeWidth = 2f * resources.displayMetrics.density
+			passageAnimator?.cancel()
+			passageAnimator = android.animation.ValueAnimator.ofInt(110, 255).apply {
+				duration = 700
+				repeatMode = android.animation.ValueAnimator.REVERSE
+				repeatCount = android.animation.ValueAnimator.INFINITE
+				addUpdateListener {
+					passageOutlinePaint.alpha = it.animatedValue as Int
+					invalidate()
+				}
+				start()
+			}
+			invalidate()
+		}
+
+		fun clearPassageOutline() {
+			passageAnimator?.cancel()
+			passageAnimator = null
+			if (passageStart < 0) return
+			passageStart = -1
+			passageEnd = -1
+			passagePath = null
+			invalidate()
+		}
+
 		/** Frames [start] until [end] (offsets into this view's text) with an outline in [color]. */
 		fun setTtsOutline(start: Int, end: Int, color: Int) {
 			ttsStart = start
@@ -2743,11 +2800,11 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? =
 			if (selectionEnabled) super.startActionMode(callback, type) else null
 
-		/** One rounded outline around the spoken sentence, however many lines it wraps over. */
-		private fun buildTtsPath(textLayout: Layout): Path? {
+		/** One rounded outline around any [rangeStart..rangeEnd] span, however many lines it wraps over. */
+		private fun buildTtsPath(textLayout: Layout, rangeStart: Int = ttsStart, rangeEnd: Int = ttsEnd): Path? {
 			val length = text.length
-			val start = ttsStart.coerceIn(0, length)
-			val end = ttsEnd.coerceIn(start, length)
+			val start = rangeStart.coerceIn(0, length)
+			val end = rangeEnd.coerceIn(start, length)
 			if (start == end) return null
 			val density = resources.displayMetrics.density
 			val padX = 6 * density
@@ -2787,8 +2844,37 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		}
 
 		private fun drawTtsOutline(canvas: Canvas) {
-			if (ttsStart < 0) return
 			val textLayout = layout ?: return
+			val spanned = text as? Spanned
+			if (spanned != null) {
+				val markers = spanned.getSpans(0, spanned.length, HighlightColorSpan::class.java)
+				if (markers.isNotEmpty()) {
+					highlightOutlinePaint.strokeWidth = 1.5f * resources.displayMetrics.density
+					for (span in markers) {
+						val s = spanned.getSpanStart(span)
+						val e = spanned.getSpanEnd(span)
+						if (s >= 0 && e > s) {
+							val path = buildTtsPath(textLayout, s, e) ?: continue
+							highlightOutlinePaint.color = ColorUtils.setAlphaComponent(span.color, 230)
+							canvas.withTranslation(compoundPaddingLeft.toFloat(), extendedPaddingTop.toFloat()) {
+								drawPath(path, highlightOutlinePaint)
+							}
+						}
+					}
+				}
+			}
+			if (passageStart >= 0) {
+				if (passagePath == null || passagePathLayout !== textLayout) {
+					passagePath = buildTtsPath(textLayout, passageStart, passageEnd)
+					passagePathLayout = textLayout
+				}
+				passagePath?.let { path ->
+					canvas.withTranslation(compoundPaddingLeft.toFloat(), extendedPaddingTop.toFloat()) {
+						drawPath(path, passageOutlinePaint)
+					}
+				}
+			}
+			if (ttsStart < 0) return
 			if (ttsPath == null || ttsPathLayout !== textLayout) {
 				ttsPath = buildTtsPath(textLayout)
 				ttsPathLayout = textLayout

@@ -373,126 +373,150 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 	}
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PassageActionSheet(
+internal fun PassageFloatingToolbar(
 	state: NovelChromeState,
-	blockIndex: Int,
-	paragraphText: String,
+	hold: NovelChromeState.PassageHoldState,
 	onDismiss: () -> Unit,
 ) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val c = MaterialTheme.colorScheme
+	val density = androidx.compose.ui.platform.LocalDensity.current
 	var reactedEmoji by remember { mutableStateOf("") }
-	var scaleVisible by remember { mutableStateOf(false) }
-	LaunchedEffect(Unit) { scaleVisible = true }
+	var shown by remember { mutableStateOf(false) }
+	LaunchedEffect(hold) { shown = true }
 
-	ModalBottomSheet(onDismissRequest = onDismiss) {
-		Column(
+	val topDp = with(density) {
+		(hold.anchorTopPx - (108 * density.density).toInt()).coerceAtLeast((56 * density.density).toInt()).toDp()
+	}
+
+	Box(
+		modifier = Modifier
+			.fillMaxSize()
+			.androidx.compose.foundation.clickable(
+				interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+				indication = null,
+				onClick = onDismiss,
+			),
+	) {
+		androidx.compose.animation.AnimatedVisibility(
+			visible = shown,
+			enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
+				androidx.compose.animation.scaleIn(
+					initialScale = 0.92f,
+					animationSpec = androidx.compose.animation.core.tween(180),
+				),
 			modifier = Modifier
-				.fillMaxWidth()
-				.padding(horizontal = 20.dp)
-				.padding(bottom = 24.dp),
-			verticalArrangement = Arrangement.spacedBy(14.dp),
+				.align(Alignment.TopCenter)
+				.padding(top = topDp, start = 16.dp, end = 16.dp),
 		) {
-			androidx.compose.animation.AnimatedVisibility(
-				visible = scaleVisible,
-				enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
-					androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it / 4 },
+			Surface(
+				shape = RoundedCornerShape(22.dp),
+				color = c.surfaceContainerHigh,
+				shadowElevation = 10.dp,
+				border = androidx.compose.foundation.BorderStroke(1.dp, c.primary.copy(alpha = 0.35f)),
 			) {
-				Surface(
-					shape = RoundedCornerShape(18.dp),
-					color = c.surfaceContainerHigh,
-					modifier = Modifier.fillMaxWidth(),
+				Column(
+					modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+					verticalArrangement = Arrangement.spacedBy(6.dp),
+					horizontalAlignment = Alignment.CenterHorizontally,
 				) {
-					Text(
-						text = "“$paragraphText”",
-						style = MaterialTheme.typography.bodyMedium,
-						color = c.onSurface,
-						maxLines = 4,
-						overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-						modifier = Modifier.padding(14.dp),
-					)
-				}
-			}
-
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.SpaceEvenly,
-			) {
-				listOf("❤️", "🔥", "😂", "🤯", "😭").forEach { emoji ->
-					val selected = reactedEmoji == emoji
-					FilledTonalButton(
-						onClick = {
-							reactedEmoji = emoji
-							scope.launch {
-								val session = CommunityPrefs.loadSession(context) ?: return@launch
-								if (state.communityBook.isBlank() || state.communityChapter.isBlank()) return@launch
-								withContext(Dispatchers.IO) {
-									runCatching {
-										val api = CommunityClient(session.server, session.token)
-										val resolved = api.resolveThread(
-											CommunityTarget(
-												mediaType = CommunityMediaType.NOVEL,
-												source = state.communitySource.ifBlank { "novel" },
-												workKey = state.communityBook,
-												workTitle = state.workTitle.ifBlank { state.chapterTitle },
-												coverUrl = state.coverUrl,
-												publicUrl = state.communityBook,
-												chapterKey = state.communityChapter,
-												chapterTitle = state.chapterTitle,
-											),
-										)
-										val threadId = resolved.optLong("threadId")
-										if (threadId > 0L) api.reactPassage(threadId, blockIndex, emoji)
+					Row(
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.spacedBy(4.dp),
+					) {
+						TextButton(
+							onClick = {
+								onDismiss()
+								state.quoteDraft = org.koitharu.kotatsu.community.QuoteCardDraft(
+									quotedText = hold.paragraphText,
+									workTitle = state.workTitle,
+									chapterTitle = state.chapterTitle,
+									coverUrl = state.coverUrl,
+									mediaType = CommunityMediaType.NOVEL,
+									source = state.communitySource,
+									workKey = state.communityBook,
+								)
+							},
+							contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+						) {
+							Text("❞", color = c.primary, fontWeight = FontWeight.Bold)
+							Spacer(Modifier.width(6.dp))
+							Text("Quote", color = c.primary, fontWeight = FontWeight.SemiBold)
+						}
+						IconButton(
+							onClick = {
+								val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+								clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Quote", hold.paragraphText))
+								android.widget.Toast.makeText(context, "Copied paragraph", android.widget.Toast.LENGTH_SHORT).show()
+								onDismiss()
+							},
+							modifier = Modifier.size(38.dp),
+						) {
+							Icon(painterResource(R.drawable.ic_copy), "Copy", tint = c.onSurface, modifier = Modifier.size(20.dp))
+						}
+						IconButton(
+							onClick = {
+								onDismiss()
+								state.passageBlockIndex = hold.blockIndex
+								state.passageExcerpt = hold.paragraphText
+								state.discussion = "Comments"
+							},
+							modifier = Modifier.size(38.dp),
+						) {
+							Icon(painterResource(R.drawable.ic_novel_comments), "Comments", tint = c.primary, modifier = Modifier.size(20.dp))
+						}
+						IconButton(
+							onClick = {
+								hold.onHighlight()
+								onDismiss()
+							},
+							modifier = Modifier.size(38.dp),
+						) {
+							Icon(painterResource(R.drawable.ic_highlight), "Highlight", tint = c.onSurface, modifier = Modifier.size(20.dp))
+						}
+					}
+					Row(
+						horizontalArrangement = Arrangement.spacedBy(6.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						listOf("❤️", "🔥", "😂", "🤯", "😭").forEach { emoji ->
+							val selected = reactedEmoji == emoji
+							Surface(
+								onClick = {
+									reactedEmoji = emoji
+									scope.launch {
+										val session = CommunityPrefs.loadSession(context) ?: return@launch
+										if (state.communityBook.isBlank() || state.communityChapter.isBlank()) return@launch
+										withContext(Dispatchers.IO) {
+											runCatching {
+												val api = CommunityClient(session.server, session.token)
+												val resolved = api.resolveThread(
+													CommunityTarget(
+														mediaType = CommunityMediaType.NOVEL,
+														source = state.communitySource.ifBlank { "novel" },
+														workKey = state.communityBook,
+														workTitle = state.workTitle.ifBlank { state.chapterTitle },
+														coverUrl = state.coverUrl,
+														publicUrl = state.communityBook,
+														chapterKey = state.communityChapter,
+														chapterTitle = state.chapterTitle,
+													),
+												)
+												val threadId = resolved.optLong("threadId")
+												if (threadId > 0L) api.reactPassage(threadId, hold.blockIndex, emoji)
+											}
+										}
 									}
-								}
+								},
+								shape = CircleShape,
+								color = if (selected) c.primaryContainer else c.surfaceContainerHighest,
+							) {
+								Text(emoji, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
 							}
-						},
-						contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-						colors = if (selected) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-					) { Text(emoji) }
-				}
-			}
-
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.spacedBy(10.dp),
-			) {
-				FilledTonalButton(
-					onClick = {
-						onDismiss()
-						state.quoteDraft = org.koitharu.kotatsu.community.QuoteCardDraft(
-							quotedText = paragraphText,
-							workTitle = state.workTitle,
-							chapterTitle = state.chapterTitle,
-							coverUrl = state.coverUrl,
-							mediaType = CommunityMediaType.NOVEL,
-							source = state.communitySource,
-							workKey = state.communityBook,
-						)
-					},
-					modifier = Modifier.weight(1f).height(48.dp),
-					shape = RoundedCornerShape(16.dp),
-				) {
-					Icon(painterResource(R.drawable.ic_edit), null, modifier = Modifier.size(18.dp))
-					Spacer(Modifier.width(8.dp))
-					Text("Quote card")
-				}
-				Button(
-					onClick = {
-						onDismiss()
-						state.passageBlockIndex = blockIndex
-						state.passageExcerpt = paragraphText
-						state.discussion = "Comments"
-					},
-					modifier = Modifier.weight(1f).height(48.dp),
-					shape = RoundedCornerShape(16.dp),
-				) {
-					Icon(painterResource(R.drawable.ic_novel_comments), null, modifier = Modifier.size(18.dp))
-					Spacer(Modifier.width(8.dp))
-					Text("Comments")
+						}
+					}
 				}
 			}
 		}
