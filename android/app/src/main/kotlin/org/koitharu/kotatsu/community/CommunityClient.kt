@@ -115,7 +115,7 @@ class CommunityClient(
 
 	fun request(
 		path: String,
-		method: String = if (body != null) "POST" else "GET",
+		method: String = "GET",
 		body: JSONObject? = null,
 		postKey: String? = null,
 	): String {

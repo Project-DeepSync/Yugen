@@ -1958,7 +1958,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				}
 
 				ACTION_QUOTE_CARD -> {
-					(activity as? ReaderActivity)?.openQuoteCard(selection.text)
+					(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openQuoteCard(selection.text)
 					mode?.finish()
 					true
 				}
