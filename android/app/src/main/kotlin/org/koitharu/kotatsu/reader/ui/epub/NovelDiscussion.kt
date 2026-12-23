@@ -394,7 +394,13 @@ internal fun NovelDiscussion(state: NovelChromeState) {
 	CommunityDiscussionSheet(
 		target = target,
 		initialTab = state.discussion,
-		onDismiss = { state.discussion = "" },
+		onDismiss = {
+			state.discussion = ""
+			state.passageBlockIndex = null
+			state.passageExcerpt = ""
+		},
+		passageBlockIndex = state.passageBlockIndex,
+		passageExcerpt = state.passageExcerpt,
 	)
 }
 

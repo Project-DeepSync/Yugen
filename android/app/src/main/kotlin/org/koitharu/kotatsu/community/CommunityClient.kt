@@ -200,6 +200,27 @@ class CommunityClient(
 	fun getComments(threadId: Long, page: Int = 0, size: Int = 20): JSONObject =
 		JSONObject(request("threads/$threadId/comments?page=$page&size=$size", "GET"))
 
+	fun getPassageComments(threadId: Long, blockIndex: Int): JSONObject =
+		JSONObject(request("threads/$threadId/passages/$blockIndex/comments", "GET"))
+
+	fun postPassageComment(threadId: Long, blockIndex: Int, body: String, spoiler: Boolean = false): JSONObject =
+		JSONObject(
+			request(
+				"threads/$threadId/passages/comments",
+				"POST",
+				JSONObject().put("blockIndex", blockIndex).put("body", body.trim()).put("spoiler", spoiler),
+			),
+		)
+
+	fun reactPassage(threadId: Long, blockIndex: Int, emoji: String): JSONObject =
+		JSONObject(
+			request(
+				"threads/$threadId/passages/reactions",
+				"PUT",
+				JSONObject().put("blockIndex", blockIndex).put("emoji", emoji),
+			),
+		)
+
 	fun postComment(
 		threadId: Long,
 		body: String,

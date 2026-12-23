@@ -1012,6 +1012,15 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		return text.lastIndexOf('\n', at).let { if (it < 0) 0 else it + 1 }
 	}
 
+	private fun paragraphIndexAt(text: String, offset: Int): Int {
+		val end = offset.coerceIn(0, text.length)
+		var count = 0
+		for (i in 0 until end) {
+			if (text[i] == '\n') count++
+		}
+		return count
+	}
+
 	override fun onDestroyView() {
 		ttsHighlightHost = null
 		viewBinding?.root?.removeCallbacks(rebuildRunnable)
@@ -1933,6 +1942,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_QUOTE_CARD, Menu.NONE, "Quote card")
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+			menu.add(Menu.NONE, ACTION_PARAGRAPH_COMMENT, Menu.NONE, "Comment")
+				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_REMOVE_HIGHLIGHT, Menu.NONE, R.string.remove_highlight_action)
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_EXCLUDE, Menu.NONE, R.string.exclude_text)
@@ -1959,6 +1970,13 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 				ACTION_QUOTE_CARD -> {
 					(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openQuoteCard(selection.text)
+					mode?.finish()
+					true
+				}
+
+				ACTION_PARAGRAPH_COMMENT -> {
+					val blockIndex = paragraphIndexAt(textView.text?.toString().orEmpty(), selection.start)
+					(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageComments(blockIndex, selection.text)
 					mode?.finish()
 					true
 				}
@@ -2093,6 +2111,27 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				val marker = findHighlightAt(textView, e) ?: return false
 				showRemoveHighlight(marker.bookmarkId)
 				return true
+			}
+
+			override fun onLongPress(e: MotionEvent) {
+				if ((textView as? EpubSelectableTextView)?.selectionEnabled == true) return
+				val layout = textView.layout ?: return
+				val x = (e.x - textView.totalPaddingLeft + textView.scrollX).toInt().coerceIn(0, layout.width.coerceAtLeast(0))
+				val y = (e.y - textView.totalPaddingTop + textView.scrollY).toInt().coerceIn(0, layout.height.coerceAtLeast(0))
+				val line = layout.getLineForVertical(y)
+				val offset = layout.getOffsetForHorizontal(line, x.toFloat())
+				val raw = textView.text?.toString().orEmpty()
+				if (raw.isBlank()) return
+				val pStart = paragraphStart(raw, offset)
+				val pEnd = raw.indexOf('\n', pStart).let { if (it < 0) raw.length else it }
+				val paragraph = raw.substring(pStart, pEnd).trim()
+				if (paragraph.isBlank()) return
+				val blockIndex = paragraphIndexAt(raw, pStart)
+				textView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+				textView.animate().scaleX(0.98f).scaleY(0.98f).setDuration(90).withEndAction {
+					textView.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+				}.start()
+				(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageSheet(blockIndex, paragraph)
 			}
 		})
 		textView.setOnTouchListener { _, event ->
@@ -3144,6 +3183,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private const val ACTION_REMOVE_HIGHLIGHT = 0x455003
 		private const val ACTION_EXCLUDE = 0x455004
 		private const val ACTION_QUOTE_CARD = 0x455005
+		private const val ACTION_PARAGRAPH_COMMENT = 0x455006
 		private const val HIGHLIGHT_ALPHA = 0x66
 		private const val DEFAULT_HIGHLIGHT_COLOR = 0x66FFD54F
 		private const val DICTIONARY_URL = "https://api.dictionaryapi.dev/api/v2/entries/en"

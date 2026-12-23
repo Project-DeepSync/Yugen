@@ -1419,6 +1419,16 @@ class ReaderActivity :
         )
     }
 
+    internal fun openPassageComments(blockIndex: Int, excerpt: String) {
+        novelChrome.passageBlockIndex = blockIndex
+        novelChrome.passageExcerpt = excerpt
+        novelChrome.discussion = "Comments"
+    }
+
+    internal fun openPassageSheet(blockIndex: Int, paragraphText: String) {
+        novelChrome.passageSheet = blockIndex to paragraphText
+    }
+
     // Observe foldable window layout to auto-enable double-page if configured
     private fun observeWindowLayout() {
         WindowInfoTracker.getOrCreate(this)

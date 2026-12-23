@@ -52,12 +52,6 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import java.net.URL
 import java.io.File
-import android.graphics.BitmapFactory
-import android.graphics.Rect
-import android.graphics.RectF
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
-import java.net.URL
 import java.io.FileOutputStream
 
 enum class QuoteTemplate(val label: String) {

@@ -38,6 +38,8 @@ fun CommunityDiscussionSheet(
 	initialTab: String = "Comments",
 	onDismiss: () -> Unit,
 	currentTimestampSec: Int? = null,
+	passageBlockIndex: Int? = null,
+	passageExcerpt: String = "",
 ) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
@@ -111,12 +113,12 @@ fun CommunityDiscussionSheet(
 			} else if (target != null) {
 				if (threadId == 0L) {
 					val resolved = withContext(Dispatchers.IO) {
-						api.resolveThread(target, includeComments = activeTab == "Comments")
+						api.resolveThread(target, includeComments = activeTab == "Comments" && passageBlockIndex == null)
 					}
 					threadId = resolved.optLong("threadId")
 					workId = resolved.optLong("workId")
 					val embeddedComments = resolved.optJSONObject("comments")
-					if (activeTab == "Comments" && embeddedComments != null) {
+					if (activeTab == "Comments" && passageBlockIndex == null && embeddedComments != null) {
 						total = embeddedComments.optInt("totalElements")
 						entries.addAll(embeddedComments.optJSONArray("content")?.rows().orEmpty())
 						more = entries.size < total
@@ -124,10 +126,18 @@ fun CommunityDiscussionSheet(
 					}
 				}
 				if (activeTab == "Comments" && threadId > 0L) {
-					val res = withContext(Dispatchers.IO) { api.getComments(threadId, page = page) }
-					total = res.optInt("totalElements")
-					entries.addAll(res.optJSONArray("content")?.rows().orEmpty())
-					more = entries.size < total
+					if (passageBlockIndex != null) {
+						val res = withContext(Dispatchers.IO) { api.getPassageComments(threadId, passageBlockIndex) }
+						val arr = res.optJSONArray("content")?.rows().orEmpty()
+						total = arr.size
+						entries.addAll(arr)
+						more = false
+					} else {
+						val res = withContext(Dispatchers.IO) { api.getComments(threadId, page = page) }
+						total = res.optInt("totalElements")
+						entries.addAll(res.optJSONArray("content")?.rows().orEmpty())
+						more = entries.size < total
+					}
 				} else if (activeTab == "Reviews" && workId > 0L) {
 					val res = withContext(Dispatchers.IO) { api.getReviews(workId) }
 					entries.addAll(res.optJSONArray("items")?.rows().orEmpty())
@@ -173,6 +183,7 @@ fun CommunityDiscussionSheet(
 					val title = when {
 						activeTab == "Feed" -> "Community Feed"
 						activeTab == "Reviews" -> "Reviews"
+						passageBlockIndex != null -> if (total > 0) "Paragraph · $total" else "Paragraph Comments"
 						total > 0 -> "Comments · $total"
 						else -> "Comments"
 					}
@@ -181,7 +192,23 @@ fun CommunityDiscussionSheet(
 						Text("${target.mediaType.name.lowercase().replaceFirstChar { it.uppercase() }} · ${target.chapterTitle}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1)
 					}
 				}
-				if (target != null) {
+				if (passageExcerpt.isNotBlank() && activeTab == "Comments") {
+				Surface(
+					shape = RoundedCornerShape(14.dp),
+					color = c.surfaceContainerHigh,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Text(
+						"“$passageExcerpt”",
+						style = MaterialTheme.typography.bodySmall,
+						color = c.onSurfaceVariant,
+						maxLines = 3,
+						modifier = Modifier.padding(12.dp),
+					)
+				}
+			}
+
+			if (target != null && passageBlockIndex == null) {
 					FilledTonalIconButton(onClick = { quoteForgeOpen = true }) {
 						Icon(painterResource(R.drawable.ic_edit), "Create quote card")
 					}
@@ -191,7 +218,23 @@ fun CommunityDiscussionSheet(
 				}
 			}
 
-			if (target != null) {
+			if (passageExcerpt.isNotBlank() && activeTab == "Comments") {
+				Surface(
+					shape = RoundedCornerShape(14.dp),
+					color = c.surfaceContainerHigh,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Text(
+						"“$passageExcerpt”",
+						style = MaterialTheme.typography.bodySmall,
+						color = c.onSurfaceVariant,
+						maxLines = 3,
+						modifier = Modifier.padding(12.dp),
+					)
+				}
+			}
+
+			if (target != null && passageBlockIndex == null) {
 				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					listOf("Comments", "Feed", "Reviews").forEach { tab ->
 						FilterChip(
@@ -379,6 +422,8 @@ fun CommunityDiscussionSheet(
 												}
 												if (activeTab == "Feed") {
 													api.postSocial(draft, spoiler = spoiler, imageUrl = uploadedUrl, postKey = postKey)
+												} else if (passageBlockIndex != null && uploadedUrl == null) {
+													api.postPassageComment(threadId, passageBlockIndex, draft, spoiler = spoiler)
 												} else {
 													api.postComment(
 														threadId = threadId,
