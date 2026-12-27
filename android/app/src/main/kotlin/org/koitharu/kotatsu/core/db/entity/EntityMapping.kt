@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.core.db.entity
 
+import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.model.getStoredTitleOrNull
 import org.koitharu.kotatsu.parsers.model.ContentRating
@@ -34,8 +35,7 @@ fun MangaEntity.toManga(tags: Set<MangaTag>, chapters: List<ChapterEntity>?) = M
 	altTitles = this.altTitles?.split(VALUES_DIVIDER)?.toArraySet().orEmpty(),
 	state = this.state?.let { MangaState(it) },
 	rating = this.rating,
-	contentRating = ContentRating(this.contentRating)
-		?: if (isNsfw) ContentRating.ADULT else null,
+	contentRating = if (isNsfw) ContentRating.ADULT else ContentRating(this.contentRating),
 	url = this.url,
 	publicUrl = this.publicUrl,
 	coverUrl = this.coverUrl,
@@ -77,7 +77,7 @@ fun Manga.toEntity() = MangaEntity(
 	coverUrl = coverUrl.orEmpty(),
 	altTitles = altTitles.joinToString(VALUES_DIVIDER.toString()),
 	rating = rating,
-	isNsfw = contentRating == ContentRating.ADULT,
+	isNsfw = isNsfw(),
 	contentRating = contentRating?.name,
 	state = state?.name,
 	title = title,

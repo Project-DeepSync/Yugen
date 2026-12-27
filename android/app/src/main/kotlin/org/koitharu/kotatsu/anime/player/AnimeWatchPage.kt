@@ -2,6 +2,8 @@ package org.koitharu.kotatsu.anime.player
 
 import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularPlayer
 import android.text.format.DateUtils
+import org.koitharu.kotatsu.core.model.isTvMoviesSource
+import org.koitharu.kotatsu.community.CommunityMediaType
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -183,7 +185,8 @@ internal fun WatchPage(
 		if (showComments) {
 			item(key = "comments") {
 				val ep = chapters.getOrNull(data.selectedIndex)
-				val epLabel = ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
+				val movie = data.manga.source.isTvMoviesSource && chapters.size <= 1
+				val epLabel = if (movie) data.manga.title else ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
 				Surface(
 					onClick = { commentsSheetOpen = true },
 					shape = RoundedCornerShape(if (angularPlayer) 0.dp else 18.dp),
@@ -197,7 +200,7 @@ internal fun WatchPage(
 					) {
 						Icon(painterResource(R.drawable.ic_novel_comments), null, tint = MaterialTheme.colorScheme.primary)
 						Column(Modifier.weight(1f)) {
-							Text("Episode Comments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+							Text(if (movie) "Movie Comments" else "Episode Comments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 							Text("Join the discussion for $epLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 						}
 						Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -267,10 +270,13 @@ internal fun WatchPage(
 
 	if (commentsSheetOpen) {
 		val ep = chapters.getOrNull(data.selectedIndex)
-		val epLabel = ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
+		val tvMovies = data.manga.source.isTvMoviesSource
+		val movie = tvMovies && chapters.size <= 1
+		val epLabel = if (movie) data.manga.title else ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
 		org.koitharu.kotatsu.community.CommunityDiscussionSheet(
 			target = org.koitharu.kotatsu.community.CommunityTarget(
-				mediaType = org.koitharu.kotatsu.community.CommunityMediaType.ANIME,
+				mediaType = if (tvMovies) CommunityMediaType.MOVIES else CommunityMediaType.ANIME,
+				isMovie = movie,
 				source = data.manga.source.name,
 				workKey = data.manga.publicUrl.ifBlank { data.manga.title },
 				workTitle = data.manga.title,

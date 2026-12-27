@@ -79,6 +79,7 @@ class ExploreMetaActions(
 	val onPreviousForYou: () -> Unit,
 	val onReshuffleSamples: () -> Unit,
 	val onTrailer: (String) -> Unit,
+	val onCommunity: (org.json.JSONObject?) -> Unit,
 	val onOpenStats: () -> Unit,
 	val onOpenMetadataSettings: () -> Unit,
 )
@@ -115,6 +116,7 @@ private fun ExploreMetadataContent(state: ExploreMetaState, imageLoader: ImageLo
 	) {
 		if (!state.isAvailable) {
 			UnavailableCard(actions)
+			org.koitharu.kotatsu.community.PopularPosts(state.mode, state.tvMovies, actions.onCommunity)
 			return@Column
 		}
 		if (state.filters.isActive) {
@@ -123,6 +125,9 @@ private fun ExploreMetadataContent(state: ExploreMetaState, imageLoader: ImageLo
 		} else {
 			ForYouSection(state, imageLoader, actions)
 			SamplesSection(state, imageLoader, actions)
+			if (state.feed == ExploreFeed.DISCOVER) {
+				org.koitharu.kotatsu.community.PopularPosts(state.mode, state.tvMovies, actions.onCommunity)
+			}
 		}
 		// Always shown (also while a search / filter is active) so the stats are one tap away
 		TextButton(onClick = actions.onOpenStats, modifier = Modifier.padding(horizontal = 4.dp)) {

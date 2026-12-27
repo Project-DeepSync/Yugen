@@ -27,13 +27,23 @@ class SearchScopeBar(
 	private val context: Context,
 	private val settings: AppSettings,
 	private val metadata: MetadataRepository,
+	private val onScopeChanged: () -> Unit,
 ) {
+
+	var community = false
+		private set
+
+	fun selectCommunity(enabled: Boolean) {
+		community = enabled
+		onScopeChanged()
+	}
 
 	private val density = context.resources.displayMetrics.density
 	private fun dp(v: Int) = (v * density).toInt()
 
 	/** The hint for the search field: it names what a search will actually hit. */
 	fun hint(): String {
+		if (community) return "Search Community posts"
 		val trackers = activeTrackers()
 		return when {
 			trackers.isEmpty() -> "Search sources"
@@ -86,17 +96,21 @@ class SearchScopeBar(
 			root.addView(title("Search preferences"))
 			root.addView(label("Search in"))
 			buildModeChips(root, discover, ::render)
-			root.addView(label(if (discover) "Metadata to search" else "Sources to search"))
-			root.addView(
-				hintText(
-					if (discover) {
-						"Search these trackers. Opening a result finds a source for it."
-					} else {
-						"Choose which installed sources a search goes through."
-					},
-				),
-			)
-			if (discover) buildTrackerChips(root) else buildSourceChips(root)
+			if (community) {
+				root.addView(hintText("Search titles and text in Community posts."))
+			} else {
+				root.addView(label(if (discover) "Metadata to search" else "Sources to search"))
+				root.addView(
+					hintText(
+						if (discover) {
+							"Search these trackers. Opening a result finds a source for it."
+						} else {
+							"Choose which installed sources a search goes through."
+						},
+					),
+				)
+				if (discover) buildTrackerChips(root) else buildSourceChips(root)
+			}
 			root.addView(com.google.android.material.button.MaterialButton(context, null, materialR.attr.materialButtonOutlinedStyle).apply {
 				setText(org.koitharu.kotatsu.R.string.clear_search_history)
 				setIconResource(org.koitharu.kotatsu.R.drawable.ic_clear_all)
@@ -118,16 +132,21 @@ class SearchScopeBar(
 			isSingleSelection = true
 			isSelectionRequired = true
 		}
-		listOf("Discover" to true, "Sources" to false).forEach { (text, isDiscover) ->
+		listOf("Discover" to true, "Sources" to false, "Community" to null).forEach { (text, isDiscover) ->
 			group.addView(
 				Chip(context).apply {
 					id = View.generateViewId()
 					this.text = text
 					isCheckable = true
-					isChecked = isDiscover == discover
-					isEnabled = !isDiscover || availableTrackers().isNotEmpty()
+					isChecked = if (community) isDiscover == null else isDiscover == discover
+					isEnabled = isDiscover != true || availableTrackers().isNotEmpty()
 					setOnClickListener {
-						if (isDiscover) selectDiscover() else selectSources()
+						when (isDiscover) {
+							true -> selectDiscover()
+							false -> selectSources()
+							null -> Unit
+						}
+						selectCommunity(isDiscover == null)
 						onChanged()
 					}
 				},

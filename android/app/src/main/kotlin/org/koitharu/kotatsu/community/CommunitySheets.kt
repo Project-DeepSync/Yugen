@@ -1,8 +1,7 @@
 package org.koitharu.kotatsu.community
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,7 +44,8 @@ fun CommunityDiscussionSheet(
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val c = MaterialTheme.colorScheme
-	var activeTab by remember(initialTab) { mutableStateOf(if (initialTab == "Community") "Feed" else "Comments") }
+	val activeTab = if (target == null && initialTab in listOf("Feed", "Community")) "Feed" else "Comments"
+	var showReview by remember(target) { mutableStateOf(false) }
 	var session by remember { mutableStateOf<CommunitySession?>(null) }
 	var sessionLoaded by remember { mutableStateOf(false) }
 
@@ -64,21 +64,20 @@ fun CommunityDiscussionSheet(
 	var page by remember(target, activeTab) { mutableIntStateOf(0) }
 	var cursor by remember(target, activeTab) { mutableStateOf("") }
 	var more by remember { mutableStateOf(false) }
+	val collapsed = remember(target, activeTab, passageBlockIndex) { mutableStateListOf<Long>() }
 	val entries = remember(target, activeTab) { mutableStateListOf<JSONObject>() }
 
 	var draft by remember { mutableStateOf("") }
+	var poll by remember(target, activeTab) { mutableStateOf(emptyList<String>()) }
+	val commentTitle = when {
+		target?.isMovie == true -> "Movie Comments"
+		target?.mediaType == CommunityMediaType.ANIME || target?.mediaType == CommunityMediaType.MOVIES -> "Episode Comments"
+		else -> "Chapter Comments"
+	}
 	var spoiler by remember { mutableStateOf(false) }
 	var replyTo by remember { mutableStateOf<JSONObject?>(null) }
 	var quoteForgeOpen by remember { mutableStateOf(false) }
-	var attachedImageUri by remember { mutableStateOf<Uri?>(null) }
-	val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-		if (uri != null) attachedImageUri = uri
-	}
-
-	var reviewRating by remember { mutableIntStateOf(5) }
-	var reviewTitle by remember { mutableStateOf("") }
-	var reviewBody by remember { mutableStateOf("") }
-
+	val media = rememberDraftMedia(activeTab)
 	val postKey = remember(draft, replyTo, activeTab) { java.util.UUID.randomUUID().toString() }
 
 	suspend fun attempt(block: suspend () -> Unit) {
@@ -96,6 +95,24 @@ fun CommunityDiscussionSheet(
 			busy = false
 		}
 	}
+
+	var myId by remember(session) { mutableLongStateOf(0L) }
+	var discussion by remember { mutableStateOf<JSONObject?>(null) }
+	val actions: Api = { path, method, body, done ->
+		scope.launch {
+			attempt {
+				val result = withContext(Dispatchers.IO) {
+					CommunityClient(CommunityPrefs.serverUrl(context), session?.token.orEmpty()).request(path, method, body)
+				}
+				done(JSONObject(result))
+				if (path.endsWith("/report")) android.widget.Toast.makeText(context, "Report sent", android.widget.Toast.LENGTH_SHORT).show()
+			}
+		}
+	}
+	LaunchedEffect(session) {
+		if (session != null) actions("users/me", "GET", null) { myId = it.optLong("id") }
+	}
+	val reload: () -> Unit = { page = 0; cursor = ""; replyTo = null; refresh++ }
 
 	LaunchedEffect(sessionLoaded, session, target, activeTab, refresh) {
 		if (!sessionLoaded) return@LaunchedEffect
@@ -139,13 +156,13 @@ fun CommunityDiscussionSheet(
 						entries.addAll(res.optJSONArray("content")?.rows().orEmpty())
 						more = entries.size < total
 					}
-				} else if (activeTab == "Reviews" && workId > 0L) {
-					val res = withContext(Dispatchers.IO) { api.getReviews(workId) }
-					entries.addAll(res.optJSONArray("items")?.rows().orEmpty())
-					more = false
 				}
 			}
 		}
+	}
+
+	if (showReview && target != null) {
+		StarReview(workId, myId, target.workTitle) { showReview = false }
 	}
 
 	if (quoteForgeOpen && target != null) {
@@ -176,40 +193,25 @@ fun CommunityDiscussionSheet(
 				.padding(horizontal = 18.dp),
 			verticalArrangement = Arrangement.spacedBy(8.dp),
 		) {
+			discussion?.let { post ->
+				if (error.isNotBlank()) Text(error, color = c.error)
+				Thread(post, myId, actions) { discussion = null; reload() }
+				return@Column
+			}
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-				Surface(shape = CircleShape, color = c.primaryContainer) {
-					Icon(painterResource(R.drawable.ic_novel_comments), null, Modifier.padding(12.dp).size(22.dp), tint = c.onPrimaryContainer)
-				}
 				Column(Modifier.weight(1f)) {
 					val title = when {
 						activeTab == "Feed" -> "Community Feed"
-						activeTab == "Reviews" -> "Reviews"
 						passageBlockIndex != null -> if (total > 0) "Paragraph · $total" else "Paragraph Comments"
-						total > 0 -> "Comments · $total"
-						else -> "Comments"
+						total > 0 -> "$commentTitle · $total"
+						else -> commentTitle
 					}
-					Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+					Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 					if (target != null && activeTab != "Feed") {
 						Text("${target.mediaType.name.lowercase().replaceFirstChar { it.uppercase() }} · ${target.chapterTitle}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1)
 					}
 				}
-				if (passageExcerpt.isNotBlank() && activeTab == "Comments") {
-				Surface(
-					shape = RoundedCornerShape(14.dp),
-					color = c.surfaceContainerHigh,
-					modifier = Modifier.fillMaxWidth(),
-				) {
-					Text(
-						"“$passageExcerpt”",
-						style = MaterialTheme.typography.bodySmall,
-						color = c.onSurfaceVariant,
-						maxLines = 3,
-						modifier = Modifier.padding(12.dp),
-					)
-				}
-			}
-
-			if (target != null && passageBlockIndex == null) {
+				if (target != null && passageBlockIndex == null) {
 					FilledTonalIconButton(onClick = { quoteForgeOpen = true }) {
 						Icon(painterResource(R.drawable.ic_edit), "Create quote card")
 					}
@@ -235,23 +237,6 @@ fun CommunityDiscussionSheet(
 				}
 			}
 
-			if (target != null && passageBlockIndex == null) {
-				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					listOf("Comments", "Feed", "Reviews").forEach { tab ->
-						FilterChip(
-							selected = activeTab == tab,
-							onClick = {
-								activeTab = tab
-								page = 0
-								cursor = ""
-								replyTo = null
-							},
-							label = { Text(tab) },
-						)
-					}
-				}
-			}
-
 			if (busy || !sessionLoaded) LinearProgressIndicator(Modifier.fillMaxWidth())
 
 			if (error.isNotBlank() && entries.isEmpty()) {
@@ -267,7 +252,8 @@ fun CommunityDiscussionSheet(
 				}
 			} else {
 				if (error.isNotBlank()) Text(error, color = c.error, style = MaterialTheme.typography.bodySmall)
-				LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+				val rows = if (activeTab == "Comments") commentRows(entries, collapsed) else entries.map { CommentRow(0, it) }
+				LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (activeTab == "Comments") 0.dp else 10.dp)) {
 					if (entries.isEmpty() && !busy) {
 						item {
 							Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh) {
@@ -275,7 +261,6 @@ fun CommunityDiscussionSheet(
 									Text(
 										when (activeTab) {
 											"Feed" -> "No community posts yet"
-											"Reviews" -> "No reviews yet"
 											else -> "Start the discussion"
 										},
 										style = MaterialTheme.typography.titleMedium,
@@ -286,49 +271,38 @@ fun CommunityDiscussionSheet(
 						}
 					}
 
-					items(entries) { entry ->
+					items(rows, key = { "$activeTab-${it.comment.optLong("id")}" }) { (depth, entry, opId) ->
 						when (activeTab) {
-							"Comments" -> CommentCard(
-								comment = entry,
-								onReply = { replyTo = entry },
-								onVote = { valDelta ->
-									scope.launch {
-										val s = session ?: return@launch
-										attempt {
-											withContext(Dispatchers.IO) {
-												CommunityClient(s.server, s.token).voteComment(entry.optLong("id"), valDelta)
+							"Comments" -> {
+								if (depth == 0) HorizontalDivider(color = c.outlineVariant.copy(alpha = .5f))
+								CommunityReply(entry, depth, "chapter", myId, actions, collapsed, opId, reload) { replyTo = it }
+							}
+							"Feed" -> {
+								val id = entry.optLong("id")
+								val author = entry.optJSONObject("author")?.optLong("id") ?: 0L
+								val path = "forum/social/$id"
+								SocialPostCard(
+									post = entry,
+									onReact = { emoji ->
+										scope.launch {
+											val s = session ?: return@launch
+											attempt {
+												withContext(Dispatchers.IO) { CommunityClient(s.server, s.token).reactSocialPost(id, emoji) }
+												reload()
 											}
-											page = 0; refresh++
 										}
-									}
-								},
-								onReact = { emoji ->
-									scope.launch {
-										val s = session ?: return@launch
-										attempt {
-											withContext(Dispatchers.IO) {
-												CommunityClient(s.server, s.token).reactComment(entry.optLong("id"), emoji)
-											}
-											page = 0; refresh++
-										}
-									}
-								},
-							)
-							"Feed" -> SocialPostCard(
-								post = entry,
-								onReact = { emoji ->
-									scope.launch {
-										val s = session ?: return@launch
-										runCatching {
-											withContext(Dispatchers.IO) {
-												CommunityClient(s.server, s.token).reactSocialPost(entry.optLong("id"), emoji)
-											}
-											cursor = ""; refresh++
-										}
-									}
-								},
-							)
-							"Reviews" -> ReviewCard(entry)
+									},
+									onVote = { value -> actions("social/posts/$id/vote", "PUT", JSONObject().put("value", value)) { reload() } },
+									onReply = {
+										discussion = JSONObject().put("kind", "social").put("id", id).put("user_id", author)
+											.put("pseudo", entry.optJSONObject("author")?.optString("pseudo"))
+											.put("body", entry.optJSONObject("content")?.optString("text"))
+											.put("image_url", entry.optJSONObject("content")?.optString("imageUrl"))
+											.put("replies", entry.optInt("replyCount")).put("spoiler", entry.optBoolean("spoiler"))
+									},
+									menu = { More(author == myId, path, author, actions, reload) { reportContent(actions, path) } },
+								)
+							}
 						}
 					}
 
@@ -342,6 +316,10 @@ fun CommunityDiscussionSheet(
 				}
 
 				if (session == null) {
+					if (target != null) TextButton(onClick = { showReview = true }) {
+						Icon(painterResource(R.drawable.ic_star_rate), null)
+						Text("Rate and review")
+					}
 					Surface(shape = RoundedCornerShape(16.dp), color = c.surfaceContainerHigh) {
 						Text(
 							"Sign in via Settings → Community profile (GitHub or Email) to post.",
@@ -351,41 +329,6 @@ fun CommunityDiscussionSheet(
 							textAlign = TextAlign.Center,
 						)
 					}
-				} else if (activeTab == "Reviews") {
-					Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-						Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-							Text("Rating:", style = MaterialTheme.typography.labelLarge)
-							(1..5).forEach { star ->
-								FilterChip(selected = reviewRating == star, onClick = { reviewRating = star }, label = { Text("$star★") })
-							}
-						}
-						Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-							TextField(
-								value = reviewBody,
-								onValueChange = { reviewBody = it },
-								modifier = Modifier.weight(1f),
-								label = { Text("Write a review") },
-								shape = RoundedCornerShape(24.dp),
-								colors = communitySheetFieldColors(),
-								maxLines = 3,
-							)
-							FilledIconButton(
-								enabled = reviewBody.isNotBlank() && !busy && workId > 0L,
-								onClick = {
-									scope.launch {
-										val s = session ?: return@launch
-										attempt {
-											withContext(Dispatchers.IO) {
-												CommunityClient(s.server, s.token).submitReview(workId, reviewRating, reviewTitle, reviewBody)
-											}
-											reviewBody = ""
-											refresh++
-										}
-									}
-								},
-							) { Icon(painterResource(R.drawable.ic_arrow_up), "Submit review") }
-						}
-					}
 				} else {
 					Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 12.dp)) {
 						replyTo?.let { parent ->
@@ -394,33 +337,37 @@ fun CommunityDiscussionSheet(
 								TextButton(onClick = { replyTo = null }) { Text("Cancel") }
 							}
 						}
-						Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-							IconButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy) {
-								Icon(painterResource(R.drawable.ic_save), "Attach image", tint = if (attachedImageUri != null) c.primary else c.onSurfaceVariant)
+						Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+							MediaTools(media, commentImages = true, busy = busy) { draft += it }
+							if (target != null) {
+								IconButton(onClick = { showReview = true }, enabled = workId > 0L) {
+									Icon(painterResource(R.drawable.ic_star_rate), "Rate and review")
+								}
+								PollAttachment(poll) { poll = it }
 							}
-							TextField(
-								value = draft,
-								onValueChange = { draft = it },
-								modifier = Modifier.weight(1f),
-								enabled = !busy,
-								maxLines = 4,
-								shape = RoundedCornerShape(24.dp),
-								colors = communitySheetFieldColors(),
-								label = { Text(if (activeTab == "Feed") "Share with community" else "Add a comment") },
-							)
-							FilledIconButton(
-								enabled = (draft.isNotBlank() || attachedImageUri != null) && !busy && (activeTab == "Feed" || threadId > 0L),
+
+						}
+						Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+							KeyboardMedia(media) {
+								OutlinedTextField(
+									value = draft,
+									onValueChange = { draft = it },
+									modifier = Modifier.weight(1f).then(media.receiver()),
+									enabled = !busy,
+									maxLines = 4,
+									shape = RoundedCornerShape(24.dp),
+									placeholder = { Text(if (activeTab == "Feed") "Share with community" else if (poll.isNotEmpty()) "Poll question" else "Add a comment") },
+								)
+							}
+							IconButton(
+								enabled = (draft.isNotBlank() || media.url.isNotEmpty()) && (poll.isEmpty() || draft.isNotBlank()) && !busy && !media.uploading && (activeTab == "Feed" || threadId > 0L),
 								onClick = {
 									scope.launch {
 										val s = session ?: return@launch
 										attempt {
 											withContext(Dispatchers.IO) {
 												val api = CommunityClient(s.server, s.token)
-												val uploadedUrl = attachedImageUri?.let { uri ->
-													val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-													val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-													if (bytes != null && bytes.isNotEmpty()) api.uploadImage(bytes, mime) else null
-												}
+												val uploadedUrl = media.url.takeIf { it.isNotEmpty() }
 												if (activeTab == "Feed") {
 													api.postSocial(
 														draft,
@@ -429,13 +376,15 @@ fun CommunityDiscussionSheet(
 														postKey = postKey,
 														mediaType = feedMediaType ?: target?.mediaType ?: CommunityMediaType.NOVEL,
 													)
-												} else if (passageBlockIndex != null && uploadedUrl == null) {
+												} else if (passageBlockIndex != null && uploadedUrl == null && replyTo == null && poll.isEmpty()) {
 													api.postPassageComment(threadId, passageBlockIndex, draft, spoiler = spoiler)
 												} else {
 													api.postComment(
 														threadId = threadId,
 														body = draft,
 														parentId = replyTo?.optLong("id"),
+														blockIndex = passageBlockIndex,
+														poll = poll,
 														spoiler = spoiler,
 														timestampSec = currentTimestampSec,
 														imageUrl = uploadedUrl,
@@ -444,7 +393,8 @@ fun CommunityDiscussionSheet(
 												}
 											}
 											draft = ""
-											attachedImageUri = null
+											poll = emptyList()
+											media.clear()
 											replyTo = null
 											page = 0
 											cursor = ""
@@ -462,75 +412,12 @@ fun CommunityDiscussionSheet(
 }
 
 @Composable
-private fun CommentCard(
-	comment: JSONObject,
-	onReply: () -> Unit,
-	onVote: (Int) -> Unit,
-	onReact: (String) -> Unit,
-) {
-	val c = MaterialTheme.colorScheme
-	val name = comment.optString("pseudo").ifBlank { "Reader" }
-	val myVote = comment.optInt("myVote", 0)
-	val score = comment.optInt("score", 0)
-	Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh) {
-		Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				AvatarBadge(name = name, avatarUrl = comment.optString("avatarUrl"), sizeDp = 32)
-				Text(name, Modifier.weight(1f), color = c.primary, fontWeight = FontWeight.SemiBold)
-				val ts = comment.optInt("timestampSec", -1)
-				if (ts >= 0) {
-					Text("${ts / 60}:${(ts % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = c.secondary)
-				}
-				Text(comment.optString("createdAt").take(10), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-			}
-			val commentBody = if (comment.optBoolean("deleted")) "Deleted comment" else comment.optString("body")
-			if (commentBody.isNotBlank()) Text(commentBody)
-			val imageUrl = comment.optString("imageUrl")
-			if (imageUrl.isNotBlank() && !comment.optBoolean("deleted")) {
-				val resolved = resolveMediaUrl(LocalContext.current, imageUrl)
-				AsyncImage(
-					model = resolved,
-					contentDescription = "Comment image",
-					contentScale = ContentScale.Crop,
-					modifier = Modifier
-						.fillMaxWidth()
-						.heightIn(max = 240.dp)
-						.clip(RoundedCornerShape(14.dp)),
-				)
-			}
-			Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-				TextButton(onClick = { onVote(if (myVote == 1) 0 else 1) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-					Text("▲ $score", color = if (myVote == 1) c.primary else c.onSurfaceVariant)
-				}
-				TextButton(onClick = { onReact("❤️") }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-					Text("❤️")
-				}
-				TextButton(onClick = onReply, contentPadding = PaddingValues(horizontal = 8.dp)) {
-					Text("Reply")
-				}
-			}
-			comment.optJSONArray("replies")?.rows()?.forEach { reply ->
-				Surface(
-					modifier = Modifier.fillMaxWidth().padding(start = 14.dp),
-					shape = RoundedCornerShape(14.dp),
-					color = c.surfaceContainerHighest,
-				) {
-					Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-						Text(reply.optString("pseudo").ifBlank { "Reader" }, color = c.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-						Text(reply.optString("body"), style = MaterialTheme.typography.bodyMedium)
-					}
-				}
-			}
-		}
-	}
-}
-
-@Composable
 internal fun SocialPostCard(
 	post: JSONObject,
 	onReact: (String) -> Unit,
 	onVote: (Int) -> Unit = {},
 	onReply: () -> Unit = {},
+	menu: @Composable () -> Unit = {},
 ) {
 	val c = MaterialTheme.colorScheme
 	val author = post.optJSONObject("author")?.optString("pseudo").orEmpty().ifBlank { "Reader" }
@@ -549,21 +436,14 @@ internal fun SocialPostCard(
 				AvatarBadge(name = author, avatarUrl = authorAvatar, sizeDp = 30)
 				Text(author, color = c.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
 				Text(post.optString("createdAt").take(10), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+				menu()
 			}
 			val text = content?.optString("text").orEmpty()
-			if (text.isNotBlank()) Text(text)
+			if (text.isNotBlank()) CommunityText(text)
 			val imageUrl = content?.optString("imageUrl").orEmpty()
 			if (imageUrl.isNotBlank()) {
 				val resolved = resolveMediaUrl(LocalContext.current, imageUrl)
-				AsyncImage(
-					model = resolved,
-					contentDescription = "Post image",
-					contentScale = ContentScale.Crop,
-					modifier = Modifier
-						.fillMaxWidth()
-						.heightIn(max = 260.dp)
-						.clip(RoundedCornerShape(14.dp)),
-				)
+				CommunityImage(resolved)
 			}
 			if (quoteObj != null) {
 				QuoteCardPreview(quoteDraftFromJson(quoteObj))
@@ -681,6 +561,7 @@ internal fun SocialPostRepliesSheet(
 	var replies by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
 	var loading by remember { mutableStateOf(true) }
 	var busy by remember { mutableStateOf(false) }
+	val media = rememberDraftMedia(postId)
 	var draft by remember { mutableStateOf("") }
 	var refresh by remember { mutableIntStateOf(0) }
 	var session by remember { mutableStateOf<CommunitySession?>(null) }
@@ -727,33 +608,36 @@ internal fun SocialPostRepliesSheet(
 								)
 								Text(reply.optString("pseudo").ifBlank { "Reader" }, color = c.primary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
 							}
-							Text(reply.optString("body"), style = MaterialTheme.typography.bodyMedium)
+							CommunityText(reply.optString("body"))
 						}
 					}
 				}
 			}
 			if (session != null) {
+				Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { MediaTools(media, commentImages = true, busy = busy) { draft += it } }
 				Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-					TextField(
-						value = draft,
-						onValueChange = { draft = it },
-						modifier = Modifier.weight(1f),
-						enabled = !busy,
-						shape = RoundedCornerShape(22.dp),
-						colors = communitySheetFieldColors(),
-						label = { Text("Write a reply") },
-					)
+					KeyboardMedia(media) {
+						TextField(
+							value = draft,
+							onValueChange = { draft = it },
+							modifier = Modifier.weight(1f).then(media.receiver()),
+							enabled = !busy,
+							shape = RoundedCornerShape(22.dp),
+							colors = communitySheetFieldColors(),
+							label = { Text("Write a reply") },
+						)
+					}
 					FilledIconButton(
-						enabled = draft.isNotBlank() && !busy,
+						enabled = (draft.isNotBlank() || media.url.isNotEmpty()) && !media.uploading && !busy,
 						onClick = {
 							scope.launch {
 								val s = session ?: return@launch
 								busy = true
 								runCatching {
 									withContext(Dispatchers.IO) {
-										CommunityClient(s.server, s.token).replySocialPost(postId, draft)
+										CommunityClient(s.server, s.token).replySocialPost(postId, media.body(draft))
 									}
-									draft = ""
+									draft = ""; media.clear()
 									onReplyAdded()
 									refresh++
 								}
@@ -763,22 +647,6 @@ internal fun SocialPostRepliesSheet(
 					) { Icon(painterResource(R.drawable.ic_arrow_up), "Reply") }
 				}
 			}
-		}
-	}
-}
-
-@Composable
-private fun ReviewCard(review: JSONObject) {
-	val c = MaterialTheme.colorScheme
-	val name = review.optString("pseudo").ifBlank { "Reader" }
-	val rating = review.optInt("rating", 5)
-	Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh) {
-		Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-				Text(name, color = c.primary, fontWeight = FontWeight.SemiBold)
-				Text("${"★".repeat(rating)}${"☆".repeat(5 - rating)}", color = c.primary)
-			}
-			Text(review.optString("body"))
 		}
 	}
 }

@@ -1,0 +1,299 @@
+package org.koitharu.kotatsu.community
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil3.request.ImageRequest
+import coil3.size.Size
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koitharu.kotatsu.R
+
+private val mediaSuffix = Regex("""!\[GIF]\((/api/media/[a-zA-Z0-9_-]+|$GIF_LINK)\)$""")
+
+private fun attachmentUrl(context: Context, path: String) =
+	if (path.startsWith("/api/media/")) CommunityPrefs.serverUrl(context) + path else path
+
+/** Only render Community attachments and explicitly allowed GifSnap paths. */
+@Composable
+internal fun CommunityText(text: String, maxLines: Int = Int.MAX_VALUE) {
+	val media = mediaSuffix.find(text)
+	val body = if (media == null) text else text.substring(0, media.range.first).trimEnd()
+	if (body.isNotEmpty()) Text(body, color = MaterialTheme.colorScheme.onSurface, maxLines = maxLines,
+		overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+	if (media != null) CommunityImage(attachmentUrl(LocalContext.current, media.groupValues[1]))
+}
+
+private class UploadPrompt(val message: String, val canUpload: Boolean) {
+	val answer = CompletableDeferred<Boolean>()
+}
+
+@Composable
+internal fun rememberCommunityUpload(key: Any? = null): suspend (CommunityClient, Uri) -> String {
+	val context = LocalContext.current
+	val prompt = remember(context, key) { mutableStateOf<UploadPrompt?>(null) }
+	prompt.value?.let { dialog ->
+		DisposableEffect(dialog) { onDispose { dialog.answer.cancel() } }
+		AlertDialog(
+			onDismissRequest = { dialog.answer.complete(false) },
+			icon = { Icon(painterResource(R.drawable.ic_images), null) },
+			title = { Text(if (dialog.canUpload) "Upload compressed image?" else "Image too large") },
+			text = {
+				Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+					Text(dialog.message)
+					Text("Large images use more of our free hosting allowance. If you’d like to support Yugen, donations are always optional.",
+						style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+				}
+			},
+			confirmButton = {
+				TextButton(onClick = { dialog.answer.complete(dialog.canUpload) }) {
+					Text(if (dialog.canUpload) "Upload" else "OK")
+				}
+			},
+			dismissButton = { if (dialog.canUpload) TextButton(onClick = { dialog.answer.complete(false) }) { Text("Cancel") } },
+		)
+	}
+	return remember(prompt) {
+		val upload: suspend (CommunityClient, Uri) -> String = { api, uri ->
+			suspend fun confirm(dialog: UploadPrompt) {
+				prompt.value = dialog
+				try {
+					if (!dialog.answer.await()) throw CancellationException("Upload cancelled")
+				} finally {
+					prompt.value = null
+				}
+			}
+			val image = try {
+				withContext(Dispatchers.IO) {
+					context.contentResolver.openInputStream(uri)?.use(::prepareCommunityImage)
+						?: throw CommunityError("Cannot open image.")
+				}
+			} catch (e: OversizedImage) {
+				if (e.size >= 1_000_000) confirm(UploadPrompt(e.message.orEmpty(), false))
+				throw e
+			}
+			if (image.needsConfirmation) {
+				val original = "%.2f".format(image.originalSize / 1_000_000.0)
+				val compressed = (image.bytes.size + 999) / 1000
+				confirm(UploadPrompt("Yugen reduced this image from $original MB to $compressed KB on your phone. Your original stays unchanged.", true))
+			}
+			withContext(Dispatchers.IO) { api.uploadImage(image) }
+		}
+		upload
+	}
+}
+
+@Composable
+internal fun rememberDraftMedia(key: Any? = null): DraftMedia {
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	val upload = rememberCommunityUpload(key)
+	return remember(context, scope, key) { DraftMedia(context, scope, upload) }
+}
+
+internal class DraftMedia(private val context: Context, private val scope: CoroutineScope, private val upload: suspend (CommunityClient, Uri) -> String) {
+	var uploading by mutableStateOf(false)
+		private set
+	var url by mutableStateOf("")
+		private set
+	fun clear() { url = "" }
+	fun selectGif(link: String) {
+		if (!uploading && Regex(GIF_LINK).matches(link)) url = link
+	}
+
+	// Replies and reviews use plain text bodies. Keep their attachment portable as a relative Markdown image.
+	fun body(text: String) = if (url.isEmpty()) text else (text.trim() + "\n![GIF]($url)").trim()
+
+	@OptIn(ExperimentalFoundationApi::class)
+	fun receiver(): Modifier = Modifier.contentReceiver { content ->
+		content.consume { item ->
+			val uri = item.uri
+			if (uri == null || uri.scheme != "content" || !content.clipEntry.clipData.description.hasMimeType("image/*")) false
+			else {
+				// Keep the IME permission grant alive while copying the transient content URI.
+				attach(uri, content)
+				true
+			}
+		}
+	}
+
+	fun attach(uri: Uri, grant: Any? = null, release: () -> Unit = {}) {
+		if (uploading) {
+			release()
+			return
+		}
+		uploading = true
+		scope.launch {
+			try {
+				val session = CommunityPrefs.loadSession(context) ?: error("Sign in to attach an image.")
+				url = upload(CommunityClient(session.server, session.token), uri)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				Toast.makeText(context, e.message ?: "Image upload failed.", Toast.LENGTH_LONG).show()
+			} finally {
+				release()
+				java.lang.ref.Reference.reachabilityFence(grant)
+				uploading = false
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MediaTools(media: DraftMedia, commentImages: Boolean = false, busy: Boolean = false, append: (String) -> Unit) {
+	var showEmoji by remember { mutableStateOf(false) }
+	var showGifs by remember { mutableStateOf(false) }
+	val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+		if (uri != null) media.attach(uri)
+	}
+	IconButton(onClick = { showEmoji = true }) { Icon(painterResource(R.drawable.ic_emoji_mood), "Emoji") }
+	if (showGifs) CommunityGifPicker(
+		close = { showGifs = false },
+		files = { showGifs = false; picker.launch("image/gif") },
+		select = { media.selectGif(it); showGifs = false },
+	)
+	IconButton(onClick = { showGifs = true }, enabled = !media.uploading) {
+		Text("GIF", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+	}
+	if (commentImages) IconButton(onClick = { picker.launch("image/*") }, enabled = !busy && !media.uploading) {
+		Icon(painterResource(R.drawable.ic_images), "Add image to comment")
+	}
+	MentionButton(append)
+	if (media.uploading) CircularProgressIndicator(Modifier.size(20.dp))
+	if (media.url.isNotEmpty()) {
+		CommunityImage(attachmentUrl(LocalContext.current, media.url), Modifier.size(40.dp))
+		IconButton(onClick = media::clear) { Icon(painterResource(R.drawable.ic_close), "Remove attachment") }
+	}
+	if (showEmoji) ModalBottomSheet(onDismissRequest = { showEmoji = false }) {
+		Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+			listOf("😀 😅 😂 🥹 😍 🤩", "😭 😳 🥲 🤔 😎 😱", "👍 👏 🙌 🤝 🙏 💪", "❤️ 💔 🔥 💯 ✨ 👀").forEach { row ->
+				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+					row.split(' ').forEach { emoji ->
+						IconButton(onClick = { append(emoji); showEmoji = false }) { Text(emoji, fontSize = 24.sp) }
+					}
+				}
+			}
+		}
+	}
+}
+
+@Composable
+internal fun CommunityImage(url: String, modifier: Modifier? = null) {
+	var expanded by remember(url) { mutableStateOf(false) }
+	// A small GIF can be only 112 px wide. Give published media a display size
+	// in dp, independent of its encoded pixels. Drafts supply their own fixed size.
+	var ratio by remember(url) { mutableFloatStateOf(1.5f) }
+	Box(modifier ?: Modifier.fillMaxWidth(), contentAlignment = if (modifier == null) Alignment.CenterStart else Alignment.Center) {
+		AsyncImage(
+			model = url, contentDescription = "View full image", contentScale = ContentScale.Fit,
+			onSuccess = { state ->
+				val image = state.result.image
+				if (image.width > 0 && image.height > 0) ratio = image.width.toFloat() / image.height
+			},
+			modifier = (if (modifier == null) Modifier.widthIn(max = 420.dp).heightIn(max = 300.dp).aspectRatio(ratio)
+				else Modifier.fillMaxSize()).clickable { expanded = true },
+		)
+	}
+	if (!expanded) return
+	Dialog(onDismissRequest = { expanded = false },
+		properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+		Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding().clipToBounds()) {
+			var zoom by remember { mutableFloatStateOf(1f) }
+			var pan by remember { mutableStateOf(Offset.Zero) }
+			val context = LocalContext.current
+			val request = remember(context, url) { ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).build() }
+			AsyncImage(
+				model = request, contentDescription = "Full image", contentScale = ContentScale.Fit,
+				modifier = Modifier.fillMaxSize()
+					.pointerInput(url) {
+						detectTransformGestures { center, delta, scale, _ ->
+							val next = (zoom * scale).coerceIn(1f, 6f)
+							val focus = center - Offset(size.width / 2f, size.height / 2f)
+							val moved = (pan - focus) * (next / zoom) + focus + delta
+							val x = size.width * (next - 1f) / 2f
+							val y = size.height * (next - 1f) / 2f
+							pan = Offset(moved.x.coerceIn(-x, x), moved.y.coerceIn(-y, y))
+							zoom = next
+						}
+					}
+					.pointerInput(url) {
+						detectTapGestures(onDoubleTap = { point ->
+							zoom = if (zoom > 1f) 1f else 2.5f
+							pan = (Offset(size.width / 2f, size.height / 2f) - point) * (zoom - 1f)
+						})
+					}
+					.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y },
+			)
+			FilledTonalIconButton(onClick = { expanded = false }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+				Icon(painterResource(R.drawable.ic_close), "Close image")
+			}
+		}
+	}
+}
+
+// Value-based Material text fields do not always advertise their contentReceiver to Android IMEs.
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+internal fun KeyboardMedia(media: DraftMedia, content: @Composable () -> Unit) {
+	val interceptor = remember(media) {
+		androidx.compose.ui.platform.PlatformTextInputInterceptor { request, next ->
+			next.startInputMethod { info ->
+				val connection = request.createInputConnection(info)
+				info.contentMimeTypes = arrayOf("image/gif", "image/webp", "image/png", "image/jpeg")
+				object : android.view.inputmethod.InputConnectionWrapper(connection, false) {
+					override fun commitContent(
+						inputContentInfo: android.view.inputmethod.InputContentInfo,
+						flags: Int,
+						opts: android.os.Bundle?,
+					): Boolean {
+						if (!inputContentInfo.description.hasMimeType("image/*") || inputContentInfo.contentUri.scheme != "content") {
+							return super.commitContent(inputContentInfo, flags, opts)
+						}
+						val granted = flags and android.view.inputmethod.InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION != 0
+						if (granted) {
+							try { inputContentInfo.requestPermission() } catch (_: SecurityException) { return false }
+						}
+						media.attach(inputContentInfo.contentUri, inputContentInfo) {
+							if (granted) inputContentInfo.releasePermission()
+						}
+						return true
+					}
+				}
+			}
+		}
+	}
+	androidx.compose.ui.platform.InterceptPlatformTextInput(interceptor, content)
+}

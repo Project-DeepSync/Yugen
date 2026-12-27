@@ -82,7 +82,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
 
     private val settings: AppSettings,
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
 	private val trackingRepository: TrackingRepository,
 	private val trackScheduler: TrackWorker.Scheduler,
@@ -162,12 +162,16 @@ class HomeViewModel @Inject constructor(
 
 		val bannerOn = cfg.shows(HomeCarousel.BANNER)
 		// Remember what the banner shows so the Home layout preview can draw it with the same covers
-		if (trending is HomeSectionState.Content) saveHeroSnapshot(trending.items.take(HERO_SIZE))
-		val hero: HomeSectionState<HeroItem> = when {
+		if (!settings.inPrivateSpace && trending is HomeSectionState.Content) saveHeroSnapshot(trending.items.take(HERO_SIZE))
+		val rawHero: HomeSectionState<HeroItem> = when {
 			!bannerOn -> HomeSectionState.Hidden
 			trending is HomeSectionState.Content -> HomeSectionState.Content(trending.items.take(HERO_SIZE))
 			else -> fallbackBanner(popular, recent) ?: trending
 		}
+		val hero = if (cfg.hideNsfw && rawHero is HomeSectionState.Content) {
+			val safe = rawHero.items.filterNot { it.manga?.unsafeOnHome() == true }
+			if (safe.isEmpty()) HomeSectionState.Hidden else HomeSectionState.Content(safe)
+		} else rawHero
 		val trendingRow = HomeRow(
 			id = "trending",
 			kind = HomeRowKind.TRENDING,
@@ -194,6 +198,11 @@ class HomeViewModel @Inject constructor(
 				add(recent)
 				add(trendingRow)
 				add(popular)
+			}.map { row ->
+				val content = row.state as? HomeSectionState.Content ?: return@map row
+				if (!cfg.hideNsfw) return@map row
+				val safe = content.items.filterNot { it.manga?.unsafeOnHome() == true || it.trackerEntry?.adult == true }
+				row.copy(state = if (safe.isEmpty()) HomeSectionState.Hidden else HomeSectionState.Content(safe))
 			}.filter { it.state !is HomeSectionState.Hidden }
 				// Carousels switched off in Yugen preferences > Home layout
 				.filter { row -> HomeCarousel.forRowId(row.id)?.let(cfg::shows) ?: true },
@@ -496,7 +505,7 @@ class HomeViewModel @Inject constructor(
 					val local = poster.localMangaId?.let { metadataOpener.findStored(it) }?.takeIf { it.isShownIn(cfg) }
 					org.koitharu.kotatsu.metadata.matchesHomeTerms(
 						entry.terms + local?.tags.orEmpty().map { it.title }, cfg.include, cfg.exclude,
-						cfg.hideNsfw, entry.adult || local?.isNsfw() == true,
+						cfg.hideNsfw, entry.adult || local?.unsafeOnHome() == true,
 					)
 				}
 				row.copy(state = if (visible.isEmpty()) HomeSectionState.Hidden else HomeSectionState.Content(visible))
@@ -620,9 +629,12 @@ class HomeViewModel @Inject constructor(
     }
 
     /** The Home genre filters and NSFW mode, applied to rows that come from the user's own titles. */
+	private fun Manga.unsafeOnHome(): Boolean = isNsfw() ||
+		org.koitharu.kotatsu.core.model.MangaSource(source.name).isNsfw()
+
 	private fun Manga.passesFilters(cfg: HomeConfig): Boolean {
 		val names = tags.map { it.title }
-		return org.koitharu.kotatsu.metadata.matchesHomeTerms(names, cfg.include, cfg.exclude, cfg.hideNsfw, isNsfw())
+		return org.koitharu.kotatsu.metadata.matchesHomeTerms(names, cfg.include, cfg.exclude, cfg.hideNsfw, unsafeOnHome())
 	}
 
 	private val previewSlots = kotlinx.coroutines.sync.Semaphore(4)
@@ -855,7 +867,7 @@ class HomeViewModel @Inject constructor(
 					if (isMetaActive(cfg)) items = loadMetaTrending(cfg).filter { !it.coverUrl.isNullOrBlank() }
 					if (items.isNotEmpty()) break
 					raw = try {
-						exploreRepository.getTrending(TRENDING_SIZE, query = cfg.query).filter { !it.coverUrl.isNullOrBlank() }
+						exploreRepository.getTrending(TRENDING_SIZE, query = cfg.query).filter { !it.coverUrl.isNullOrBlank() && (!cfg.hideNsfw || !it.unsafeOnHome()) }
 					} catch (e: kotlinx.coroutines.CancellationException) {
 						throw e
 					} catch (_: Exception) {

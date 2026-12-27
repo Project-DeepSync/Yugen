@@ -13,6 +13,7 @@ enum class NavItem(
 	@DrawableRes private val defaultIcon: Int,
 ) {
 
+	COMMUNITY(R.id.nav_community, R.string.nav_community_tab, R.drawable.ic_feed_selector),
 	HOME(R.id.nav_home, R.string.home, R.drawable.ic_home_rounded),
 	HISTORY(R.id.nav_history, R.string.history, R.drawable.ic_history_selector),
 	FAVORITES(R.id.nav_favorites, R.string.favourites, R.drawable.ic_favourites_selector),
@@ -30,6 +31,7 @@ enum class NavItem(
 		get() = UiPackRuntime.navIconSet?.iconFor(this) ?: defaultIcon
 
 	fun isAvailable(settings: AppSettings): Boolean = when (this) {
+		COMMUNITY -> false // Legacy saved layouts migrate to Explore.
 		SUGGESTIONS -> settings.isSuggestionsEnabled
 		UPDATED, FEED -> settings.isTrackerEnabled
 		else -> true

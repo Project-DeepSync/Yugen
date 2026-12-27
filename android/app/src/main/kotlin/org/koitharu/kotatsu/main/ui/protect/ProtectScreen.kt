@@ -28,6 +28,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,10 +56,12 @@ private const val MAX_PIN_LENGTH = 24
 @Composable
 fun ProtectScreen(
 	isPinMode: Boolean,
-	onVerifyPin: (String) -> Boolean,
+	onVerifyPin: suspend (String) -> Boolean,
 	onBiometric: () -> Unit,
 	onCancel: () -> Unit,
 ) {
+	val scope = rememberCoroutineScope()
+	var verifying by remember { mutableStateOf(false) }
 	var pin by remember { mutableStateOf("") }
 	var isError by remember { mutableStateOf(false) }
 	val focusRequester = remember { FocusRequester() }
@@ -72,9 +76,16 @@ fun ProtectScreen(
 	}
 
 	fun submit() {
-		if (pin.length < MIN_PIN_LENGTH) return
-		if (!onVerifyPin(pin)) {
-			isError = true
+		if (verifying || pin.length < MIN_PIN_LENGTH) return
+		verifying = true
+		scope.launch {
+			try {
+				if (!onVerifyPin(pin)) {
+					pin = ""
+					isError = true
+					kotlinx.coroutines.delay(750)
+				}
+			} finally { verifying = false }
 		}
 	}
 
@@ -126,6 +137,7 @@ fun ProtectScreen(
 				Spacer(Modifier.height(32.dp))
 				OutlinedTextField(
 					value = pin,
+					enabled = !verifying,
 					onValueChange = { new ->
 						isError = false
 						pin = new.filter(Char::isDigit).take(MAX_PIN_LENGTH)
@@ -159,7 +171,7 @@ fun ProtectScreen(
 		) {
 			Button(
 				onClick = { if (isPinMode) submit() else onBiometric() },
-				enabled = !isPinMode || pin.length >= MIN_PIN_LENGTH,
+				enabled = !verifying && (!isPinMode || pin.length >= MIN_PIN_LENGTH),
 				shape = RoundedCornerShape(28.dp),
 				modifier = Modifier
 					.fillMaxWidth()

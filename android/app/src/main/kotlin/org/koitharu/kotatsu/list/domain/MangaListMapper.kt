@@ -6,7 +6,6 @@ import androidx.annotation.ColorRes
 import androidx.annotation.IntDef
 import androidx.collection.MutableScatterSet
 import androidx.collection.ScatterSet
-import dagger.Reusable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
@@ -29,7 +28,6 @@ import org.koitharu.kotatsu.tracker.domain.model.TrackingLogItem
 import org.koitharu.kotatsu.tracker.ui.feed.model.FeedItem
 import javax.inject.Inject
 
-@Reusable
 class MangaListMapper @Inject constructor(
 	@ApplicationContext context: Context,
 	private val settings: AppSettings,
@@ -38,7 +36,7 @@ class MangaListMapper @Inject constructor(
 	private val favouritesRepository: FavouritesRepository,
 	private val localMangaIndex: LocalMangaIndex,
 	private val dataRepository: MangaDataRepository,
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 ) {
 
 	private val dict by lazy { readTagsDict(context) }

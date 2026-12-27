@@ -32,6 +32,8 @@ class ProtectActivity :
 	@Inject
 	lateinit var settings: AppSettings
 
+	@Inject lateinit var spaces: org.koitharu.kotatsu.privacy.PrivateSpace
+
 	private val biometricPrompt = registerForAuthenticationResult(resultCallback = this)
 	private var isAutoPromptPending = true
 	private var isPromptShowing = false
@@ -46,7 +48,15 @@ class ProtectActivity :
 				ProtectScreen(
 					isPinMode = isPinMode,
 					onVerifyPin = { pin ->
-						settings.verifyAppPassword(pin).also { if (it) unlockAndFinish() }
+						if (settings.hasPrivateSpace) {
+							val choice = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+								spaces.checkPin(pin)
+							}
+							if (choice != null && hasWindowFocus() && !isFinishing) {
+								protectHelper.unlockSpace(this, choice)
+								true
+							} else false
+						} else settings.verifyAppPassword(pin).also { if (it) unlockAndFinish() }
 					},
 					onBiometric = { startUnlockFlow() },
 					onCancel = { finishAffinity() },
@@ -78,7 +88,7 @@ class ProtectActivity :
 
 	override fun onAuthResult(result: AuthenticationResult) {
 		isPromptShowing = false
-		if (result.isSuccess()) {
+		if (!isPinMode && result.isSuccess()) {
 			unlockAndFinish()
 		}
 	}

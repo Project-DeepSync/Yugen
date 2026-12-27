@@ -2,7 +2,6 @@ package org.koitharu.kotatsu.bookmarks.domain
 
 import android.database.SQLException
 import androidx.room.withTransaction
-import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.bookmarks.data.BookmarkEntity
@@ -19,9 +18,8 @@ import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.parsers.model.Manga
 import javax.inject.Inject
 
-@Reusable
 class BookmarksRepository @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 ) {
 
 	fun observeBookmark(manga: Manga, chapterId: Long, page: Int): Flow<Bookmark?> {

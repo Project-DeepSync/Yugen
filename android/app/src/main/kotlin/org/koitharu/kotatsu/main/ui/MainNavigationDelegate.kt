@@ -226,6 +226,7 @@ class MainNavigationDelegate(
 			R.id.nav_home -> HomeFragment::class.java
 			R.id.nav_history -> HistoryListFragment::class.java
 			R.id.nav_favorites -> FavouritesContainerFragment::class.java
+			R.id.nav_community -> org.koitharu.kotatsu.community.CommunityHomeFragment::class.java
 			R.id.nav_explore -> ExploreFragment::class.java
 			R.id.nav_feed -> FeedFragment::class.java
 			R.id.nav_local -> LocalListFragment::class.java
@@ -244,6 +245,7 @@ class MainNavigationDelegate(
 		is HomeFragment -> R.id.nav_home
 		is HistoryListFragment -> R.id.nav_history
 		is FavouritesContainerFragment -> R.id.nav_favorites
+		is org.koitharu.kotatsu.community.CommunityHomeFragment -> R.id.nav_community
 		is ExploreFragment -> R.id.nav_explore
 		is FeedFragment -> R.id.nav_feed
 		is LocalListFragment -> R.id.nav_local
@@ -515,6 +517,6 @@ class MainNavigationDelegate(
 
 	companion object {
 
-		const val MAX_ITEM_COUNT = 4
+		const val MAX_ITEM_COUNT = 5
 	}
 }

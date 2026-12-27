@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.scrobbling.common.domain
 
-import dagger.Reusable
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.history.data.HistoryRepository
@@ -15,7 +14,6 @@ import javax.inject.Inject
  * tied to the tracker entry right away, and local progress brought up to the tracker's, otherwise
  * the two drift apart: the next chapter or episode would be tracked as if nothing had been watched.
  */
-@Reusable
 class LinkTrackerEntryUseCase @Inject constructor(
 	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
 	private val historyRepository: HistoryRepository,

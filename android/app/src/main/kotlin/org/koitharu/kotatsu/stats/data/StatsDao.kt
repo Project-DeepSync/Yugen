@@ -17,6 +17,9 @@ import kotlin.collections.forEach
 @Dao
 abstract class StatsDao {
 
+	@Query("DELETE FROM stats WHERE manga_id = :mangaId")
+	abstract suspend fun deleteForSpaceMove(mangaId: Long)
+
 	@Query("SELECT * FROM stats WHERE manga_id = :mangaId ORDER BY started_at")
 	abstract suspend fun findAll(mangaId: Long): List<StatsEntity>
 

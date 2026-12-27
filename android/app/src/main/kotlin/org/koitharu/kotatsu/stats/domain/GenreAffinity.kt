@@ -11,7 +11,6 @@ import org.koitharu.kotatsu.metadata.DISCOVER_GENRES
 import org.koitharu.kotatsu.metadata.TV_GENRES
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import javax.inject.Inject
-import javax.inject.Singleton
 
 /** How strongly the user leans to one genre. [score] is relative, 0..1 against their strongest genre. */
 data class GenreScore(
@@ -31,9 +30,8 @@ data class GenreScore(
  * glance, so it counts double), plus a bonus for the time spent on it, capped so one binge cannot bury
  * everything else.
  */
-@Singleton
 class GenreAffinityRepository @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val favourites: FavouritesRepository,
 	private val history: HistoryRepository,
 ) {

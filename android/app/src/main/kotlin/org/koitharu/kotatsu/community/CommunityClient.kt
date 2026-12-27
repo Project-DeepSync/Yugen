@@ -39,15 +39,18 @@ data class CommunityTarget(
 	val chapterKey: String,
 	val chapterTitle: String,
 	val chapterNumber: Float? = null,
+	val isMovie: Boolean = false,
 )
 
-class CommunityError(message: String) : Exception(message)
+class CommunityError(message: String, val status: Int = 0) : Exception(message)
 
 object CommunityPrefs {
 	private const val PREFS_NAME = "novel_discussion"
 	private const val KEY_SERVER = "server"
 	private const val ACCOUNT_KEY = "novel_realm_account"
-	const val DEFAULT_SERVER = "https://yugen-community.onrender.com"
+	val DEFAULT_SERVER = if (org.koitharu.kotatsu.BuildConfig.LOCAL_COMMUNITY) {
+		"http://127.0.0.1:8787"
+	} else "https://yugen-community.onrender.com"
 
 	fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -71,7 +74,9 @@ object CommunityPrefs {
 
 	suspend fun loadSession(context: Context): CommunitySession? = withContext(Dispatchers.IO) {
 		val server = serverUrl(context)
-		val raw = SecretStore(context.applicationContext).get(ACCOUNT_KEY) ?: return@withContext null
+		val store = SecretStore(context.applicationContext)
+		val raw = (if (isLocalPreview(context)) store.get("community_preview") else null)
+			?: store.get(ACCOUNT_KEY) ?: return@withContext null
 		val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext null
 		if (obj.optString("server") != server) return@withContext null
 		val token = obj.optString("token")
@@ -92,11 +97,46 @@ object CommunityPrefs {
 			.put("token", session.token)
 			.put("provider", session.provider)
 			.put("avatarUrl", session.avatarUrl)
-		SecretStore(context.applicationContext).set(ACCOUNT_KEY, data.toString())
+		val key = if (isLocalPreview(context)) "community_preview" else ACCOUNT_KEY
+		SecretStore(context.applicationContext).set(key, data.toString())
+		revision.value += 1
 	}
 
 	suspend fun clearSession(context: Context) = withContext(Dispatchers.IO) {
-		SecretStore(context.applicationContext).set(ACCOUNT_KEY, null)
+		val store = SecretStore(context.applicationContext)
+		if (isLocalPreview(context)) store.set("community_preview", "{}") else store.set(ACCOUNT_KEY, null)
+		revision.value += 1
+	}
+
+	private val revision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+	internal val sessionChanges: kotlinx.coroutines.flow.StateFlow<Long> = revision
+
+	internal suspend fun verify(session: CommunitySession): Long = withContext(Dispatchers.IO) {
+		val api = CommunityClient(session.server, session.token)
+		JSONObject(api.request("users/me")).getLong("id").also { require(it > 0) }
+	}
+
+	internal fun isLocalPreview(context: Context) = org.koitharu.kotatsu.BuildConfig.DEBUG &&
+		serverUrl(context) == "http://127.0.0.1:8787"
+
+	internal suspend fun localTester(context: Context): CommunitySession = withContext(Dispatchers.IO) {
+		check(isLocalPreview(context))
+		val api = CommunityClient(serverUrl(context))
+		check(JSONObject(api.request("health")).optString("storage") == "sqlite")
+		val existing = loadSession(context)
+		if (existing != null) {
+			try {
+				verify(existing)
+				return@withContext existing
+			} catch (e: CommunityError) {
+				if (e.status != 401) throw e
+			}
+		}
+		val id = java.util.UUID.randomUUID()
+		val tester = api.registerEmail("tester-$id@example.invalid", java.util.UUID.randomUUID().toString(), "Yugen Tester")
+		verify(tester)
+		saveSession(context, tester.copy(provider = "local test"))
+		tester.copy(provider = "local test")
 	}
 
 	fun launchOAuthSignIn(context: Context, provider: String) {
@@ -116,7 +156,9 @@ class CommunityClient(
 ) {
 	companion object {
 		private val sharedClient: OkHttpClient by lazy {
-			OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false).build()
+			OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false)
+				.readTimeout(75, java.util.concurrent.TimeUnit.SECONDS)
+				.build()
 		}
 	}
 
@@ -130,6 +172,8 @@ class CommunityClient(
 	): String {
 		val cleanServer = server.trimEnd('/')
 		val req = Request.Builder().url("$cleanServer/api/$path")
+		// Wireless ADB can drop an idle forwarded socket. Never replay a write.
+		if (cleanServer.startsWith("http://127.0.0.1:")) req.header("Connection", "close")
 		if (postKey != null) req.header("Idempotency-Key", postKey)
 		if (token.isNotBlank()) req.header("Authorization", "Bearer $token")
 		val reqBody = body?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType())
@@ -154,6 +198,7 @@ class CommunityClient(
 							else -> "Community server returned HTTP ${response.code}."
 						}
 					},
+					response.code,
 				)
 			}
 			return raw
@@ -239,6 +284,8 @@ class CommunityClient(
 		threadId: Long,
 		body: String,
 		parentId: Long? = null,
+		blockIndex: Int? = null,
+		poll: List<String> = emptyList(),
 		spoiler: Boolean = false,
 		timestampSec: Int? = null,
 		pageNumber: Int? = null,
@@ -246,6 +293,8 @@ class CommunityClient(
 		postKey: String? = null,
 	): JSONObject {
 		val payload = JSONObject().put("body", body.trim()).put("spoiler", spoiler)
+		if (poll.isNotEmpty()) payload.put("poll", JSONArray(poll))
+		if (blockIndex != null) payload.put("blockIndex", blockIndex)
 		if (parentId != null) payload.put("parentId", parentId)
 		if (timestampSec != null) payload.put("timestampSec", timestampSec)
 		if (pageNumber != null) payload.put("pageNumber", pageNumber)
@@ -253,7 +302,8 @@ class CommunityClient(
 		return JSONObject(request("threads/$threadId/comments", "POST", payload, postKey))
 	}
 
-	fun uploadImage(bytes: ByteArray, mimeType: String = "image/jpeg"): String {
+	internal fun uploadImage(image: UploadImage): String {
+		val (bytes, mimeType) = image
 		val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
 		val res = JSONObject(request("media/upload", "POST", JSONObject().put("dataBase64", b64).put("mimeType", mimeType)))
 		return res.getString("url")

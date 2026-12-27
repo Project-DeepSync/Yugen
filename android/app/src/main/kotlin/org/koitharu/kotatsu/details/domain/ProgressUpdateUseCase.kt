@@ -11,7 +11,7 @@ import javax.inject.Inject
 
 class ProgressUpdateUseCase @Inject constructor(
 	private val mangaRepositoryFactory: MangaRepository.Factory,
-	private val database: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val database: MangaDatabase,
 	private val localMangaRepository: LocalMangaRepository,
 	private val networkState: NetworkState,
 ) {

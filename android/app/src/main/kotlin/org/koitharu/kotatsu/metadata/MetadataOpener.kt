@@ -22,7 +22,6 @@ sealed interface MetaOpenResult {
  * Turns a tracker title into something the app can open: the source title the user paired with it before,
  * else the best name match among the enabled sources (remembered for next time), else a source chooser.
  */
-@Singleton
 class MetadataOpener @Inject constructor(
 	private val exploreRepository: ExploreRepository,
 	private val settings: org.koitharu.kotatsu.core.prefs.AppSettings,

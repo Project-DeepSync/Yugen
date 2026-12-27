@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.favourites.domain
 
-import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
@@ -16,10 +15,9 @@ import org.koitharu.kotatsu.local.domain.LocalObserveMapper
 import org.koitharu.kotatsu.parsers.model.Manga
 import javax.inject.Inject
 
-@Reusable
 class LocalFavoritesObserver @Inject constructor(
 	localMangaIndex: LocalMangaIndex,
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val settings: AppSettings,
 ) : LocalObserveMapper<FavouriteManga, Manga>(localMangaIndex) {
 

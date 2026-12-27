@@ -33,6 +33,7 @@ android {
 		// Public identifier (the OAuth device flow needs no secret). Pass -PGITHUB_CLIENT_ID=... or set
 		// the GITHUB_CLIENT_ID env var; empty hides GitHub sync.
 		def githubClientId = project.findProperty('GITHUB_CLIENT_ID') ?: System.getenv('GITHUB_CLIENT_ID') ?: ''
+		buildConfigField 'boolean', 'LOCAL_COMMUNITY', 'false'
 		buildConfigField 'String', 'GITHUB_CLIENT_ID', '"' + githubClientId + '"'
 		// Public identifier too (OAuth with PKCE needs no secret). Pass -PDROPBOX_APP_KEY=... or set the
 		// DROPBOX_APP_KEY env var; empty hides Dropbox sync. Register the redirect URI db-<app key>://oauth.
@@ -63,6 +64,8 @@ android {
 	}
 	buildTypes {
 		debug {
+			// Explicit opt-in for an adb-reversed, disposable SQLite server.
+			buildConfigField 'boolean', 'LOCAL_COMMUNITY', (project.findProperty('yugenLocalCommunity') == 'true').toString()
 			applicationIdSuffix = '.debug'
 		}
 		preview {

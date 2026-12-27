@@ -1,0 +1,332 @@
+package org.koitharu.kotatsu.community
+
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.koitharu.kotatsu.R
+
+private suspend fun CommunitySession.fetch(path: String, method: String = "GET", data: JSONObject? = null) =
+	withContext(Dispatchers.IO) { JSONObject(CommunityClient(server, token).request(path, method, data)) }
+
+@Composable
+internal fun MentionButton(append: (String) -> Unit) {
+	var open by remember { mutableStateOf(false) }
+	IconButton(onClick = { open = true }) { Text("@", style = MaterialTheme.typography.titleLarge) }
+	if (!open) return
+	val context = LocalContext.current
+	var query by remember { mutableStateOf("") }
+	var results by remember { mutableStateOf(emptyList<JSONObject>()) }
+	var status by remember { mutableStateOf("") }
+	LaunchedEffect(query) {
+		results = emptyList()
+		status = ""
+		if (query.isBlank()) return@LaunchedEffect
+		delay(250)
+		try {
+			val session = CommunityPrefs.loadSession(context) ?: error("Sign in to mention someone.")
+			val rows = session.fetch("forum/mentions?q=" + Uri.encode(query.trim().removePrefix("@"))).getJSONArray("items")
+			results = List(rows.length()) { rows.getJSONObject(it) }
+			if (results.isEmpty()) status = "No matching members"
+		} catch (e: CancellationException) { throw e }
+		catch (e: Exception) { status = e.message.orEmpty() }
+	}
+	AlertDialog(onDismissRequest = { open = false }, title = { Text("Mention someone") }, text = {
+		Column {
+			OutlinedTextField(query, { query = it }, label = { Text("Display name") }, singleLine = true)
+			if (status.isNotEmpty()) Text(status)
+			LazyColumn(Modifier.heightIn(max = 240.dp)) {
+				items(results) { user ->
+					val name = user.getString("pseudo")
+					val handle = "@" + name.replace(Regex("""[^\p{L}\p{N}_.-]"""), "_") + "#" + user.getLong("id")
+					TextButton(onClick = { append(" $handle "); open = false }) { Text(handle) }
+				}
+			}
+		}
+	}, confirmButton = { TextButton(onClick = { open = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun ProfileGroup(title: String, icon: Int, content: @Composable ColumnScope.() -> Unit) {
+	val colors = MaterialTheme.colorScheme
+	Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+		Row(Modifier.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			Icon(painterResource(icon), null, Modifier.size(18.dp), tint = colors.primary)
+			Text(title, style = MaterialTheme.typography.titleSmall, color = colors.primary)
+		}
+		Surface(shape = RoundedCornerShape(22.dp), color = colors.surfaceContainerLow) {
+			Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), content = content)
+		}
+	}
+}
+
+@Composable
+private fun ProfileSwitch(label: String, checked: Boolean, enabled: Boolean, hint: String? = null, change: (Boolean) -> Unit) {
+	Row(Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = change).padding(vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+		Column(Modifier.weight(1f)) {
+			Text(label, style = MaterialTheme.typography.bodyLarge)
+			if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+		}
+		Switch(checked, onCheckedChange = null, enabled = enabled)
+	}
+}
+
+private data class SavedProfile(
+	val displayName: String,
+	val bio: String,
+	val replies: Boolean,
+	val mentions: Boolean,
+	val discoverable: Boolean,
+)
+
+@Composable
+internal fun ProfilePreferences(
+	account: String, avatar: String, provider: String, status: String, uploading: Boolean, photoError: String,
+	onPhoto: () -> Unit, onQuotes: () -> Unit, onSignOut: () -> Unit,
+) {
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	val c = MaterialTheme.colorScheme
+	var name by rememberSaveable { mutableStateOf(account) }
+	var bio by rememberSaveable { mutableStateOf("") }
+	var prefs by remember { mutableStateOf<JSONObject?>(null) }
+	var original by remember { mutableStateOf<SavedProfile?>(null) }
+	var busy by remember { mutableStateOf(false) }
+	var problem by remember { mutableStateOf("") }
+	var showBlocked by rememberSaveable { mutableStateOf(false) }
+	var confirmLogout by remember { mutableStateOf(false) }
+	val enabled = !busy && !uploading
+	fun values(n: String, b: String, obj: JSONObject) = SavedProfile(
+		n, b, obj.optBoolean("replies"), obj.optBoolean("mentions"), obj.optBoolean("discoverable"),
+	)
+	fun runAction(block: suspend CommunitySession.() -> Unit) {
+		if (!enabled) return
+		busy = true
+		scope.launch {
+			try {
+				problem = ""
+				val session = CommunityPrefs.loadSession(context) ?: error("Sign in first.")
+				session.block()
+			} catch (e: CancellationException) { throw e }
+			catch (e: Exception) { problem = e.message ?: "Couldn’t reach Community. Please try again." }
+			finally { busy = false }
+		}
+	}
+	fun load() = runAction {
+		val profile = fetch("users/me")
+		val settings = fetch("forum/preferences")
+		name = profile.str("pseudo")
+		bio = profile.str("bio")
+		original = values(name, bio, settings)
+		prefs = settings
+	}
+	LaunchedEffect(Unit) { load() }
+	val changed = prefs?.let { values(name, bio, it) != original } == true
+	Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
+		Column(Modifier.weight(1f).fillMaxWidth().nestedScroll(rememberNestedScrollInteropConnection())
+			.padding(horizontal = 16.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+			.verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
+			verticalArrangement = Arrangement.spacedBy(20.dp)) {
+			Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer) {
+				Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+						Box(Modifier.clickable(enabled = enabled, onClick = onPhoto)) {
+							AvatarBadge(name.ifBlank { account }, avatar, 60)
+							Surface(Modifier.align(Alignment.BottomEnd), shape = CircleShape, color = c.primary) {
+								Icon(painterResource(R.drawable.ic_edit), "Change profile picture", Modifier.padding(5.dp).size(14.dp))
+							}
+						}
+						Column(Modifier.weight(1f)) {
+							Text(name.ifBlank { account }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+								maxLines = 1, overflow = TextOverflow.Ellipsis)
+							Text(status.ifBlank { "Signed in via " + provider.ifBlank { "email" } },
+								style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+						}
+					}
+					if (uploading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+					if (photoError.isNotBlank()) Text(photoError, color = c.error)
+					if (prefs != null) {
+						OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), enabled = enabled,
+							label = { Text("Display name") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+						OutlinedTextField(bio, { bio = it.take(300) }, Modifier.fillMaxWidth(), enabled = enabled,
+							label = { Text("Bio") }, placeholder = { Text("What are you reading or watching?") },
+							minLines = 2, maxLines = 5, shape = RoundedCornerShape(16.dp))
+					}
+					if (problem.isNotEmpty() && prefs == null) {
+						Text(problem, color = c.error)
+						OutlinedButton(onClick = { load() }) { Text("Try again") }
+					}
+				}
+			}
+			prefs?.let { settings ->
+				fun update(key: String, flag: Boolean) { prefs = JSONObject(settings.toString()).put(key, flag) }
+				ProfileGroup("In-app notifications", R.drawable.ic_notification) {
+					ProfileSwitch("Replies to me", settings.optBoolean("replies"), enabled) { update("replies", it) }
+					HorizontalDivider(color = c.outlineVariant.copy(alpha = .4f))
+					ProfileSwitch("Mentions", settings.optBoolean("mentions"), enabled) { update("mentions", it) }
+				}
+				ProfileGroup("Privacy", R.drawable.ic_shield) {
+					ProfileSwitch("Discoverable", settings.optBoolean("discoverable"), enabled,
+						"Let people find and mention you") { update("discoverable", it) }
+					HorizontalDivider(color = c.outlineVariant.copy(alpha = .4f))
+					val blocked = settings.optJSONArray("blocked") ?: org.json.JSONArray()
+					Row(Modifier.fillMaxWidth().clickable(enabled = blocked.length() > 0) { showBlocked = !showBlocked }
+						.heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+						Text("Blocked members", Modifier.weight(1f))
+						Text(blocked.length().toString(), color = c.onSurfaceVariant)
+						if (blocked.length() > 0) Icon(painterResource(if (showBlocked) R.drawable.ic_expand_more else R.drawable.ic_chevron_right),
+							if (showBlocked) "Collapse" else "Expand")
+					}
+					if (showBlocked) repeat(blocked.length()) { i ->
+						val member = blocked.getJSONObject(i)
+						Row(verticalAlignment = Alignment.CenterVertically) {
+							Text(member.str("pseudo"), Modifier.weight(1f))
+							TextButton(enabled = enabled, onClick = {
+								runAction {
+									fetch("forum/blocks/" + member.getLong("id"), "DELETE")
+									blocked.remove(i)
+									prefs = JSONObject(settings.toString())
+								}
+							}) { Text("Unblock") }
+						}
+					}
+				}
+			}
+			Surface(onClick = onQuotes, shape = RoundedCornerShape(20.dp), color = c.surfaceContainerLow) {
+				Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+					Icon(painterResource(R.drawable.ic_images), null, Modifier.size(22.dp))
+					Text("My quote cards", Modifier.weight(1f))
+					Icon(painterResource(R.drawable.ic_chevron_right), null)
+				}
+			}
+			TextButton(onClick = { confirmLogout = true }, enabled = enabled, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+				Text("Sign out on this device", color = c.error)
+			}
+		}
+		if (problem.isNotBlank() && prefs != null) Text(problem, Modifier.padding(12.dp), color = c.error)
+		if (changed) Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+			TextButton(enabled = enabled, onClick = {
+				val initial = original ?: return@TextButton
+				name = initial.displayName
+				bio = initial.bio
+				prefs = JSONObject(prefs.toString()).put("replies", initial.replies).put("mentions", initial.mentions).put("discoverable", initial.discoverable)
+				problem = ""
+			}) { Text("Reset") }
+			Button(modifier = Modifier.weight(1f), enabled = enabled && name.isNotBlank(), onClick = {
+				val current = prefs ?: return@Button
+				runAction {
+					fetch("forum/preferences", "PUT", current)
+					val saved = fetch("users/me", "PATCH", JSONObject().put("pseudo", name.trim()).put("bio", bio))
+					val updated = saved.getString("pseudo")
+					bio = saved.str("bio")
+					CommunityPrefs.saveSession(context, copy(name = updated))
+					name = updated
+					original = values(updated, bio, current)
+					android.widget.Toast.makeText(context, "Changes saved", android.widget.Toast.LENGTH_SHORT).show()
+				}
+			}) { Text(if (busy) "Saving…" else "Save changes") }
+		}
+	}
+	if (confirmLogout) AlertDialog(onDismissRequest = { confirmLogout = false }, title = { Text("Sign out of Community?") },
+		text = { Text("This signs you out on this device. Unsaved changes will be lost.") },
+		confirmButton = { TextButton(onClick = { confirmLogout = false; onSignOut() }) { Text("Sign out", color = c.error) } },
+		dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancel") } })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StarReview(workId: Long, userId: Long, title: String, close: () -> Unit) {
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	val media = rememberDraftMedia()
+	var rating by remember { mutableIntStateOf(0) }
+	var draft by remember { mutableStateOf("") }
+	var existing by remember { mutableStateOf<JSONObject?>(null) }
+	var confirm by remember { mutableStateOf(false) }
+	var busy by remember { mutableStateOf(false) }
+	var problem by remember { mutableStateOf("") }
+	var loaded by remember { mutableStateOf(false) }
+	fun act(block: suspend CommunitySession.() -> Unit) {
+		if (busy) return
+		busy = true
+		scope.launch {
+			try {
+				problem = ""
+				val session = CommunityPrefs.loadSession(context) ?: error("Sign in to review.")
+				session.block()
+			} catch (e: CancellationException) { throw e }
+			catch (e: Exception) { problem = e.message.orEmpty() }
+			finally { busy = false }
+		}
+	}
+	LaunchedEffect(workId, userId) {
+		if (userId > 0 && workId > 0) act {
+			val rows = fetch("works/$workId/reviews").getJSONArray("items")
+			existing = (0 until rows.length()).map { rows.getJSONObject(it) }.firstOrNull { it.optLong("user_id") == userId }
+			rating = existing?.optInt("rating") ?: 0
+			draft = existing?.str("body").orEmpty()
+			loaded = true
+		}
+	}
+	ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+		Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+			verticalArrangement = Arrangement.spacedBy(8.dp)) {
+			Text("Rate and review", style = MaterialTheme.typography.titleLarge)
+			Text(title, style = MaterialTheme.typography.bodyMedium)
+			if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+			if (problem.isNotBlank()) Text(problem, color = MaterialTheme.colorScheme.error)
+			if (userId == 0L) Text("Sign in under Settings → Community profile to review.")
+			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+				for (i in 1..5) IconButton(enabled = loaded && !busy, onClick = { rating = i }) {
+					Icon(painterResource(R.drawable.ic_star_rate), "$i stars", Modifier.size(32.dp),
+						tint = if (i <= rating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+				}
+			}
+			KeyboardMedia(media) {
+				OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth().then(media.receiver()), enabled = loaded && !busy,
+					label = { Text("Review (optional)") }, minLines = 2, maxLines = 5)
+			}
+			Row(verticalAlignment = Alignment.CenterVertically) { MediaTools(media) { draft += it } }
+			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+				if (existing != null) TextButton(enabled = !busy, onClick = { confirm = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+				Button(enabled = loaded && !busy && rating > 0 && !media.uploading, onClick = {
+					act {
+						val old = existing
+						fetch("works/$workId/reviews", "PUT", JSONObject().put("rating", rating)
+							.put("title", old?.str("title").orEmpty()).put("body", media.body(draft)).put("spoiler", old?.optInt("spoiler") == 1))
+						close()
+					}
+				}) { Text(if (existing == null) "Submit rating" else "Update review") }
+			}
+		}
+	}
+	if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Delete your review?") },
+		text = { Text("This also removes its replies.") }, confirmButton = {
+			TextButton(onClick = { confirm = false; act { fetch("forum/reviews/" + existing!!.getLong("id"), "DELETE"); close() } }) { Text("Delete") }
+		}, dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+}

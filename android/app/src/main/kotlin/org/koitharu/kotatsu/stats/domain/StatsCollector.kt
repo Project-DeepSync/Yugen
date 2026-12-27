@@ -17,7 +17,7 @@ import javax.inject.Inject
 
 @ViewModelScoped
 class StatsCollector @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val settings: AppSettings,
 	lifecycle: ViewModelLifecycle,
 ) {

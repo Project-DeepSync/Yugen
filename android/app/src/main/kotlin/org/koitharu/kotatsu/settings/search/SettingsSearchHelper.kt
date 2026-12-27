@@ -114,8 +114,10 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_SHORTCUTS, R.string.history_shortcuts, R.string.history_shortcuts_summary, crumbs, AppearanceSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, ctx.getString(R.string.privacy)) { crumbs ->
-				addItem(AppSettings.KEY_PROTECT_APP, R.string.require_unlock, R.string.require_unlock_summary, crumbs, AppearanceSettingsFragment::class.java)
-				addItem(AppSettings.KEY_PROTECT_APP_TIMEOUT, R.string.require_unlock_after, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_PRIVATE_SPACE, R.string.private_space_title, R.string.private_space_summary, crumbs, org.koitharu.kotatsu.settings.UnlockSettingsFragment::class.java)
+				addItem(AppSettings.KEY_ADULT_TIMEOUT, R.string.adult_timeout_title, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_PROTECT_APP, R.string.require_unlock, R.string.require_unlock_summary, crumbs, org.koitharu.kotatsu.settings.UnlockSettingsFragment::class.java)
+				addItem(AppSettings.KEY_PROTECT_APP_TIMEOUT, R.string.require_unlock_after, breadcrumbs = crumbs, fragmentClass = org.koitharu.kotatsu.settings.UnlockSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SCREENSHOTS_POLICY, R.string.screenshots_policy, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.screenshots_policy))
 			}
 		}

@@ -8,6 +8,8 @@ import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +67,7 @@ internal fun CommunityFeedScreen(
 	openComposerTick: Int = 0,
 	bottomInsetPx: Int = 0,
 	showStandaloneHeader: Boolean = false,
+	onComposerClosed: (() -> Unit)? = null,
 ) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
@@ -94,10 +97,10 @@ internal fun CommunityFeedScreen(
 
 	var composerOpen by remember { mutableStateOf(false) }
 	var draft by remember(mediaType) { mutableStateOf("") }
-	var attachedImageUri by remember(mediaType) { mutableStateOf<Uri?>(null) }
-	val postKey = remember(draft, mediaType) { java.util.UUID.randomUUID().toString() }
+	val media = rememberDraftMedia(mediaType)
+	val postKey = remember(draft, mediaType, media.url) { java.util.UUID.randomUUID().toString() }
 	val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-		if (uri != null) attachedImageUri = uri
+		if (uri != null) media.attach(uri)
 	}
 
 	LaunchedEffect(openComposerTick) {
@@ -135,7 +138,7 @@ internal fun CommunityFeedScreen(
 	}
 
 	LaunchedEffect(sessionLoaded, mediaType, refresh) {
-		if (!sessionLoaded) return@LaunchedEffect
+		if (!sessionLoaded || onComposerClosed != null) return@LaunchedEffect
 		loadFeed(reset = cursor.isBlank())
 	}
 
@@ -147,11 +150,11 @@ internal fun CommunityFeedScreen(
 	}
 
 	if (composerOpen) {
-		ModalBottomSheet(onDismissRequest = { composerOpen = false }) {
+		ModalBottomSheet(onDismissRequest = { composerOpen = false; onComposerClosed?.invoke() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
 			Column(
 				modifier = Modifier
 					.fillMaxWidth()
-					.imePadding()
+					.imePadding().verticalScroll(rememberScrollState())
 					.padding(horizontal = 20.dp)
 					.padding(bottom = 24.dp),
 				verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -161,11 +164,17 @@ internal fun CommunityFeedScreen(
 					horizontalArrangement = Arrangement.SpaceBetween,
 					verticalAlignment = Alignment.CenterVertically,
 				) {
-					Text("New post · $modeTitle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-					IconButton(onClick = { composerOpen = false }) {
+					PostBadge(R.drawable.ic_images)
+					Spacer(Modifier.width(12.dp))
+					Column(Modifier.weight(1f)) {
+						Text("Text or image", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+						Text(modeTitle, color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+					}
+					IconButton(onClick = { composerOpen = false; onComposerClosed?.invoke() }) {
 						Icon(painterResource(R.drawable.ic_close), "Close")
 					}
 				}
+				if (error.isNotBlank()) Text(error, color = c.error)
 				if (session == null) {
 					Text(
 						"Sign in via Settings → Community profile (GitHub or Email) to post.",
@@ -173,34 +182,20 @@ internal fun CommunityFeedScreen(
 						style = MaterialTheme.typography.bodyMedium,
 					)
 				} else {
-					TextField(
-						value = draft,
-						onValueChange = { draft = it },
-						modifier = Modifier.fillMaxWidth(),
-						enabled = !busy,
-						minLines = 3,
-						maxLines = 6,
-						shape = RoundedCornerShape(18.dp),
-						colors = TextFieldDefaults.colors(
-							focusedContainerColor = c.primaryContainer.copy(alpha = 0.45f),
-							unfocusedContainerColor = c.surfaceContainerHighest,
-							focusedIndicatorColor = Color.Transparent,
-							unfocusedIndicatorColor = Color.Transparent,
-						),
-						label = { Text("Share something with $modeTitle...") },
-					)
-					Row(
-						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.SpaceBetween,
-						verticalAlignment = Alignment.CenterVertically,
-					) {
-						OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy) {
-							Icon(painterResource(R.drawable.ic_save), null, modifier = Modifier.size(18.dp))
-							Spacer(Modifier.width(8.dp))
-							Text(if (attachedImageUri != null) "Image attached" else "Add image")
+					Surface(shape = RoundedCornerShape(22.dp), color = c.surfaceContainer) {
+						Column {
+							KeyboardMedia(media) {
+								TextField(draft, { draft = it }, Modifier.fillMaxWidth().then(media.receiver()),
+									enabled = !busy, minLines = 5, maxLines = 8, colors = editorColors(),
+									placeholder = { Text("What’s on your mind?") })
+							}
+							AttachmentBar(media, { imagePicker.launch("image/*") }) { draft += it }
 						}
+					}
+					Row {
 						Button(
-							enabled = (draft.isNotBlank() || attachedImageUri != null) && !busy,
+							modifier = Modifier.fillMaxWidth().height(50.dp),
+							enabled = (draft.isNotBlank() || media.url.isNotEmpty()) && !busy && !media.uploading,
 							onClick = {
 								scope.launch {
 									val s = session ?: return@launch
@@ -209,16 +204,13 @@ internal fun CommunityFeedScreen(
 									try {
 										withContext(Dispatchers.IO) {
 											val api = CommunityClient(s.server, s.token)
-											val uploadedUrl = attachedImageUri?.let { uri ->
-												val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-												val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-												if (bytes != null && bytes.isNotEmpty()) api.uploadImage(bytes, mime) else null
-											}
+											val uploadedUrl = media.url.takeIf { it.isNotEmpty() }
 											api.postSocial(draft, imageUrl = uploadedUrl, postKey = postKey, mediaType = mediaType)
 										}
 										draft = ""
-										attachedImageUri = null
+										media.clear()
 										composerOpen = false
+										onComposerClosed?.invoke()
 										cursor = ""
 										refresh++
 									} catch (e: Exception) {
@@ -235,6 +227,7 @@ internal fun CommunityFeedScreen(
 		}
 	}
 
+	if (onComposerClosed != null) return
 	var replyPost by remember { mutableStateOf<JSONObject?>(null) }
 	replyPost?.let { activePost ->
 		SocialPostRepliesSheet(

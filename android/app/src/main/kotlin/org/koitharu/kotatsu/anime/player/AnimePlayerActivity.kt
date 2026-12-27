@@ -166,7 +166,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 	@Inject lateinit var repositoryFactory: MangaRepository.Factory
 	@Inject lateinit var history: HistoryRepository
 	@Inject lateinit var skipLinks: org.koitharu.kotatsu.scrobbling.anilist.data.AniListRepository
-	@Inject lateinit var db: MangaDatabase
+	@org.koitharu.kotatsu.privacy.ActiveLibrary @Inject lateinit var db: MangaDatabase
 	@Inject lateinit var appSettings: AppSettings
 	@Inject lateinit var downloadScheduler: org.koitharu.kotatsu.download.ui.worker.DownloadWorker.Scheduler
 
