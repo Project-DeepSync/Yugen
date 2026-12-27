@@ -46,6 +46,7 @@ enum class HomeBannerStyle(@StringRes val titleRes: Int, @StringRes val descRes:
 	CARD(R.string.ds_banner_card, R.string.ds_banner_card_desc),
 	SPOTLIGHT(R.string.ds_banner_spotlight, R.string.ds_banner_spotlight_desc),
 	EDGE(R.string.ds_banner_edge, R.string.ds_banner_edge_desc),
+	LANDSCAPE(R.string.ds_banner_landscape, R.string.ds_banner_landscape_desc),
 }
 
 /**

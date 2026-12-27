@@ -557,6 +557,11 @@
     <string name="theme_name_sakura">Sakura</string>
     <string name="theme_name_shana">Shana</string>
     <string name="theme_name_getsu">Getsu</string>
+    <string name="theme_name_midnight">Midnight Cyan</string>
+    <string name="theme_name_emerald">Deep Emerald</string>
+    <string name="theme_name_royal">Royal Lavender</string>
+    <string name="theme_name_crimson">Crimson Rose</string>
+    <string name="theme_name_slate_amber">Warm Amber</string>
     <string name="theme_name_mamimi">Mamimi</string>
     <string name="theme_name_kanade">Kanade</string>
     <string name="nothing_here">There is nothing here</string>
@@ -1553,6 +1558,8 @@
     <string name="ds_banner_card_desc">Poster and title over artwork or blur</string>
     <string name="ds_banner_spotlight">Spotlight</string>
     <string name="ds_banner_spotlight_desc">Centered covers with a swipeable carousel</string>
+    <string name="ds_banner_landscape">Landscape</string>
+    <string name="ds_banner_landscape_desc">Wide artwork with title, rating pill and synopsis card</string>
     <string name="ds_banner_rotate">Auto-rotate banner</string>
     <string name="ds_banner_rotate_summary">Turn to the next title every five seconds</string>
     <string name="ds_about_tagline">Read manga and light novels, and keep your trackers in sync.</string>

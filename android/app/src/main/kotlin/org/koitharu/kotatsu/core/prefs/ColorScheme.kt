@@ -26,6 +26,11 @@ enum class ColorScheme(
 	AMBER(R.style.ThemeOverlay_Kotatsu_Amber, R.string.theme_name_amber),
 	SKY(R.style.ThemeOverlay_Kotatsu_Sky, R.string.theme_name_sky),
 	GETSU(R.style.ThemeOverlay_Kotatsu_Getsu, R.string.theme_name_getsu),
+	MIDNIGHT(R.style.ThemeOverlay_Kotatsu_Midnight, R.string.theme_name_midnight),
+	EMERALD(R.style.ThemeOverlay_Kotatsu_Emerald, R.string.theme_name_emerald),
+	ROYAL(R.style.ThemeOverlay_Kotatsu_Royal, R.string.theme_name_royal),
+	CRIMSON(R.style.ThemeOverlay_Kotatsu_Crimson, R.string.theme_name_crimson),
+	SLATE_AMBER(R.style.ThemeOverlay_Kotatsu_SlateAmber, R.string.theme_name_slate_amber),
 	;
 
 	companion object {

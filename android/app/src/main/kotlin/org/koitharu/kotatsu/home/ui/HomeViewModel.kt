@@ -324,6 +324,24 @@ class HomeViewModel @Inject constructor(
 	 * Opens a title from a tracker's own list: finds it in the sources, then ties that copy to the
 	 * tracker entry and brings local progress up to the tracker's before showing it.
 	 */
+	fun isTrackerConnected(service: ScrobblerService): Boolean =
+		scrobblers.any { it.scrobblerService == service && it.isEnabled }
+
+	fun activeTrackerAvatarUrl(cfg: HomeConfig): Flow<String?> = flow {
+		val preferred = if (cfg.mode == HomeMode.ANIME && cfg.isTvMovies) {
+			ScrobblerService.SIMKL
+		} else {
+			ScrobblerService.ANILIST
+		}
+		val active = scrobblers.firstOrNull { it.scrobblerService == preferred && it.isEnabled }
+			?: scrobblers.firstOrNull { it.isEnabled }
+		if (active == null) {
+			emit(null)
+			return@flow
+		}
+		active.user.collect { emit(it.avatar?.takeIf(String::isNotBlank)) }
+	}.catch { emit(null) }
+
 	fun openTrackerEntry(entry: TrackerReadingEntry) {
 		launchLoadingJob(Dispatchers.Default) {
 			val names = (listOf(entry.title) + entry.altTitles).distinct()

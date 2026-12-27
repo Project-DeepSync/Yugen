@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_margin="4dp"
+	android:clickable="true"
+	android:focusable="true"
+	app:cardBackgroundColor="#4D1E1E2E"
+	app:cardCornerRadius="18dp"
+	app:cardElevation="0dp"
+	app:strokeColor="#1FFFFFFF"
+	app:strokeWidth="1dp">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingBottom="8dp">
+
+		<com.google.android.material.card.MaterialCardView
+			android:id="@+id/card_cover"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+			app:cardCornerRadius="16dp"
+			app:cardElevation="0dp"
+			app:strokeWidth="0dp">
+
+			<FrameLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content">
+
+				<org.koitharu.kotatsu.image.ui.CoverImageView
+					android:id="@+id/image_cover"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:scaleType="centerCrop"
+					app:aspectRationHeight="3"
+					app:aspectRationWidth="2"
+					tools:ignore="ContentDescription" />
+
+				<TextView
+					android:id="@+id/text_rating"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_gravity="top|end"
+					android:layout_margin="6dp"
+					android:background="@drawable/bg_chip"
+					android:backgroundTint="#BF0B0B12"
+					android:paddingHorizontal="7dp"
+					android:paddingVertical="3dp"
+					android:textColor="#FFFFFFFF"
+					android:textSize="10.5sp"
+					android:textStyle="bold"
+					android:visibility="gone"
+					tools:text="★ 8.8"
+					tools:visibility="visible" />
+
+			</FrameLayout>
+
+		</com.google.android.material.card.MaterialCardView>
+
+		<TextView
+			android:id="@+id/text_title"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="8dp"
+			android:layout_marginTop="7dp"
+			android:ellipsize="end"
+			android:maxLines="1"
+			android:textColor="?attr/colorOnSurface"
+			android:textSize="12sp"
+			android:textStyle="bold"
+			tools:text="One Piece" />
+
+		<TextView
+			android:id="@+id/text_progress"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="8dp"
+			android:layout_marginTop="4dp"
+			android:background="@drawable/bg_chip"
+			android:backgroundTint="#28FFFFFF"
+			android:ellipsize="end"
+			android:maxLines="1"
+			android:paddingHorizontal="8dp"
+			android:paddingVertical="3dp"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:textSize="10.5sp"
+			android:textStyle="bold"
+			tools:text="▶ 1110 | 1180" />
+
+	</LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>

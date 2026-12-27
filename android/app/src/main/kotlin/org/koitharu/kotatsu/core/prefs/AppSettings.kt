@@ -140,7 +140,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		}
 
 	fun setColorScheme(value: ColorScheme) = prefs.edit {
-		putEnumValue(activeStyle?.let { "plugin_palette_" + it.id } ?: KEY_COLOR_THEME, value)
+		val active = activeStyle
+		if (active != null) {
+			putString("plugin_palette_" + active.id, value.name)
+			val oldKey = bundled.find { it.first == active }?.second
+			if (oldKey == "GETSU") putEnumValue(KEY_GETSU_COLOR, value) else putEnumValue(KEY_COLOR_THEME, value)
+		} else {
+			putEnumValue(KEY_COLOR_THEME, value)
+		}
 	}
 
 	val isAmoledTheme: Boolean
@@ -176,7 +183,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			} else {
 				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED || it == NavItem.SUGGESTIONS }.ifEmpty { listOf(NavItem.EXPLORE) }
 			}
-			return items.take(4)
+			return items.take(5)
 		}
 		set(value) {
 			prefs.edit {

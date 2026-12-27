@@ -49,8 +49,8 @@
 
 			<FrameLayout
 				android:id="@+id/library_brand"
-				android:layout_width="42dp"
-				android:layout_height="42dp">
+				android:layout_width="44dp"
+				android:layout_height="44dp">
 
 				<com.google.android.material.button.MaterialButton
 					android:id="@+id/button_overflow"

@@ -242,7 +242,7 @@ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
 private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, onQuick: () -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		Box(Modifier.size(42.dp).onGloballyPositioned {
+		Box(Modifier.size(44.dp).onGloballyPositioned {
 			val b = it.boundsInRoot()
 			bounds.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
 		}.headerPill().clickable(onClick = onQuick), contentAlignment = Alignment.Center) {
@@ -255,14 +255,14 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 		Surface(
 			onClick = { expanded = true },
 			modifier = Modifier.headerPill(),
-			shape = RoundedCornerShape(if (angularLibrary) 4.dp else 24.dp),
+			shape = RoundedCornerShape(if (angularLibrary) 4.dp else 22.dp),
 			color = Color.Transparent,
 			contentColor = MaterialTheme.colorScheme.primary,
 		) {
 			Row(
-				Modifier.height(42.dp).padding(start = 14.dp, end = 12.dp),
+				Modifier.height(44.dp).padding(start = 16.dp, end = 14.dp),
 				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				horizontalArrangement = Arrangement.spacedBy(6.dp),
 			) {
 				Text(
 					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> "Catalogue"; 3 -> "Feed"; else -> "Sources" }).uppercase(),
