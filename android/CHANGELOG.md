@@ -7,6 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-27
+
+### Added
+
+- **Private Space.** Set up two PINs under **Settings → Appearance → Privacy → Require unlock**. Your private PIN opens a separate library and history. Move individual titles or entire categories between spaces.
+- **Automatic NSFW shutoff.** Under **Privacy**, choose when to turn off **Allow NSFW**. You can turn it off as soon as you leave Yugen or after 30 seconds, 1 minute, 5 minutes or 15 minutes in the background. Manual control remains the default.
+
+### Improved
+
+- **Community.** Browse posts, reviews and chapter or episode discussions in one feed. Replies now show OP badges, and you can share polls, GIFs and images. Manage notifications and privacy on the new Community profile page.
+- **Home filtering.** When adult content is hidden, Home also filters out titles from 18+ sources, even if the title itself has no adult rating.
+
 ## [0.1.8] - 2026-12-23
 
 Changes since [0.1.7](https://github.com/Project-DeepSync/Yugen/releases/tag/android-v0.1.7).
