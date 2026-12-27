@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -55,8 +60,26 @@ class CommunityHomeFragment : Fragment() {
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) =
 		ComposeView(requireContext()).apply {
-			setContent { DropSauceTheme { Surface(Modifier.fillMaxSize()) { CommunityHome(mode = CommunityPrefs.activeMediaType(settings), settings = settings) } } }
+			setContent {
+				DropSauceTheme {
+					Surface(Modifier.fillMaxSize()) {
+						val mode = rememberActiveMediaType(settings)
+						key(mode) { CommunityHome(mode = mode, settings = settings) }
+					}
+				}
+			}
 		}
+}
+
+/** The Community feed for the app's current mode, updating when the mode is switched. */
+@Composable
+internal fun rememberActiveMediaType(settings: AppSettings): CommunityMediaType {
+	val changes = remember(settings) {
+		settings.observe(AppSettings.KEY_HOME_MODE, AppSettings.KEY_STREAMING_KIND)
+			.map { CommunityPrefs.activeMediaType(settings) }
+	}
+	val mode by changes.collectAsState(CommunityPrefs.activeMediaType(settings))
+	return mode
 }
 
 internal fun JSONObject.str(key: String) = if (isNull(key)) "" else optString(key)
@@ -71,6 +94,7 @@ class CommunityHeader {
 	var alerts: () -> Unit = {}
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CommunityHome(
 	header: CommunityHeader? = null,
@@ -90,7 +114,7 @@ internal fun CommunityHome(
 	var myId by remember { mutableLongStateOf(0L) }
 	var ready by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf("") }
-	val api: Api = { path, method, body, done ->
+	fun request(path: String, method: String, body: JSONObject?, done: (JSONObject) -> Unit): Job =
 		scope.launch {
 			try {
 				val raw = withContext(Dispatchers.IO) {
@@ -105,7 +129,7 @@ internal fun CommunityHome(
 				error = e.message ?: "Could not reach the community server."
 			}
 		}
-	}
+	val api: Api = { path, method, body, done -> request(path, method, body, done) }
 	val revision by CommunityPrefs.sessionChanges.collectAsState()
 	var resume by remember { mutableIntStateOf(0) }
 	var authMessage by remember { mutableStateOf("Checking Community account…") }
@@ -152,11 +176,12 @@ internal fun CommunityHome(
 	var reload by remember { mutableIntStateOf(0) }
 	var next by remember { mutableStateOf<Int?>(null) }
 	var loading by remember { mutableStateOf(true) }
+	var refreshing by remember { mutableStateOf(false) }
 	val feedState = androidx.compose.foundation.lazy.rememberLazyListState()
 	val filterState = androidx.compose.foundation.lazy.rememberLazyListState()
 	LaunchedEffect(filter, sort, query) { feedState.scrollToItem(0) }
 	val feed = remember { mutableStateListOf<JSONObject>() }
-	fun load(offset: Int) {
+	fun load(offset: Int): Job {
 		val search = query
 		val requestedFilter = filter
 		val requestedSort = sort
@@ -166,7 +191,7 @@ internal fun CommunityHome(
 		} else {
 			"forum/feed?filter=$filter&sort=$sort&mediaType=${mode.apiValue}&offset=$offset"
 		}
-		api(path, "GET", null) api@{
+		return request(path, "GET", null) api@{
 			if (search != query || requestedFilter != filter || requestedSort != sort) return@api
 			if (offset == 0) feed.clear()
 			feed.addAll(it.optJSONArray("items").objects().onEach { p -> if (forumOnly) p.put("kind", "post") })
@@ -182,7 +207,8 @@ internal fun CommunityHome(
 			loading = true
 			kotlinx.coroutines.delay(250)
 		}
-		load(0)
+		// Ends the pull-to-refresh spinner whether the request succeeded or failed.
+		load(0).invokeOnCompletion { refreshing = false }
 	}
 	LaunchedEffect(myId, reload) {
 		if (header != null && myId > 0L) api("forum/notifications", "GET", null) {
@@ -316,24 +342,35 @@ internal fun CommunityHome(
 							}
 						}
 						if (loading && error.isBlank()) LinearProgressIndicator(Modifier.fillMaxWidth())
-						LazyColumn(
-							Modifier.fillMaxSize().padding(horizontal = 16.dp).clip(
-								androidx.compose.foundation.shape.RoundedCornerShape(
-									topStart = androidx.compose.ui.res.dimensionResource(R.dimen.cover_corner_large),
-									topEnd = androidx.compose.ui.res.dimensionResource(R.dimen.cover_corner_large),
-								),
-							),
-							state = feedState,
-							verticalArrangement = Arrangement.spacedBy(10.dp),
-							contentPadding = PaddingValues(top = 8.dp, bottom = if (behindDock) bottom + 8.dp else 8.dp),
+						val pullState = rememberPullToRefreshState()
+						PullToRefreshBox(
+							isRefreshing = refreshing,
+							onRefresh = { refreshing = true; error = ""; reload++ },
+							modifier = Modifier.fillMaxWidth().weight(1f),
+							state = pullState,
+							indicator = {
+								PullToRefreshDefaults.LoadingIndicator(pullState, refreshing, Modifier.align(Alignment.TopCenter))
+							},
 						) {
-							items(feed, key = { "${it.str("kind")}-${it.optLong("id")}" }) { post ->
-								Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-									PostCard(post, myId, api, false, { reload++ }) { open = post }
+							LazyColumn(
+								Modifier.fillMaxSize().padding(horizontal = 16.dp).clip(
+									androidx.compose.foundation.shape.RoundedCornerShape(
+										topStart = androidx.compose.ui.res.dimensionResource(R.dimen.cover_corner_large),
+										topEnd = androidx.compose.ui.res.dimensionResource(R.dimen.cover_corner_large),
+									),
+								),
+								state = feedState,
+								verticalArrangement = Arrangement.spacedBy(10.dp),
+								contentPadding = PaddingValues(top = 8.dp, bottom = if (behindDock) bottom + 8.dp else 8.dp),
+							) {
+								items(feed, key = { "${it.str("kind")}-${it.optLong("id")}" }) { post ->
+									Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+										PostCard(post, myId, api, false, { reload++ }) { open = post }
+									}
 								}
+								next?.let { offset -> item { TextButton(onClick = { load(offset) }) { Text("Load more") } } }
+								if (!loading && feed.isEmpty()) item { Text("No ${when (filter) { "all" -> "posts"; "chapters" -> mode.discussionFilter.lowercase(); else -> filter }} yet.", Modifier.padding(32.dp)) }
 							}
-							next?.let { offset -> item { TextButton(onClick = { load(offset) }) { Text("Load more") } } }
-							if (!loading && feed.isEmpty()) item { Text("No ${when (filter) { "all" -> "posts"; "chapters" -> mode.discussionFilter.lowercase(); else -> filter }} yet.", Modifier.padding(32.dp)) }
 						}
 					}
 				}

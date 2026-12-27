@@ -842,11 +842,14 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 				val query = communityQuery.value
 				if (query != null) org.koitharu.kotatsu.settings.compose.DropSauceTheme {
 					androidx.compose.material3.Surface {
-						org.koitharu.kotatsu.community.CommunityHome(
-							settings = settings,
-							mode = org.koitharu.kotatsu.community.CommunityPrefs.activeMediaType(settings),
-							searchQuery = query,
-						)
+						val mode = org.koitharu.kotatsu.community.rememberActiveMediaType(settings)
+						androidx.compose.runtime.key(mode) {
+							org.koitharu.kotatsu.community.CommunityHome(
+								settings = settings,
+								mode = mode,
+								searchQuery = query,
+							)
+						}
 					}
 				}
 			}

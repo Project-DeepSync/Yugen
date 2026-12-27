@@ -426,7 +426,7 @@ class ExploreFragment :
 				val bottom by catalogueBottom.collectAsState()
 				val composerTick by feedComposerTick.collectAsState()
 				if (tab == 3) {
-					val mode = org.koitharu.kotatsu.community.CommunityPrefs.activeMediaType(appSettings)
+					val mode = org.koitharu.kotatsu.community.rememberActiveMediaType(appSettings)
 					androidx.compose.runtime.CompositionLocalProvider(
 						androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
 					) {
