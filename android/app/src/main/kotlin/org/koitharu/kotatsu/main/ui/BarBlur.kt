@@ -23,9 +23,8 @@ class BarBlur(
 ) : ViewTreeObserver.OnPreDrawListener {
 
 	private val shader = RuntimeShader(SHADER).apply {
-		// Top matches the old status bar scrim (fades into the screen background), bottom matches AirSync.
+		// Only the status bar needs a tint. Keep the dock backdrop transparent.
 		setColorUniform("topColor", Color.valueOf(color(materialR.attr.colorSurface)))
-		setColorUniform("bottomColor", Color.valueOf(color(materialR.attr.colorSurfaceContainer)))
 	}
 	private var last = FloatArray(4) { Float.NaN }
 
@@ -95,12 +94,10 @@ class BarBlur(
 			uniform float bottomHeight;
 			uniform float edge;
 			layout(color) uniform half4 topColor;
-			layout(color) uniform half4 bottomColor;
 
 			const float BLUR_RADIUS = 40.0;
 			// The status bar icons sit right on the top fade, so it stays stronger than AirSync's 0.65.
 			const float TOP_ALPHA = 0.85;
-			const float BOTTOM_ALPHA = 0.65;
 			const int SAMPLES = 4;
 
 			float zone(float distance, float height) {
@@ -140,7 +137,7 @@ class BarBlur(
 				half4 blurred = weightSum > 0.0 ? accum / weightSum : content.eval(fragCoord);
 				return tTop >= tBottom
 					? mix(blurred, topColor, tTop * TOP_ALPHA)
-					: mix(blurred, bottomColor, tBottom * BOTTOM_ALPHA);
+					: blurred;
 			}
 		""".trimIndent()
 	}

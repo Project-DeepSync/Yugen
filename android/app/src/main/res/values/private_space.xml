@@ -1,0 +1,5 @@
+<resources>
+    <string name="private_space_title">Private Space</string>
+    <string name="private_space_summary">Use separate PINs for two libraries and histories</string>
+    <string name="adult_timeout_title">Turn off Allow NSFW</string>
+</resources>

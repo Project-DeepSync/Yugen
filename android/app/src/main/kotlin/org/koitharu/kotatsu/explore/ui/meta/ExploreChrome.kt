@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -102,6 +103,7 @@ private val FEED_ICONS = mapOf(
  */
 @Composable
 fun ExploreHeader(
+	communityHeader: org.koitharu.kotatsu.community.CommunityHeader,
 	state: ExploreMetaState,
 	tab: Int,
 	sources: List<ExploreSourceEntry>,
@@ -120,9 +122,9 @@ fun ExploreHeader(
 		modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		if (layout == "STACKED") FeedPill(brandBounds, state.feed, tab, sources, actions) { showQuickPrefs = true }
+		if (layout == "STACKED") FeedPill(brandBounds, state.feed, tab, sources, actions, if (tab == 3) communityHeader.threadBack else null) { showQuickPrefs = true }
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-			if (layout != "STACKED") Box(Modifier.weight(1f)) { FeedPill(brandBounds, state.feed, tab, sources, actions) { showQuickPrefs = true } }
+			if (layout != "STACKED") Box(Modifier.weight(1f)) { FeedPill(brandBounds, state.feed, tab, sources, actions, if (tab == 3) communityHeader.threadBack else null) { showQuickPrefs = true } }
 			Row(
 				Modifier.height(44.dp).onGloballyPositioned {
 					val box = it.boundsInRoot()
@@ -130,7 +132,14 @@ fun ExploreHeader(
 				}.headerPill().padding(horizontal = 5.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				if (layout != "SEARCH") HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
+				if (tab == 3) {
+					HeaderIcon(R.drawable.ic_search, "Search Community", actions.onSearch)
+					androidx.compose.material3.BadgedBox(badge = {
+						if (communityHeader.unread > 0) androidx.compose.material3.Badge { Text(communityHeader.unread.toString()) }
+					}) {
+						HeaderIcon(R.drawable.ic_notification, "Notifications") { communityHeader.alerts() }
+					}
+				} else if (layout != "SEARCH") HeaderIcon(R.drawable.ic_search, "Search", actions.onSearch)
 				if (tab == 1 && state.isAvailable) {
 					Box {
 						HeaderIcon(R.drawable.ic_filter_funnel, "Filters") { showFilters = true }
@@ -239,17 +248,41 @@ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, onQuick: () -> Unit) {
+private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, threadBack: (() -> Unit)?, onQuick: () -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		Box(Modifier.size(44.dp).onGloballyPositioned {
 			val b = it.boundsInRoot()
 			bounds.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
-		}.headerPill().clickable(onClick = onQuick), contentAlignment = Alignment.Center) {
+		}.headerPill().clickable(onClick = threadBack ?: onQuick), contentAlignment = Alignment.Center) {
+			val progress = androidx.compose.animation.core.animateFloatAsState(
+				targetValue = if (threadBack != null) 1f else 0f,
+				animationSpec = androidx.compose.animation.core.tween(300),
+				label = "Community back",
+			)
 			Icon(
 				painterResource(if (angularLibrary) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header),
-				contentDescription = "Quick preferences", tint = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.size(22.dp),
+				contentDescription = if (threadBack == null) "Quick preferences" else null,
+				tint = MaterialTheme.colorScheme.primary,
+				modifier = Modifier.size(22.dp).graphicsLayer {
+					val exit = (progress.value * 1.7f).coerceAtMost(1f)
+					alpha = 1f - exit
+					rotationZ = -45f * exit
+					scaleX = 1f - .35f * exit
+					scaleY = scaleX
+				},
+			)
+			Icon(
+				painterResource(R.drawable.ic_arrow_back),
+				contentDescription = if (threadBack != null) "Back" else null,
+				tint = MaterialTheme.colorScheme.primary,
+				modifier = Modifier.size(23.dp).graphicsLayer {
+					val enter = ((progress.value - .25f) / .75f).coerceIn(0f, 1f)
+					alpha = enter
+					rotationZ = 45f * (1f - enter)
+					scaleX = .65f + .35f * enter
+					scaleY = scaleX
+				},
 			)
 		}
 		Surface(
@@ -265,7 +298,7 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 				horizontalArrangement = Arrangement.spacedBy(6.dp),
 			) {
 				Text(
-					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> "Catalogue"; 3 -> "Feed"; else -> "Sources" }).uppercase(),
+					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> "Catalogue"; 3 -> "Community"; else -> "Sources" }).uppercase(),
 					modifier = Modifier.weight(1f, fill = false),
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
@@ -316,7 +349,7 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 					item {
 						MenuHeader("Community")
 						PickerRow(0, 1) {
-							FeedRow(R.drawable.ic_novel_comments, "Community Feed", "Posts & quote cards for this mode", tab == 3) {
+							FeedRow(R.drawable.ic_novel_comments, "Community", "Posts, discussions, reviews & quote cards", tab == 3) {
 								expanded = false
 								actions.onSelectTab(3)
 							}

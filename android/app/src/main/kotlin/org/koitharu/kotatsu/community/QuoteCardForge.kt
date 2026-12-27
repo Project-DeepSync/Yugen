@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.community
 
+import org.koitharu.kotatsu.community.KeyboardMedia
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -232,6 +233,7 @@ fun QuoteCardForgeSheet(
 	val scope = rememberCoroutineScope()
 	var draft by remember(initialDraft) { mutableStateOf(initialDraft) }
 	var shareToFeed by remember { mutableStateOf(true) }
+	val captionMedia = rememberDraftMedia()
 	var caption by remember { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf("") }
@@ -377,13 +379,16 @@ fun QuoteCardForgeSheet(
 				}
 				if (shareToFeed) {
 					Spacer(Modifier.height(6.dp))
-					OutlinedTextField(
-						value = caption,
-						onValueChange = { caption = it },
-						label = { Text("Optional caption") },
-						singleLine = true,
-						modifier = Modifier.fillMaxWidth(),
-					)
+					KeyboardMedia(captionMedia) {
+						OutlinedTextField(
+							value = caption,
+							onValueChange = { caption = it },
+							label = { Text("Optional caption") },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth().then(captionMedia.receiver()),
+						)
+					}
+					Row(verticalAlignment = Alignment.CenterVertically) { MediaTools(captionMedia) { caption += it } }
 				}
 			}
 
@@ -428,7 +433,7 @@ fun QuoteCardForgeSheet(
 												signature = draft.signature,
 												spoiler = draft.spoiler,
 												shareToFeed = shareToFeed,
-												caption = caption,
+												caption = captionMedia.body(caption),
 											)
 										}
 										Toast.makeText(context, "Quote card saved!", Toast.LENGTH_SHORT).show()

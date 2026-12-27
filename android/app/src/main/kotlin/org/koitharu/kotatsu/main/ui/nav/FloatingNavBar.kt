@@ -391,6 +391,8 @@ fun FloatingNavBar(
 	modifier: Modifier = Modifier,
 	/** Show the mode button next to the bar. */
 	showContinue: Boolean = false,
+	postMode: Boolean = false,
+	onNewPost: () -> Unit = {},
 	/** There is something to resume; only then does the mode button's menu offer "Continue". */
 	continueEnabled: Boolean = false,
 	mode: HomeMode = HomeMode.MANGA,
@@ -638,13 +640,23 @@ fun FloatingNavBar(
 		animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
 		label = "barShow",
 	)
-	LaunchedEffect(showContinue) { if (!showContinue) fanOpen = false }
+	LaunchedEffect(showContinue, postMode) { if (!showContinue || postMode) fanOpen = false }
 
-	Row(
-		modifier = modifier.wrapContentWidth(),
-		horizontalArrangement = Arrangement.spacedBy(8.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
+	val compact = items.size >= 5
+	DockLayout(modifier.wrapContentWidth(), bar = {
+		val inset = if (compact) 4.dp else 8.dp
+		val slot = if (compact) minOf(48.dp, (maxWidth - inset * 2) / items.size) else 52.dp
+		val labelStyle = LocalTextStyle.current.merge(fontSize = if (compact) 12.sp else 14.sp, lineHeight = 20.sp)
+		// Reserve all five icons before allowing the animated label to expand.
+		val labelsFit = if (compact && showLabels) {
+			val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+			val budget = with(androidx.compose.ui.platform.LocalDensity.current) {
+				constraints.maxWidth - 2 * inset.roundToPx() - items.size * (24.dp.roundToPx() + 2 * ((slot - 24.dp) / 2).roundToPx()) - 4.dp.roundToPx()
+			}
+			items.map { stringResource(it.titleRes) }.all {
+				measurer.measure(it, style = labelStyle, maxLines = 1).size.width <= budget
+			}
+		} else showLabels
 		// Outer gesture box stays un-transformed so container wall-stretching never feeds back into
 		// touch coordinates.
 		Box(
@@ -1013,7 +1025,7 @@ fun FloatingNavBar(
 					)
 					Row(
 						modifier = Modifier
-							.heightIn(min = 64.dp)
+							.heightIn(min = if (compact) 56.dp else 64.dp)
 							.onPlaced { layoutState.onRowPlaced(it) }
 							.drawBehind {
 								layoutState.layoutTick
@@ -1137,8 +1149,8 @@ fun FloatingNavBar(
 									)
 								}
 							}
-							.padding(horizontal = 8.dp, vertical = 8.dp),
-						horizontalArrangement = Arrangement.spacedBy(4.dp),
+							.padding(horizontal = inset, vertical = inset),
+						horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp),
 						verticalAlignment = Alignment.CenterVertically,
 					) {
 						items.forEachIndexed { index, item ->
@@ -1155,7 +1167,10 @@ fun FloatingNavBar(
 									item = item,
 									selected = item.id == activeMenuId,
 									iconChecked = iconChecked,
-									showLabel = showLabels && item.id == labelOwnerId,
+									slot = slot,
+									compact = compact,
+									labelStyle = labelStyle,
+									showLabel = labelsFit && item.id == labelOwnerId,
 									contentColor = {
 										lerpColor(unselectedContentColor, selectedContentColor, pillCoverage())
 									},
@@ -1185,6 +1200,7 @@ fun FloatingNavBar(
 				}
 			}
 		}
+	}) {
 		// The mode button sits on its own, beside the bar. Tap continues reading / watching; pull it to open
 		// the quarter-circle fan and release on Anime, Manga or Novel; hold it to jump to the last title's
 		// details (see ModeFanButton). It grows in and out smoothly and slides along as the bar stretches
@@ -1207,6 +1223,8 @@ fun FloatingNavBar(
 				shrinkHorizontally(animationSpec = MotionSizeSpec, shrinkTowards = Alignment.Start),
 		) {
 			ModeFanButton(
+				postMode = postMode,
+				onNewPost = onNewPost,
                 dockColors = colors,
                 dockUrl = if (glassDock) dockUrl else null,
 				mode = mode,
@@ -1225,11 +1243,36 @@ fun FloatingNavBar(
 }
 
 @Composable
+private fun DockLayout(
+	modifier: Modifier,
+	bar: @Composable androidx.compose.foundation.layout.BoxWithConstraintsScope.() -> Unit,
+	modeButton: @Composable () -> Unit,
+) {
+	androidx.compose.ui.layout.Layout(content = {
+		androidx.compose.foundation.layout.BoxWithConstraints(content = bar)
+		modeButton()
+	}, modifier = modifier) { measurables, constraints ->
+		val loose = constraints.copy(minWidth = 0, minHeight = 0)
+		val button = measurables.getOrNull(1)?.measure(loose)?.takeIf { it.width > 0 }
+		val used = if (button == null) 0 else button.width + 8.dp.roundToPx()
+		val bar = measurables[0].measure(loose.copy(maxWidth = (loose.maxWidth - used).coerceAtLeast(0)))
+		val height = maxOf(bar.height, button?.height ?: 0)
+		layout(bar.width + used, height) {
+			bar.placeRelative(0, (height - bar.height) / 2)
+			button?.placeRelative(bar.width + 8.dp.roundToPx(), (height - button.height) / 2)
+		}
+	}
+}
+
+@Composable
 private fun FloatingNavItem(
 	item: FloatingNavBarItem,
 	selected: Boolean,
 	iconChecked: Boolean,
 	showLabel: Boolean,
+	slot: androidx.compose.ui.unit.Dp,
+	compact: Boolean,
+	labelStyle: androidx.compose.ui.text.TextStyle,
 	contentColor: () -> Color,
 	magnification: () -> Float,
 	onClick: () -> Unit,
@@ -1267,8 +1310,8 @@ private fun FloatingNavItem(
 					}
 				}
 				.padding(
-					start = 14.dp,
-					end = if (item.titleRes == org.koitharu.kotatsu.R.string.post && showLabel) 24.dp else 14.dp,
+					start = (slot - 24.dp) / 2,
+					end = if (!compact && item.titleRes == org.koitharu.kotatsu.R.string.post && showLabel) 24.dp else (slot - 24.dp) / 2,
 				),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.Center,
@@ -1308,9 +1351,9 @@ private fun FloatingNavItem(
 				BasicText(
 					text = title,
 					color = { contentColor() },
-					style = LocalTextStyle.current.merge(fontSize = 14.sp, lineHeight = 20.sp),
+					style = labelStyle,
 					maxLines = 1,
-					modifier = Modifier.padding(start = 8.dp),
+					modifier = Modifier.padding(start = if (compact) 4.dp else 8.dp),
 				)
 			}
 		}

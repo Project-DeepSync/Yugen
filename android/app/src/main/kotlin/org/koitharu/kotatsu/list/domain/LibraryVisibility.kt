@@ -16,7 +16,7 @@ class HiddenLibrary(private val ids: Set<Long>, private val keys: Set<String>) {
 	fun matches(mode: HomeMode, title: String) = keys.isNotEmpty() && mode.name + "|" + title.toTitleKey() in keys
 }
 
-class LibraryVisibility @Inject constructor(private val settings: AppSettings, db: MangaDatabase) {
+class LibraryVisibility @Inject constructor(private val settings: AppSettings, @org.koitharu.kotatsu.privacy.ActiveLibrary db: MangaDatabase) {
 	val hidden = settings.observeAsFlow("hide_library_titles") { hideLibraryTitles }.flatMapLatest {
 		if (it) db.getFavouritesDao().observeLibraryTitles().map { rows ->
 			HiddenLibrary(rows.mapTo(hashSetOf()) { it.id }, rows.mapNotNullTo(hashSetOf()) {

@@ -93,7 +93,7 @@ class DetailsViewModel @Inject constructor(
 	private val syncProgressFromScrobblersUseCase: SyncProgressFromScrobblersUseCase,
 	private val readingTimeUseCase: ReadingTimeUseCase,
 	statsRepository: StatsRepository,
-	private val database: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val database: MangaDatabase,
 	private val mangaDataRepository: MangaDataRepository,
 	private val metadataRepository: org.koitharu.kotatsu.metadata.MetadataRepository,
 	mangaRepositoryFactory: MangaRepository.Factory,

@@ -9,6 +9,7 @@ import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.widget.doAfterTextChanged
 import android.view.ViewGroup.MarginLayoutParams
 import android.widget.LinearLayout
 import androidx.activity.viewModels
@@ -106,6 +107,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	@Inject
 	lateinit var metadataRepository: org.koitharu.kotatsu.metadata.MetadataRepository
 
+	private var communityVisible = false
+	private val communityQuery = androidx.compose.runtime.mutableStateOf<String?>(null)
 	private lateinit var searchScopeBar: org.koitharu.kotatsu.search.ui.SearchScopeBar
 
 	private val viewModel by viewModels<MainViewModel>()
@@ -319,6 +322,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			settings = settings,
 		)
 		navigationDelegate.addOnFragmentChangedListener(this)
+		viewBinding.bottomNav?.onNewPost = {
+			(navigationDelegate.primaryFragment as? org.koitharu.kotatsu.explore.ui.ExploreFragment)?.handleExploreReselectedForFeed()
+		}
 		navigationDelegate.onExploreReselected = {
 			val explore = navigationDelegate.primaryFragment as? org.koitharu.kotatsu.explore.ui.ExploreFragment
 			if (explore?.handleExploreReselectedForFeed() == true) {
@@ -383,7 +389,27 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		initSearch()
 	}
 
+	private var communityThread = false
+
+	internal fun setCommunityThread(open: Boolean) {
+		if (communityThread == open) return
+		communityThread = open
+		bottomNav?.let { dock ->
+			dock.animate().cancel()
+			if (!open) {
+				dock.isVisible = true
+				if (!viewBinding.searchView.isShowing) dock.show()
+			}
+			dock.animate().alpha(if (open) 0f else 1f).setDuration(180L)
+				.withEndAction {
+					if (communityThread) dock.isVisible = false
+				}.start()
+		}
+		ViewCompat.requestApplyInsets(viewBinding.container)
+	}
+
 	internal fun setExplorePostMode(enabled: Boolean) {
+		communityVisible = enabled
 		navigationDelegate.setExploreAsPost(enabled)
 	}
 
@@ -582,7 +608,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		if (top != oldTop || bottom != oldBottom) {
 			updateContainerBottomMargin()
 			updateCheckpointMargin()
-			if (settings.isNavBarPinned && !settings.isLegacyNavigationBar) {
+			if (!communityThread && settings.isNavBarPinned && !settings.isLegacyNavigationBar) {
 				ViewCompat.requestApplyInsets(viewBinding.container)
 			}
 		}
@@ -596,6 +622,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		val wasOpened = previousState >= SearchView.TransitionState.SHOWING
 		val isOpened = newState >= SearchView.TransitionState.SHOWING
 		if (isOpened != wasOpened) {
+			if (isOpened) searchScopeBar.selectCommunity(communityVisible)
+			else communityQuery.value = null
 			adjustSearchUI(isOpened)
 		}
 		isSearchFullyShown = (newState == SearchView.TransitionState.SHOWN)
@@ -806,6 +834,27 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun initSearch() {
+		val input = viewBinding.searchView.editText
+		val originalHint = input.hint
+		val communityResults = androidx.compose.ui.platform.ComposeView(this).apply {
+			isVisible = false
+			setContent {
+				val query = communityQuery.value
+				if (query != null) org.koitharu.kotatsu.settings.compose.DropSauceTheme {
+					androidx.compose.material3.Surface {
+						val mode = org.koitharu.kotatsu.community.rememberActiveMediaType(settings)
+						androidx.compose.runtime.key(mode) {
+							org.koitharu.kotatsu.community.CommunityHome(
+								settings = settings,
+								mode = mode,
+								searchQuery = query,
+							)
+						}
+					}
+				}
+			}
+		}
+		viewBinding.searchView.addView(communityResults, ViewGroup.LayoutParams(-1, -1))
 		val listener = SearchSuggestionListenerImpl(
 			router = router,
 			searchView = viewBinding.searchView,
@@ -814,13 +863,29 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		val adapter = SearchSuggestionAdapter(listener)
 		// Where a search goes (Discover | Sources, which trackers or sources) is one sheet in the search bar's menu;
 		// the field's hint always names what a search will hit.
-		searchScopeBar = org.koitharu.kotatsu.search.ui.SearchScopeBar(this, settings, metadataRepository)
+		searchScopeBar = org.koitharu.kotatsu.search.ui.SearchScopeBar(this, settings, metadataRepository) {
+			val community = searchScopeBar.community
+			viewBinding.recyclerViewSearch.isVisible = !community
+			communityResults.isVisible = community
+			input.hint = if (community) searchScopeBar.hint() else originalHint
+			communityQuery.value = if (community) input.text.toString().trim() else null
+			if (!community) searchSuggestionViewModel.onQueryChanged(input.text.toString())
+		}
 		viewBinding.searchView.toolbar.addMenuProvider(
 			SearchSuggestionMenuProvider(this, searchSuggestionViewModel, searchScopeBar::showPreferences),
 		)
-		viewBinding.searchView.editText.addTextChangedListener(listener)
+		input.doAfterTextChanged {
+			val text = it?.toString().orEmpty()
+			if (searchScopeBar.community) communityQuery.value = text.trim()
+			else searchSuggestionViewModel.onQueryChanged(text)
+		}
 		viewBinding.recyclerViewSearch.adapter = adapter
-		viewBinding.searchView.editText.setOnEditorActionListener(listener)
+		input.setOnEditorActionListener { v, action, event ->
+			if (searchScopeBar.community) {
+				androidx.core.view.WindowInsetsControllerCompat(window, input).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+				true
+			} else listener.onEditorAction(v, action, event)
+		}
 
 		settings.observe(
 			AppSettings.KEY_GLOBAL_SEARCH_TRACKERS,
@@ -877,7 +942,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		// padding, so the last row can always be scrolled fully into view above the bar — without
 		// adding a container margin that would break the edge-to-edge look of the gesture area.
 		ViewCompat.setOnApplyWindowInsetsListener(viewBinding.container) { _, windowInsets ->
-			val extraBottom = if (settings.isNavBarPinned && !settings.isLegacyNavigationBar) {
+			val extraBottom = if (!communityThread && settings.isNavBarPinned && !settings.isLegacyNavigationBar) {
 				((viewBinding.bottomNav?.height ?: 0) - navSystemBarBottom).coerceAtLeast(0)
 			} else {
 				0

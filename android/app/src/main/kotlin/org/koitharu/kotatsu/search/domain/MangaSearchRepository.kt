@@ -3,7 +3,6 @@ package org.koitharu.kotatsu.search.domain
 import android.app.SearchManager
 import android.content.Context
 import android.provider.SearchRecentSuggestions
-import dagger.Reusable
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -25,9 +24,8 @@ import org.koitharu.kotatsu.parsers.util.mapToSet
 import org.koitharu.kotatsu.search.ui.MangaSuggestionsProvider
 import javax.inject.Inject
 
-@Reusable
 class MangaSearchRepository @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val sourcesRepository: MangaSourcesRepository,
 	@ApplicationContext private val context: Context,
 	private val recentSuggestions: SearchRecentSuggestions,
@@ -54,6 +52,7 @@ class MangaSearchRepository @Inject constructor(
 		query: String,
 		limit: Int,
 	): List<String> = withContext(Dispatchers.IO) {
+		if (settings.inPrivateSpace) return@withContext emptyList()
 		context.contentResolver.query(
 			MangaSuggestionsProvider.QUERY_URI,
 			arrayOf(SearchManager.SUGGEST_COLUMN_QUERY),
@@ -147,6 +146,7 @@ class MangaSearchRepository @Inject constructor(
 	}
 
 	fun saveSearchQuery(query: String) {
+		if (settings.inPrivateSpace) return
 		recentSuggestions.saveRecentQuery(query, null)
 	}
 

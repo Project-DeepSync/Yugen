@@ -32,7 +32,7 @@ import javax.inject.Inject
 
 class StatsRepository @Inject constructor(
 	private val settings: AppSettings,
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 ) {
 
 	/**

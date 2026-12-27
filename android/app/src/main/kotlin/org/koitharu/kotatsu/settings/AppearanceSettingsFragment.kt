@@ -10,11 +10,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
-import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,12 +24,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.os.AppShortcutManager
-import org.koitharu.kotatsu.core.prefs.AppProtectionTimeout
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.ThemeSwitchCoverActivity
 import org.koitharu.kotatsu.core.prefs.ColorScheme
@@ -68,7 +61,6 @@ import org.koitharu.kotatsu.settings.compose.rememberReadingIndicatorPref
 import org.koitharu.kotatsu.settings.compose.rememberStringPref
 import org.koitharu.kotatsu.settings.compose.rememberStringSetPref
 import org.koitharu.kotatsu.settings.nav.NavConfigFragment
-import org.koitharu.kotatsu.settings.protect.showProtectMethodDialog
 import javax.inject.Inject
 import org.koitharu.kotatsu.list.ui.GridColumns
 
@@ -83,8 +75,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 
 	@Inject
 	lateinit var appShortcutManager: AppShortcutManager
-
-	private var pendingProtectState: Boolean? = null
 
 	// Mirror the legacy fragment behavior: theme / AMOLED toggles must trigger an activity
 	// recreation so the new color scheme takes effect immediately.
@@ -119,6 +109,9 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 		setContent {
 			DropSauceTheme {
 				AppearanceScreen(
+					onOpenUnlock = {
+						(activity as? SettingsActivity)?.openFragment(UnlockSettingsFragment::class.java, null, false)
+					},
 					dynamicShortcutsAvailable = appShortcutManager.isDynamicShortcutsAvailable(),
 					onOpenLocaleSettings = ::openSystemLocaleSettings,
 					onOpenDetailsAppearance = {
@@ -136,7 +129,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 						)
 					},
 					onOpenCategories = { router.openFavoriteCategories() },
-					onProtectToggle = ::onProtectToggle,
 				)
 			}
 		}
@@ -149,9 +141,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 
 	override fun onDestroyView() {
 		settings.unsubscribe(prefListener)
-		if (pendingProtectState != null) {
-			pendingProtectState = null
-		}
 		super.onDestroyView()
 	}
 
@@ -166,60 +155,7 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 		}
 	}
 
-	private fun isAuthenticationSupported(): Boolean {
-		val manager = context?.let { BiometricManager.from(it) } ?: return false
-		return manager.canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BIOMETRIC_SUCCESS
-	}
 
-	/**
-	 * Entry point for the "Require unlock" switch. Turning it off clears any PIN and disables the
-	 * lock; turning it on opens the M3E method chooser (device auth vs. custom PIN).
-	 */
-	private fun onProtectToggle(enable: Boolean) {
-		if (!enable) {
-			settings.isAppProtectionEnabled = false
-			settings.clearAppPassword()
-			return
-		}
-		showProtectMethodDialog(
-			activity = requireActivity(),
-			deviceAuthSupported = isAuthenticationSupported(),
-			onSelectDevice = { startProtectionAuthentication(true) },
-			onPinConfirmed = { pin ->
-				settings.setAppPassword(pin)
-				settings.isAppProtectionEnabled = true
-			},
-		)
-	}
-
-	private fun startProtectionAuthentication(requestedState: Boolean): Boolean {
-		if (!isAuthenticationSupported() || !isAdded) return false
-		val executor = context?.let { ContextCompat.getMainExecutor(it) } ?: return false
-		pendingProtectState = requestedState
-		val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
-			override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-				val state = pendingProtectState ?: return
-				// Device/biometric mode — make sure no stale PIN keeps this in PIN mode.
-				settings.clearAppPassword()
-				settings.isAppProtectionEnabled = state
-				pendingProtectState = null
-			}
-
-			override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-				// keep current state on failure — read-back triggers Compose re-render via
-				// the SharedPreferences listener.
-				pendingProtectState = null
-			}
-		})
-		val promptInfo = BiometricPrompt.PromptInfo.Builder()
-			.setTitle(getString(R.string.app_name))
-			.setSubtitle(getString(R.string.require_unlock))
-			.setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
-			.setConfirmationRequired(false)
-			.build()
-		prompt.authenticate(promptInfo)
-		return true
-	}
 }
 
 @Composable
@@ -229,7 +165,7 @@ private fun AppearanceScreen(
 	onOpenDetailsAppearance: () -> Unit,
 	onOpenNavConfig: () -> Unit,
 	onOpenCategories: () -> Unit,
-	onProtectToggle: (Boolean) -> Unit,
+	onOpenUnlock: () -> Unit,
 ) {
 	val ctx = LocalContext.current
 
@@ -249,10 +185,6 @@ private fun AppearanceScreen(
 		SearchSuggestionType.entries.map { ctx.getString(it.titleResId) }
 	}
 	val searchSuggestionValues = remember { SearchSuggestionType.entries.names().toList() }
-	val protectTimeoutEntries = remember {
-		AppProtectionTimeout.entries.map { ctx.getString(it.titleResId) }
-	}
-	val protectTimeoutValues = remember { AppProtectionTimeout.entries.names().toList() }
 	val screenshotsPolicyEntries = remember {
 		ctx.resources.getStringArray(R.array.screenshots_policy).toList()
 	}
@@ -305,19 +237,13 @@ private fun AppearanceScreen(
 	var exitConfirm by rememberBooleanPref(AppSettings.KEY_EXIT_CONFIRM, false)
 	var dynamicShortcuts by rememberBooleanPref(AppSettings.KEY_SHORTCUTS, true)
 
-	var protectApp by rememberBooleanPref(AppSettings.KEY_PROTECT_APP, false)
-	var protectAppTimeout by rememberStringPref(
-		AppSettings.KEY_PROTECT_APP_TIMEOUT,
-		AppProtectionTimeout.INSTANT.name,
-	)
+	val hasSpaces by rememberBooleanPref(AppSettings.KEY_PRIVATE_SPACE, false)
+	var adultTimeout by rememberStringPref(AppSettings.KEY_ADULT_TIMEOUT, "-1")
+	val protectApp by rememberBooleanPref(AppSettings.KEY_PROTECT_APP, false)
 	var screenshotsPolicy by rememberStringPref(
 		AppSettings.KEY_SCREENSHOTS_POLICY,
 		ScreenshotsPolicy.ALLOW.name,
 	)
-
-	// PIN works without a device screen lock, so the option is always available; the method
-	// chooser greys out the device-auth choice when biometric/credential auth is unsupported.
-	val protectAppSummary = stringResource(R.string.require_unlock_summary)
 
 	SettingsScaffold {
 		// The color scheme picker is its own inline widget (horizontal cards), rendered
@@ -695,31 +621,25 @@ private fun AppearanceScreen(
 		item {
 			SettingsGroup(title = stringResource(R.string.privacy)) {
 				item { pos ->
-					SwitchSettingsItem(
+					org.koitharu.kotatsu.settings.compose.SettingsItem(
 						title = stringResource(R.string.require_unlock),
-						subtitle = protectAppSummary,
-						checked = protectApp,
-						onCheckedChange = { requested ->
-							// The actual pref write happens in the fragment's callback after the
-							// user picks a lock method (or confirms a PIN).
-							onProtectToggle(requested)
+						subtitle = when {
+							hasSpaces -> "Private Space enabled · Two PINs"
+							protectApp -> "App lock enabled · Manage Private Space"
+							else -> "Device lock, PIN or Private Space"
 						},
-						icon = R.drawable.ic_lock,
-
-						shape = pos.shape,
+						shape = pos.shape, icon = R.drawable.ic_lock, onClick = onOpenUnlock,
 					)
 				}
 				item { pos ->
 					ListSettingsItem(
-						title = stringResource(R.string.require_unlock_after),
-						entries = protectTimeoutEntries,
-						entryValues = protectTimeoutValues,
-						selectedValue = protectAppTimeout,
-						onValueChange = { protectAppTimeout = it },
-						icon = R.drawable.ic_timer,
-
-						shape = pos.shape,
-						enabled = protectApp,
+						title = stringResource(R.string.adult_timeout_title),
+						entries = listOf("Manually", "When leaving Yugen", "After 30 seconds in background",
+							"After 1 minute in background", "After 5 minutes in background", "After 15 minutes in background"),
+						entryValues = listOf("-1", "0", "30000", "60000", "300000", "900000"),
+						selectedValue = adultTimeout,
+						onValueChange = { adultTimeout = it },
+						icon = R.drawable.ic_visibility_off, shape = pos.shape,
 					)
 				}
 				item { pos ->

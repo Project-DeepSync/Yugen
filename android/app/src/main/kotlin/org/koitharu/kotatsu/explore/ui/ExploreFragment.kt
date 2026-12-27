@@ -86,6 +86,9 @@ class ExploreFragment :
 	lateinit var coil: ImageLoader
 	@Inject
 	lateinit var appSettings: org.koitharu.kotatsu.core.prefs.AppSettings
+	private val communityHeader = org.koitharu.kotatsu.community.CommunityHeader()
+	private var threadOpen = false
+	private var initialCommunityPost: org.json.JSONObject? = null
 	private val feedComposerTick = kotlinx.coroutines.flow.MutableStateFlow(0)
 	private var sourceSelectionController: ListSelectionController? = null
 	private var manageBadge: BadgeDrawable? = null
@@ -263,6 +266,10 @@ class ExploreFragment :
 			onPreviousForYou = metaViewModel::previousForYouPage,
 			onReshuffleSamples = metaViewModel::reshuffleSamples,
 			onTrailer = { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+			onCommunity = { post ->
+				initialCommunityPost = post
+				selectExploreTab(binding, 3)
+			},
 			onOpenStats = { router.openStatistic(viewModel.currentMode, viewModel.currentKind) },
 			onOpenMetadataSettings = { router.openHomeLayoutSettings() },
 		)
@@ -317,6 +324,7 @@ class ExploreFragment :
 				val sources by sourceEntries.collectAsState(initial = emptyList())
 				val catalogueFilters by catalogueViewModel.filters.collectAsState()
 				ExploreHeader(
+					communityHeader = communityHeader,
 					state = state, tab = tab, sources = sources, prefs = prefs,
 					catalogueFilters = catalogueFilters, actions = headerActions, actionBounds = actionBounds, brandBounds = brandBounds,
 				)
@@ -418,11 +426,30 @@ class ExploreFragment :
 				val bottom by catalogueBottom.collectAsState()
 				val composerTick by feedComposerTick.collectAsState()
 				if (tab == 3) {
-					org.koitharu.kotatsu.community.CommunityFeedScreen(
-						settings = appSettings,
-						openComposerTick = composerTick,
-						bottomInsetPx = bottom,
-					)
+					val mode = org.koitharu.kotatsu.community.rememberActiveMediaType(appSettings)
+					androidx.compose.runtime.CompositionLocalProvider(
+						androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+					) {
+						androidx.compose.runtime.key(mode) {
+							org.koitharu.kotatsu.community.CommunityHome(
+								mode = mode,
+								settings = appSettings,
+								bottomInsetPx = bottom,
+								initialPost = initialCommunityPost,
+								header = communityHeader,
+								onThreadChanged = { expanded ->
+									threadOpen = expanded
+									if (!isHidden) (activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setCommunityThread(expanded)
+								},
+								composeRequested = composerTick > 0,
+								onConsumed = { initialCommunityPost = null; feedComposerTick.value = 0 },
+								onDiscover = {
+									selectExploreTab(binding, 1)
+									metaViewModel.selectFeed(org.koitharu.kotatsu.explore.ui.meta.ExploreFeed.DISCOVER)
+								},
+							)
+						}
+					}
 				} else {
 					org.koitharu.kotatsu.explore.ui.catalogue.CatalogueScreen(
 						state = state,
@@ -531,6 +558,7 @@ class ExploreFragment :
 	/** Switching tabs hides this fragment without stopping it, so the bar comes back (or goes) here. */
 	override fun onHiddenChanged(hidden: Boolean) {
 		super.onHiddenChanged(hidden)
+		(activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setCommunityThread(!hidden && threadOpen)
 		updateCatalogueActive()
 		syncMainAppBar()
 		(activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.setExplorePostMode(!hidden && metaViewModel.selectedTab.value == 3)

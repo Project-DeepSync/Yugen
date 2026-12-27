@@ -278,6 +278,8 @@ private fun Density.streamingPillAt(x: Float, y: Float, g: FanGeometry): Streami
 
 @Composable
 internal fun ModeFanButton(
+	postMode: Boolean,
+	onNewPost: () -> Unit,
 	dockColors: FloatingNavBarColors,
     dockUrl: String? = null,
 	mode: HomeMode,
@@ -381,7 +383,7 @@ internal fun ModeFanButton(
 	)
 	val ringColor = cs.primary
 	val ringTrack = cs.onSurface.copy(alpha = 0.12f)
-	val label = stringResource(R.string.ds_mode_switch)
+	val label = stringResource(if (postMode) R.string.post else R.string.ds_mode_switch)
 	val actionDetails = stringResource(R.string.ds_mode_open_details)
 	val actionContinue = stringResource(R.string._continue)
 	val labelAnime = stringResource(R.string.ds_mode_anime)
@@ -421,7 +423,10 @@ internal fun ModeFanButton(
 						)
 					}
 				}
-				.semantics {
+				.then(if (postMode) {
+					Modifier.clickable(onClickLabel = label, onClick = onNewPost)
+						.semantics { contentDescription = label }
+				} else Modifier.semantics {
 					contentDescription = label
 					customActions = listOf(
 						CustomAccessibilityAction(labelAnime) { selectStreaming(StreamingKind.ANIME); true },
@@ -561,7 +566,7 @@ internal fun ModeFanButton(
 							holding = false
 						}
 					}
-				},
+				}),
 		) {
 			Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
 				DockGlass(dockUrl, RoundedCornerShape(18.dp), Modifier.matchParentSize())
@@ -570,7 +575,7 @@ internal fun ModeFanButton(
                 }
                 // The icon swaps with a little spring and turn when the mode changes
 				AnimatedContent(
-					targetState = mode,
+					targetState = if (postMode) R.drawable.ic_add_circle else modeIconRes(mode, currentKind),
 					transitionSpec = {
 						(scaleIn(spring(0.55f, 500f), initialScale = 0.5f) + fadeIn(tween(140))) togetherWith
 							(scaleOut(tween(120), targetScale = 1.35f) + fadeOut(tween(100)))
@@ -578,7 +583,7 @@ internal fun ModeFanButton(
 					label = "fabIcon",
 				) { m ->
 					Icon(
-						painter = painterResource(modeIconRes(m, currentKind)),
+						painter = painterResource(m),
 						contentDescription = null,
 						tint = content,
 						modifier = Modifier.size(24.dp),
@@ -588,7 +593,7 @@ internal fun ModeFanButton(
 		}
 	}
 
-	if (fanOpen || fanProgress > 0.01f) {
+	if (!postMode && (fanOpen || fanProgress > 0.01f)) {
 		ModeFanPopup(
 			progress = fanProgress,
 			current = mode,

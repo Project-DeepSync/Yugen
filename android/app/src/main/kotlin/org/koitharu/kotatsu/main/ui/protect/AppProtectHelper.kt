@@ -35,6 +35,31 @@ class AppProtectHelper @Inject constructor(
 		}
 
 	private var startedActivities = 0
+	private var firstUnlock = true
+	private val retired = java.util.WeakHashMap<Activity, Boolean>()
+	private val windows = java.util.WeakHashMap<Activity, Boolean>()
+
+	fun unlockSpace(lock: ProtectActivity, privateMode: Boolean) {
+		val reset = firstUnlock || privateMode != settings.inPrivateSpace
+		firstUnlock = false
+		if (reset) {
+			// Never expose the previous task or reuse its ViewModels after changing libraries.
+			for (screen in windows.keys.toList()) {
+				if (screen is ProtectActivity || screen.isDestroyed) continue
+				retired[screen] = true
+				screen.window.decorView.visibility = View.INVISIBLE
+				screen.finish()
+			}
+			settings.inPrivateSpace = privateMode
+		}
+		unlock()
+		if (reset) {
+			lock.startActivity(Intent(lock, org.koitharu.kotatsu.main.ui.MainActivity::class.java)
+				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+		}
+		lock.finish()
+	}
+
 	private var lastBackgroundAt = 0L
 	/** True while a [ProtectActivity] is already in the foreground to prevent stacking. */
 	private var isProtectScreenShowing = false
@@ -42,6 +67,7 @@ class AppProtectHelper @Inject constructor(
 	private var resumedActivity: WeakReference<Activity>? = null
 
 	override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+		windows[activity] = true
 		if (!ensureProtectionAvailability(activity)) {
 			return
 		}
@@ -59,9 +85,7 @@ class AppProtectHelper @Inject constructor(
 		if (!ensureProtectionAvailability(activity)) {
 			return
 		}
-		if (activity is ProtectActivity || !settings.isAppProtectionEnabled) {
-			return
-		}
+		if (activity is ProtectActivity || activity in retired) return
 		// Skip lock-state evaluation entirely while a theme/colour recreation is in flight.
 		// During recreation the activity briefly goes through stop→start, which would
 		// otherwise look like an app-backgrounding event and falsely re-lock.
@@ -70,9 +94,10 @@ class AppProtectHelper @Inject constructor(
 			return
 		}
 		startedActivities++
+		if (!settings.isAppProtectionEnabled) return
 		if (startedActivities == 1 && lastBackgroundAt > 0L) {
 			val elapsed = SystemClock.elapsedRealtime() - lastBackgroundAt
-			if (elapsed >= settings.appProtectionTimeoutMillis) {
+			if (settings.inPrivateSpace || elapsed >= settings.appProtectionTimeoutMillis) {
 				isUnlocked = false
 			}
 		}
@@ -96,10 +121,9 @@ class AppProtectHelper @Inject constructor(
 		if (!ensureProtectionAvailability(activity)) {
 			return
 		}
-		if (activity is ProtectActivity || !settings.isAppProtectionEnabled) {
-			return
-		}
+		if (activity is ProtectActivity) return
 		startedActivities = (startedActivities - 1).coerceAtLeast(0)
+		if (!settings.isAppProtectionEnabled || activity in retired) return
 		// Do not treat a programmatic recreation as going to background — the activity
 		// is only stopping because it is being recreated in-place (theme/AMOLED change).
 		if (recreationHandle.isRecreating || activity.isChangingConfigurations) {
@@ -107,7 +131,7 @@ class AppProtectHelper @Inject constructor(
 		}
 		if (startedActivities == 0) {
 			lastBackgroundAt = SystemClock.elapsedRealtime()
-			if (settings.appProtectionTimeoutMillis == 0L) {
+			if (settings.inPrivateSpace || settings.appProtectionTimeoutMillis == 0L) {
 				isUnlocked = false
 			}
 		}
@@ -130,9 +154,17 @@ class AppProtectHelper @Inject constructor(
 			}
 			return
 		}
+		if (activity in retired) return
 		if (activity.isFinishing && activity.isTaskRoot && settings.isAppProtectionEnabled) {
 			restoreLock()
 		}
+	}
+
+	fun lockNow(activity: Activity) {
+		if (!settings.isAppProtectionEnabled) return
+		isUnlocked = false
+		updateActivityVisibility(activity)
+		showProtectScreen(activity)
 	}
 
 	fun unlock() {
@@ -145,6 +177,8 @@ class AppProtectHelper @Inject constructor(
 	}
 
 	private fun updateActivityVisibility(activity: Activity) {
+		if (activity in retired) return
+		if (settings.inPrivateSpace) activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
 		if (activity is ProtectActivity || activity is CrashReportDialog) {
 			return
 		}

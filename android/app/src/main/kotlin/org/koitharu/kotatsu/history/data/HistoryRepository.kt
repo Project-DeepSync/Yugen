@@ -1,7 +1,6 @@
 package org.koitharu.kotatsu.history.data
 
 import androidx.room.withTransaction
-import dagger.Reusable
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -61,9 +60,8 @@ import javax.inject.Provider
 private val writeMutex = Mutex()
 private val scrobbleMutex = Mutex()
 
-@Reusable
 class HistoryRepository @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val settings: AppSettings,
 	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
 	private val mangaRepository: MangaDataRepository,
@@ -71,6 +69,8 @@ class HistoryRepository @Inject constructor(
 	private val newChaptersUseCaseProvider: Provider<CheckNewChaptersUseCase>,
 	private val trackPrompt: TrackPromptCoordinator,
 ) {
+
+	internal val isPrivateLibrary = settings.inPrivateSpace
 
 	suspend fun getList(offset: Int, limit: Int): List<Manga> {
 		val entities = db.getHistoryDao().findAll(offset, limit)
@@ -175,7 +175,7 @@ class HistoryRepository @Inject constructor(
 				}
 			}
 		}
-		if (notify) {
+		if (notify && !isPrivateLibrary) {
 			// trackers only store the chapter, so re-sending an unchanged one is a wasted network round trip
 			onHistoryChanged(manga, chapterId, updateScrobblers = trackers && isChapterChanged, chapterOpened = trackers)
 		}

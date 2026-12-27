@@ -50,7 +50,7 @@ class ScreenshotPolicyHelper @Inject constructor(
 				protectAppFlow,
 				protectHelper.isUnlockedFlow,
 			) { screenshotSecure, protectEnabled, isUnlocked ->
-				screenshotSecure || (protectEnabled && !isUnlocked)
+				settings.inPrivateSpace || screenshotSecure || (protectEnabled && !isUnlocked)
 			}.collect { isSecure ->
 				if (isSecure) {
 					activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)

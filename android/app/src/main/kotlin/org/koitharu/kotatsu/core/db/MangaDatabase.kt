@@ -177,8 +177,8 @@ fun getDatabaseMigrations(context: Context): Array<Migration> = arrayOf(
 	org.koitharu.kotatsu.core.db.migrations.Migration40To41(),
 )
 
-fun MangaDatabase(context: Context): MangaDatabase = Room
-	.databaseBuilder(context, MangaDatabase::class.java, "kotatsu-db")
+fun MangaDatabase(context: Context, name: String = "kotatsu-db"): MangaDatabase = Room
+	.databaseBuilder(context, MangaDatabase::class.java, name)
 	.addMigrations(*getDatabaseMigrations(context))
 	.addCallback(DatabasePrePopulateCallback(context.resources))
 	.build()

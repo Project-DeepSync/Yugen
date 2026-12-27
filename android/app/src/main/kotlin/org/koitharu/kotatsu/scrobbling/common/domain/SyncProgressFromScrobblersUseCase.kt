@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.scrobbling.common.domain
 
-import dagger.Reusable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
@@ -13,7 +12,6 @@ import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import javax.inject.Inject
 
-@Reusable
 class SyncProgressFromScrobblersUseCase @Inject constructor(
 	private val historyRepository: HistoryRepository,
 	private val settings: AppSettings,

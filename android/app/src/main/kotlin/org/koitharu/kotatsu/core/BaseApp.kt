@@ -111,6 +111,7 @@ open class BaseApp : Application(), Configuration.Provider {
 		settings.subscribe(widgetThemeWatcher)
 		appLogger.setEnabled(settings.isVerboseLoggingEnabled)
 		// Keep default platform security provider.
+		registerActivityLifecycleCallbacks(org.koitharu.kotatsu.privacy.AdultFilterTimeout(settings))
 		setupActivityLifecycleCallbacks()
 		cleanupDownloadedExtensionApks()
 		processLifecycleScope.launch {

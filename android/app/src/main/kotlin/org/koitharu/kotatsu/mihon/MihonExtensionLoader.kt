@@ -288,18 +288,9 @@ class MihonExtensionLoader @Inject constructor(
 			return if (readNsfwFlag(metaData)) ContentWarning.NSFW else ContentWarning.SAFE
 		}
 
-		private fun readNsfwFlag(metaData: Bundle): Boolean {
-			val key = METADATA_NSFW_KEYS.firstOrNull { metaData.containsKey(it) } ?: return false
-			return runCatching {
-				parseNsfwFlag(metaData.getInt(key))
-			}.getOrElse {
-				runCatching {
-					parseNsfwFlag(metaData.getBoolean(key))
-				}.getOrElse {
-					parseNsfwFlag(metaData.getString(key))
-				}
-			}
-		}
+		@Suppress("DEPRECATION")
+		internal fun readNsfwFlag(metaData: Bundle): Boolean =
+			METADATA_NSFW_KEYS.any { parseNsfwFlag(metaData.get(it)) }
 
 		internal fun parseNsfwFlag(value: Any?): Boolean {
 			return when (value) {

@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.history.domain
 
-import dagger.Reusable
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -18,7 +17,6 @@ import javax.inject.Inject
  * signed-in tracker that has the title goes to "completed" with full progress, so the app and the trackers
  * agree (the counterpart of [MarkAsUnreadUseCase]).
  */
-@Reusable
 class MarkAsReadUseCase @Inject constructor(
 	private val historyRepository: HistoryRepository,
 	private val mangaRepositoryFactory: MangaRepository.Factory,
@@ -52,6 +50,7 @@ class MarkAsReadUseCase @Inject constructor(
 			// (and ask "track this?" for every title in the selection)
 			trackers = false,
 		)
+		if (historyRepository.isPrivateLibrary) return
 		scrobblers.filter { it.isEnabled }.forEach { scrobbler ->
 			runCatchingCancellable { scrobbler.markCompleted(details, lastChapter.id) }
 		}

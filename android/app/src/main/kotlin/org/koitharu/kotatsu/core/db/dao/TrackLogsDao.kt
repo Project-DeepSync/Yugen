@@ -28,6 +28,9 @@ abstract class TrackLogsDao : MangaQueryBuilder.ConditionCallback {
 			.build(),
 	)
 
+	@Query("DELETE FROM track_logs WHERE manga_id = :mangaId")
+	abstract suspend fun deleteForSpaceMove(mangaId: Long)
+
 	@Query("DELETE FROM track_logs")
 	abstract suspend fun clear()
 

@@ -1,7 +1,6 @@
 package org.koitharu.kotatsu.favourites.domain
 
 import androidx.room.withTransaction
-import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -34,9 +33,8 @@ import org.koitharu.kotatsu.parsers.util.levenshteinDistance
 import org.koitharu.kotatsu.search.domain.SearchKind
 import javax.inject.Inject
 
-@Reusable
 class FavouritesRepository @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val localObserver: LocalFavoritesObserver,
 	private val settings: AppSettings,
 ) {

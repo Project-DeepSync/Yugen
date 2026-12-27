@@ -102,6 +102,11 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 					updateAvailable = update != null,
 					syncProfile = syncProfile,
 					onSyncClick = ::openSync,
+					onCommunityClick = {
+						(activity as? SettingsActivity)?.openFragment(
+							org.koitharu.kotatsu.community.CommunityProfileFragment::class.java, null, true,
+						)
+					},
 					onSectionClick = { section -> openSection(section) },
 					onUpdateClick = { router.openAppUpdate() },
 					onOpenGithub = ::openGithub,
@@ -231,6 +236,7 @@ private fun RootSettingsContent(
 	updateAvailable: Boolean,
 	syncProfile: State<SyncProfile?>,
 	onSyncClick: () -> Unit,
+	onCommunityClick: () -> Unit,
 	onSectionClick: (SettingsSection) -> Unit,
 	onUpdateClick: () -> Unit,
 	onOpenGithub: () -> Unit,
@@ -255,7 +261,7 @@ private fun RootSettingsContent(
 			item {
 				SettingsGroup(title = stringResource(labelRes)) {
 					if (gi == 0) {
-						item { pos -> org.koitharu.kotatsu.reader.ui.epub.CommunityProfile(pos.shape) }
+						item { pos -> org.koitharu.kotatsu.reader.ui.epub.CommunityProfile(pos.shape, onCommunityClick) }
                         item { pos -> CloudSyncRow(profile = syncProfile.value, shape = pos.shape, onClick = onSyncClick) }
 					}
 					sections.forEach { section ->

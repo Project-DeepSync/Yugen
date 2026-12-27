@@ -56,7 +56,8 @@ class ExploreRepository @Inject constructor(
 		val tags = historyRepository.getPopularTags(tagsLimit).mapNotNull {
 			if (it in tagsBlacklist) null else it.title
 		}
-		val sources = sourcesRepository.getEnabledSources().filter { mode == null || it.isOfMode(mode, settings.streamingKind) }.shuffled()
+		val sources = sourcesRepository.getEnabledSources().filter { mode == null || it.isOfMode(mode, settings.streamingKind) }
+			.filterNot { (settings.isNsfwContentDisabled || settings.isHomeHideNsfw || settings.isSuggestionsExcludeNsfw) && it.isNsfw() }.shuffled()
 		check(sources.isNotEmpty()) { "No sources available" }
 		// Try every source in turn (a few rounds at most) rather than five random picks of possibly the same
 		// broken one: anime and novel hosts are slower and fail more often than manga ones.
@@ -162,13 +163,15 @@ class ExploreRepository @Inject constructor(
 		sourcesLimit: Int = 4,
 		query: HomeQuery = HomeQuery(),
 	): List<Manga> = coroutineScope {
-		val enabled = sourcesRepository.getEnabledSources().filter { it.isOfMode(query.mode, query.streamingKind) }
+		val skipNsfw = settings.isNsfwContentDisabled || query.hideNsfw
+		val enabled = sourcesRepository.getEnabledSources().filter {
+			it.isOfMode(query.mode, query.streamingKind) && !(skipNsfw && it.isNsfw())
+		}
 		val picked = if (query.sourceNames.isEmpty()) emptyList() else enabled.filter { it.name in query.sourceNames }
 		// A saved pick that matches nothing enabled (source removed, renamed, picked in another mode) used
 		// to leave every Home row empty. Treat it as "all sources" instead.
 		val sources = if (picked.isEmpty()) enabled.shuffled().take(sourcesLimit) else picked.take(MAX_PICKED_SOURCES)
 		if (sources.isEmpty()) return@coroutineScope emptyList()
-		val skipNsfw = settings.isNsfwContentDisabled || query.hideNsfw
 		val perSource = sources.map { source ->
 			async {
 				withTimeoutOrNull(LIST_TIMEOUT_MS) {

@@ -29,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.community.AvatarBadge
 import org.koitharu.kotatsu.community.CommunityClient
 import org.koitharu.kotatsu.community.CommunityDiscussionSheet
 import org.koitharu.kotatsu.community.CommunityError
@@ -39,45 +38,65 @@ import org.koitharu.kotatsu.community.CommunityTarget
 import org.koitharu.kotatsu.community.QuoteCardGallerySheet
 import org.koitharu.kotatsu.settings.compose.SettingsItem
 
+@Composable
+internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
+	val context = LocalContext.current
+	val revision by CommunityPrefs.sessionChanges.collectAsState()
+	val session by produceState<org.koitharu.kotatsu.community.CommunitySession?>(null, revision) {
+		value = CommunityPrefs.loadSession(context)
+	}
+	SettingsItem(
+		title = "Community profile",
+		subtitle = session?.let { "${it.name} · ${it.provider.ifBlank { "email" }}" } ?: "Sign in with GitHub or email",
+		icon = R.drawable.ic_novel_comments, shape = shape, onClick = onClick,
+	)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
+internal fun CommunityAccountPage() {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	var server by remember { mutableStateOf(CommunityPrefs.serverUrl(context)) }
 	var account by remember { mutableStateOf("") }
 	var provider by remember { mutableStateOf("") }
 	var avatarUrl by remember { mutableStateOf("") }
-	var open by remember { mutableStateOf(false) }
-	var openFeed by remember { mutableStateOf(false) }
+	var loading by remember { mutableStateOf(true) }
 	var openQuotes by remember { mutableStateOf(false) }
 
-	LaunchedEffect(server, open) {
+	var accountStatus by remember { mutableStateOf("") }
+	val revision by CommunityPrefs.sessionChanges.collectAsState()
+	LaunchedEffect(server, revision) {
 		val session = CommunityPrefs.loadSession(context)
+		accountStatus = ""
+		loading = false
+		if (session != null) {
+			account = session.name
+			avatarUrl = session.avatarUrl
+			provider = session.provider
+			accountStatus = "Checking Community account…"
+			try {
+				CommunityPrefs.verify(session)
+				accountStatus = ""
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				if (e is CommunityError && e.status == 401) {
+					account = ""
+					accountStatus = "Your saved session expired. Please sign in again."
+					return@LaunchedEffect
+				}
+				accountStatus = "Couldn’t verify your account. Check the server connection."
+			}
+		}
 		account = session?.name.orEmpty()
 		provider = session?.provider.orEmpty()
 		avatarUrl = session?.avatarUrl.orEmpty()
 	}
-
-	SettingsItem(
-		title = "Community profile",
-		subtitle = if (account.isNotBlank()) "$account · ${provider.ifBlank { "email" }}" else "Sign in with GitHub or Email",
-		icon = R.drawable.ic_novel_comments,
-		shape = shape,
-		onClick = { open = true },
-	)
-
-	if (openFeed) {
-		CommunityDiscussionSheet(
-			target = null,
-			initialTab = "Feed",
-			onDismiss = { openFeed = false },
-		)
-	}
 	if (openQuotes) {
 		QuoteCardGallerySheet(onDismiss = { openQuotes = false })
 	}
-	if (!open) return
+	if (loading) { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
 
 	var isRegister by remember { mutableStateOf(false) }
 	var showPassword by remember { mutableStateOf(false) }
@@ -87,6 +106,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 	var error by remember { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
 	val c = MaterialTheme.colorScheme
+	val uploadAvatar = org.koitharu.kotatsu.community.rememberCommunityUpload()
 	val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
 		if (uri == null) return@rememberLauncherForActivityResult
 		busy = true
@@ -95,12 +115,9 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 			try {
 				val session = CommunityPrefs.loadSession(context)
 				if (session != null) {
+					val api = CommunityClient(session.server, session.token)
+					val uploaded = uploadAvatar(api, uri)
 					val updatedUrl = withContext(Dispatchers.IO) {
-						val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-						val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-							?: throw CommunityError("Could not read selected image.")
-						val api = CommunityClient(session.server, session.token)
-						val uploaded = api.uploadImage(bytes, mime)
 						val userObj = api.updateProfile(avatarUrl = uploaded)
 						userObj.optString("avatarUrl", uploaded)
 					}
@@ -117,7 +134,23 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 		}
 	}
 
-	ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+	if (account.isNotBlank()) {
+		org.koitharu.kotatsu.community.ProfilePreferences(
+			account, avatarUrl, provider, accountStatus, busy, error,
+			onPhoto = { avatarPicker.launch("image/*") },
+			onQuotes = { openQuotes = true },
+			onSignOut = {
+				scope.launch {
+					CommunityPrefs.clearSession(context)
+					account = ""
+					provider = ""
+					avatarUrl = ""
+				}
+			},
+		)
+		return
+	}
+	Box(Modifier.fillMaxSize()) {
 		LazyColumn(
 			Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp),
 			verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -134,69 +167,44 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape) {
 						verticalAlignment = Alignment.CenterVertically,
 						horizontalArrangement = Arrangement.spacedBy(14.dp),
 					) {
-						if (account.isNotBlank()) {
-							AvatarBadge(name = account, avatarUrl = avatarUrl, sizeDp = 48)
-						} else {
-							Surface(shape = RoundedCornerShape(16.dp), color = c.primaryContainer) {
-								Icon(
-									painterResource(R.drawable.ic_novel_comments),
-									null,
-									Modifier.padding(12.dp).size(26.dp),
-									tint = c.onPrimaryContainer,
-								)
-							}
+						Surface(shape = RoundedCornerShape(16.dp), color = c.primaryContainer) {
+							Icon(
+								painterResource(R.drawable.ic_novel_comments),
+								null,
+								Modifier.padding(12.dp).size(26.dp),
+								tint = c.onPrimaryContainer,
+							)
 						}
 						Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 							Text("Yugen Community", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 							Text(
-								if (account.isNotBlank()) "Signed in as $account · ${provider.ifBlank { "email" }}"
+								if (accountStatus.isNotEmpty()) accountStatus
 								else "Anime, Manga & Novel Discussions",
 								color = c.onSurfaceVariant,
 								style = MaterialTheme.typography.bodySmall,
 							)
 						}
-						FilledTonalIconButton(onClick = { open = false }, modifier = Modifier.size(36.dp)) {
-							Icon(painterResource(R.drawable.ic_close), "Close", modifier = Modifier.size(18.dp))
-						}
 					}
 				}
 			}
-
-			if (account.isNotBlank()) {
-				item {
-					Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-						if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-						if (error.isNotEmpty()) Text(error, color = c.error, style = MaterialTheme.typography.bodySmall)
-						Button(
-							onClick = { open = false; openFeed = true },
-							modifier = Modifier.fillMaxWidth().height(50.dp),
-							shape = RoundedCornerShape(16.dp),
-						) { Text("Open Community Feed", fontWeight = FontWeight.SemiBold) }
-						FilledTonalButton(
-							onClick = { open = false; openQuotes = true },
-							modifier = Modifier.fillMaxWidth().height(50.dp),
-							shape = RoundedCornerShape(16.dp),
-						) { Text("My Quote Cards", fontWeight = FontWeight.SemiBold) }
-						OutlinedButton(
-							onClick = { avatarPicker.launch("image/*") },
-							modifier = Modifier.fillMaxWidth().height(48.dp),
-							shape = RoundedCornerShape(16.dp),
-							enabled = !busy,
-						) { Text("Change Profile Picture", fontWeight = FontWeight.SemiBold) }
-						TextButton(
-							onClick = {
-								scope.launch {
-									CommunityPrefs.clearSession(context)
-									account = ""
-									provider = ""
-									avatarUrl = ""
-								}
-							},
-							modifier = Modifier.fillMaxWidth(),
-						) { Text("Sign out on this device", color = c.error) }
-					}
+			if (account.isBlank()) {
+				if (CommunityPrefs.isLocalPreview(context)) item {
+					Button(enabled = !busy && accountStatus != "Checking Community account…", modifier = Modifier.fillMaxWidth(), onClick = {
+						busy = true
+						scope.launch {
+							try {
+								CommunityPrefs.localTester(context)
+								error = ""
+							} catch (e: CancellationException) {
+								throw e
+							} catch (e: Exception) {
+								error = "Couldn’t connect to the local test server."
+							} finally {
+								busy = false
+							}
+						}
+					}) { Text("Use local test account") }
 				}
-			} else {
 				item {
 					Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 						FilledTonalButton(

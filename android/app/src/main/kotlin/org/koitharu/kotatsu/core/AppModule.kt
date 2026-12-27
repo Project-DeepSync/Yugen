@@ -95,6 +95,11 @@ interface AppModule {
 			@ApplicationContext context: Context,
 		): MangaDatabase = MangaDatabase(context)
 
+		// Resolve once per consumer so delayed saves stay with the session that started them.
+		@Provides
+		@org.koitharu.kotatsu.privacy.ActiveLibrary
+		fun activeLibrary(space: org.koitharu.kotatsu.privacy.PrivateSpace): MangaDatabase = space.active
+
 		@Provides
 		@Singleton
 		fun provideCoil(

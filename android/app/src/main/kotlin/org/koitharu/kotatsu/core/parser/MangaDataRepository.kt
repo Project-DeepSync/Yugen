@@ -4,7 +4,6 @@ import androidx.collection.LongObjectMap
 import androidx.collection.MutableLongObjectMap
 import androidx.core.net.toUri
 import androidx.room.withTransaction
-import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -41,9 +40,8 @@ import org.koitharu.kotatsu.reader.domain.ReaderColorFilter
 import javax.inject.Inject
 import javax.inject.Provider
 
-@Reusable
 class MangaDataRepository @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val resolverProvider: Provider<MangaLinkResolver>,
 	private val appShortcutManagerProvider: Provider<AppShortcutManager>,
 ) {

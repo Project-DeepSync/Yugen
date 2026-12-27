@@ -109,6 +109,7 @@ class AppShortcutManager @Inject constructor(
 	}
 
 	fun notifyMangaOpened(mangaId: Long) {
+		if (settings.inPrivateSpace) return
 		ShortcutManagerCompat.reportShortcutUsed(context, mangaId.toString())
 	}
 
@@ -118,6 +119,7 @@ class AppShortcutManager @Inject constructor(
 	}
 
 	private suspend fun updateShortcutsImpl() = runCatchingCancellable {
+		if (historyRepository.isPrivateLibrary) return@runCatchingCancellable
 		val maxShortcuts = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context).coerceAtLeast(5)
 		val shortcuts = historyRepository.getList(0, maxShortcuts)
 			.filter { x -> x.title.isNotEmpty() }

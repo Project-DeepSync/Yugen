@@ -106,7 +106,7 @@ data class CatalogueState(
 @HiltViewModel
 class CatalogueViewModel @Inject constructor(
     private val aniList: AniListRepository,
-    private val database: org.koitharu.kotatsu.core.db.MangaDatabase,
+    @org.koitharu.kotatsu.privacy.ActiveLibrary private val database: org.koitharu.kotatsu.core.db.MangaDatabase,
 	private val repositoryFactory: MangaRepository.Factory,
 	private val libraryVisibility: org.koitharu.kotatsu.list.domain.LibraryVisibility,
 	private val settings: AppSettings,

@@ -65,7 +65,9 @@ import javax.inject.Singleton
 @Singleton
 class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
-	private val episodes = context.getSharedPreferences("episode_art", Context.MODE_PRIVATE)
+	private val publicEpisodes = context.getSharedPreferences("episode_art", Context.MODE_PRIVATE)
+	private val privateEpisodes = context.getSharedPreferences("private_episode_art", Context.MODE_PRIVATE)
+	private val episodes get() = if (inPrivateSpace) privateEpisodes else publicEpisodes
     fun saveEpisodeArt(id: Long, chapter: Long, name: String?, still: String?, duration: Long, number: Float) {
         val previous = episodeArt(id, chapter)
         val data = org.json.JSONObject().put("chapter", chapter).put("name", name)
@@ -175,7 +177,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	var mainNavItems: List<NavItem>
 		get() {
 			activeStyle?.takeIf { navigationEnabled(it) }?.navigation?.let { tabs ->
-				return tabs.filter { it.isAvailable(this) }
+				return tabs.map { if (it == NavItem.COMMUNITY) NavItem.EXPLORE else it }.distinct().filter { it.isAvailable(this) }
 			}
 			val raw = prefs.getString(KEY_NAV_MAIN, null)?.split(',')
 			val items = if (raw.isNullOrEmpty()) {
@@ -183,7 +185,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			} else {
 				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED || it == NavItem.SUGGESTIONS }.ifEmpty { listOf(NavItem.EXPLORE) }
 			}
-			return items.take(5)
+			// Merge saved Community shortcuts into Explore without duplicating an existing tab.
+			return if (NavItem.EXPLORE in items) items.filterNot { it == NavItem.COMMUNITY }.take(5)
+			else items.map { if (it == NavItem.COMMUNITY) NavItem.EXPLORE else it }.distinct().take(5)
 		}
 		set(value) {
 			prefs.edit {
@@ -312,6 +316,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			?: if (prefs.getBoolean(KEY_DISABLE_NSFW_LEGACY, false)) ContentWarning.SAFE else ContentWarning.NSFW
 		set(value) = prefs.edit {
 			putString(KEY_CONTENT_FILTER, value.name)
+			if (value != ContentWarning.NSFW) remove(KEY_HOME_HERO_SNAPSHOT)
 			remove(KEY_DISABLE_NSFW_LEGACY)
 		}
 
@@ -889,8 +894,19 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val trackSources: Set<String>
 		get() = prefs.getStringSet(KEY_TRACK_SOURCES, null) ?: setOf(TRACK_FAVOURITES)
 
+	@Volatile internal var inPrivateSpace = false
+	val hasPrivateSpace get() = prefs.getBoolean(KEY_PRIVATE_SPACE, false)
+	val adultTimeout get() = prefs.getString(KEY_ADULT_TIMEOUT, "-1")?.toLongOrNull() ?: -1L
+
+	internal fun enableSpaces() = prefs.edit(commit = true) {
+		putBoolean(KEY_PRIVATE_SPACE, true)
+		putBoolean(KEY_PROTECT_APP, true)
+		remove(KEY_APP_PASSWORD)
+		remove(KEY_APP_PASSWORD_SALT)
+	}
+
 	var isAppProtectionEnabled: Boolean
-		get() = prefs.getBoolean(KEY_PROTECT_APP, false)
+		get() = hasPrivateSpace || prefs.getBoolean(KEY_PROTECT_APP, false)
 		set(value) = prefs.edit { putBoolean(KEY_PROTECT_APP, value) }
 
 	var appProtectionTimeout: AppProtectionTimeout
@@ -906,7 +922,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	/** True when the app lock uses a custom PIN rather than device/biometric auth. */
 	val isAppPasswordSet: Boolean
-		get() = !appPasswordHash.isNullOrEmpty()
+		get() = hasPrivateSpace || !appPasswordHash.isNullOrEmpty()
 
 	/** Store a new unlock PIN as a salted SHA-256 hash. Never backed up (see [SENSITIVE_BACKUP_KEYS]). */
 	fun setAppPassword(pin: String) {
@@ -2277,6 +2293,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_READER_CROP = "reader_crop"
 		const val KEY_READER_ROTATE_WIDE = "reader_rotate_wide"
 		const val KEY_READER_ROTATE_WIDE_INVERT = "reader_rotate_wide_invert"
+		const val KEY_PRIVATE_SPACE = "private_space_enabled"
+		const val KEY_ADULT_TIMEOUT = "adult_timeout"
 		const val KEY_PROTECT_APP = "protect_app"
 		const val KEY_PROTECT_APP_TIMEOUT = "protect_app_timeout"
 		const val KEY_APP_PASSWORD = "app_password"
@@ -2522,6 +2540,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		 * Stripped from local backups and cloud sync, both when writing and when applying.
 		 */
 		val SENSITIVE_BACKUP_KEYS = setOf(
+			KEY_PRIVATE_SPACE, KEY_ADULT_TIMEOUT,
 			KEY_APP_PASSWORD,
 			KEY_APP_PASSWORD_SALT,
 			KEY_APP_PASSWORD_NUMERIC_OLD,

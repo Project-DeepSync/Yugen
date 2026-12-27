@@ -121,6 +121,7 @@ class SuggestionsWorker @AssistedInject constructor(
 	private val notificationManager by lazy { NotificationManagerCompat.from(appContext) }
 
 	override suspend fun doWork(): Result {
+		if (historyRepository.isPrivateLibrary) return Result.success()
 		trySetForeground()
 		if (!appSettings.isSuggestionsEnabled) {
 			suggestionRepository.clear()

@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.favourites.domain
 
-import dagger.Reusable
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.parser.MangaRepository
@@ -43,9 +42,8 @@ class MangaDuplicate(
  * Either way the two must be the same kind of work: prose only ever matches prose and comics only
  * ever match comics, keyed off [isEpub] so novel sources and imported EPUBs are treated alike.
  */
-@Reusable
 class DuplicatesUseCase @Inject constructor(
-	private val db: MangaDatabase,
+	@org.koitharu.kotatsu.privacy.ActiveLibrary private val db: MangaDatabase,
 	private val mangaRepositoryFactory: MangaRepository.Factory,
 ) {
 
