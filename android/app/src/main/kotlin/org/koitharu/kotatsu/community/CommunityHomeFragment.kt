@@ -435,12 +435,7 @@ internal fun More(mine: Boolean, deletePath: String?, authorId: Long, api: Api, 
 }
 
 @Composable
-internal fun PostCard(post: JSONObject, myId: Long, api: Api, full: Boolean, onChanged: () -> Unit, onOpen: () -> Unit) {
-	val context = LocalContext.current
-	val kind = post.str("kind")
-	val id = post.optLong("id")
-	val author = post.optLong("user_id")
-	var saved by remember(post) { mutableStateOf(post.optInt("saved") == 1) }
+private fun PostHeading(post: JSONObject, full: Boolean) {
 	val where = post.str("slug").let { if (it.isNotBlank()) "y/$it" else post.str("work_title") }
 	val spot = when {
 		!post.isNull("timestamp_sec") -> post.optInt("timestamp_sec").let { "at %d:%02d".format(it / 60, it % 60) }
@@ -448,13 +443,23 @@ internal fun PostCard(post: JSONObject, myId: Long, api: Api, full: Boolean, onC
 		!post.isNull("block_index") -> "paragraph ${post.optInt("block_index") + 1}"
 		else -> ""
 	}
+	val contextLabel = listOf(where, spot).filter { it.isNotBlank() }.joinToString(" · ")
+	if (contextLabel.isNotBlank()) Text(contextLabel, style = MaterialTheme.typography.labelLarge,
+		color = MaterialTheme.colorScheme.primary, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+	val title = post.str("title")
+	if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+internal fun PostCard(post: JSONObject, myId: Long, api: Api, full: Boolean, onChanged: () -> Unit, onOpen: () -> Unit) {
+	val context = LocalContext.current
+	val kind = post.str("kind")
+	val id = post.optLong("id")
+	val author = post.optLong("user_id")
+	var saved by remember(post) { mutableStateOf(post.optInt("saved") == 1) }
 	Column(Modifier.fillMaxWidth().clickable(enabled = !full, onClick = onOpen).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 		Author(post, op = kind != "chapter" && author > 0)
-		val contextLabel = listOf(where, spot).filter { it.isNotBlank() }.joinToString(" · ")
-		if (contextLabel.isNotBlank()) Text(contextLabel, style = MaterialTheme.typography.labelLarge,
-			color = MaterialTheme.colorScheme.primary, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-		val title = post.str("title")
-		if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+		PostHeading(post, full)
 		if (!post.isNull("rating")) Text("★".repeat(post.optInt("rating")), color = MaterialTheme.colorScheme.primary)
 		Body(post, if (full) Int.MAX_VALUE else 4, api)
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -655,21 +660,42 @@ internal fun Thread(post: JSONObject, myId: Long, api: Api, showBack: Boolean = 
 	var replyTo by remember { mutableStateOf<JSONObject?>(null) }
 	var draft by remember { mutableStateOf("") }
 	var poll by remember { mutableStateOf(emptyList<String>()) }
-	val media = rememberDraftMedia(path)
-	var tree by remember { mutableStateOf(emptyList<JSONObject>()) }
-	fun load() = api(if (kind == "chapter") "$path?size=50&sort=top" else path, "GET", null) {
+	val passage = post.optInt("block_index", -1).takeIf { kind == "chapter" && it >= 0 }
+	val readPath = when {
+		passage != null -> "threads/${post.optLong("thread_id")}/passages/$passage/comments"
+		kind == "chapter" -> "$path?size=50&sort=top"
+		else -> path
+	}
+	val media = rememberDraftMedia(readPath)
+	var loaded by remember(readPath) { mutableStateOf(false) }
+	var tree by remember(readPath) { mutableStateOf(emptyList<JSONObject>()) }
+	fun load() = api(readPath, "GET", null) {
+		loaded = true
 		tree = it.optJSONArray(if (kind == "chapter") "content" else "items").objects()
 	}
-	LaunchedEffect(path) { load() }
+	LaunchedEffect(readPath) { load() }
 	val comments = commentRows(tree, collapsed, opId = if (kind == "chapter") null else post.optLong("user_id"))
 
 	if (showBack) IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
 	Column(Modifier.fillMaxSize()) {
 		LazyColumn(Modifier.weight(1f)) {
-			item { PostCard(post, myId, api, true, onBack) {} }
-			if (comments.isEmpty()) item { Text("No comments yet.", Modifier.padding(16.dp)) }
+			item {
+				// Episode and chapter previews come from the comments themselves.
+				// Keep the original row with its replies, votes and moderation controls.
+				if (kind == "chapter") {
+					Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+						verticalArrangement = Arrangement.spacedBy(6.dp)) {
+						PostHeading(post, full = true)
+					}
+					HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+				} else PostCard(post, myId, api, true, onBack) {}
+			}
+			if (loaded && comments.isEmpty()) item { Text("No comments yet.", Modifier.padding(16.dp)) }
 			items(comments, key = { it.comment.optLong("id") }) { (depth, c, opId) ->
-				CommunityReply(c, depth, kind, myId, api, collapsed, opId, { replyTo = null; load() }, { replyTo = it })
+				// The reader sheet already provides its own margins.
+				Box(Modifier.fillMaxWidth().padding(horizontal = if (kind == "chapter") 16.dp else 0.dp)) {
+					CommunityReply(c, depth, kind, myId, api, collapsed, opId, { replyTo = null; load() }, { replyTo = it })
+				}
 			}
 		}
 		if (myId == 0L) {
@@ -689,6 +715,7 @@ internal fun Thread(post: JSONObject, myId: Long, api: Api, showBack: Boolean = 
 				}
 				IconButton(enabled = myId > 0L && !media.uploading && (draft.isNotBlank() || (media.url.isNotEmpty() && poll.isEmpty())), onClick = {
 					val body = JSONObject().put("body", media.body(draft))
+					if (passage != null) body.put("blockIndex", passage)
 					if (poll.isNotEmpty()) body.put("poll", JSONArray(poll))
 					replyTo?.let { body.put("parentId", it.optLong("id")) }
 					api(path, "POST", body) { draft = ""; media.clear(); poll = emptyList(); replyTo = null; load() }
