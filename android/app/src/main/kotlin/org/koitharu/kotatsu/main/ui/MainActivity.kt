@@ -228,7 +228,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			viewBinding.libraryBrand?.setBackgroundResource(
 				if (getsuHeader || !glass) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 			)
-			// The logo is the same glass as the buttons beside it: blurred when frosted, plain accent glass in solid mode
+			// The avatar/app icon circle uses the same glass as the buttons beside it
 			viewBinding.libraryBrand?.let { brand ->
 				if (glass) brand.background = org.koitharu.kotatsu.core.ui.widgets.topControlGlass(brand, circle = true)
 					?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(this@MainActivity, circle = true)

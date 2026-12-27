@@ -77,6 +77,7 @@ private fun collectionFields(anime: Boolean) = """
         siteUrl
         ${if (anime) "chapters: episodes" else "chapters"}
         format
+        averageScore
       }
     }
   }
@@ -492,6 +493,8 @@ class AniListRepository @Inject constructor(
 						media.optJSONArray("tags")?.mapJSON { it.optString("name") }.orEmpty(),
 					isNovel = !anime && media.optString("format") == "NOVEL",
 					isAnime = anime,
+					rating = media.optInt("averageScore", 0).takeIf { it > 0 }?.let { it / 10f },
+					format = media.optString("format").takeIf { it.isNotBlank() && it != "null" },
 				)
 			}
 		}

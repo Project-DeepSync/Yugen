@@ -29,6 +29,10 @@ data class TrackerReadingEntry(
 	val isTvShow: Boolean = false,
 	val adult: Boolean = false,
 	val terms: List<String> = emptyList(),
+	/** Average/user score on a 0..10 scale, or null when the tracker does not provide one. */
+	val rating: Float? = null,
+	/** Tracker format label (e.g. TV, MOVIE, MANGA, NOVEL), when available. */
+	val format: String? = null,
 )
 
 enum class AutoLinkResult {

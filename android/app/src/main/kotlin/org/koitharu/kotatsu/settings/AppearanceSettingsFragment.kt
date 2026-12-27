@@ -94,6 +94,9 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 			AppSettings.KEY_APP_LOCALE -> {
 				AppCompatDelegate.setApplicationLocales(settings.appLocales)
 			}
+			else -> if (key != null && key.startsWith("plugin_palette_")) {
+				activityRecreationHandle.recreateAll()
+			}
 		}
 	}
 
@@ -249,7 +252,13 @@ private fun AppearanceScreen(
 			ColorSchemePickerRow(
 				title = if (getsu) "Getsu · " + stringResource(R.string.color_theme) else stringResource(R.string.color_theme),
 				selectedValue = colorScheme,
-				onValueChange = { colorScheme = it },
+				onValueChange = {
+					colorScheme = it
+					val picked = ColorScheme.entries.find { c -> c.name == it }
+					if (picked != null) {
+						org.koitharu.kotatsu.core.prefs.AppSettings(ctx).setColorScheme(picked)
+					}
+				},
 				shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
 			)
 		}

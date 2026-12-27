@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -411,7 +413,10 @@ private fun BannerStyleCard(
 			Spacer(Modifier.height(16.dp))
 			SectionLabel(stringResource(R.string.ds_banner_style_label))
 			Spacer(Modifier.height(8.dp))
-			Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+			Row(
+				modifier = Modifier.horizontalScroll(rememberScrollState()),
+				horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+			) {
 				HomeBannerStyle.values().forEach { option ->
 					FilterChip(
 						selected = option == style,

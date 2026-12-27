@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A tracker library (one tracker's list, or the merged Sync library), built like the Favourites tab:
-     the same top row (back button, rounded search bar, filter, action), the same kind tabs and cover
-     grid. The search bar searches this library only; the status filters are in the filter sheet. -->
 <LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -11,144 +8,251 @@
 	android:background="?android:attr/colorBackground"
 	android:orientation="vertical">
 
+	<!-- Header capsules: left = back + title/count pill, right = search + overflow pill -->
 	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:clipToPadding="false"
 		android:gravity="center_vertical"
 		android:orientation="horizontal"
-		android:paddingHorizontal="4dp"
-		android:paddingBottom="12dp">
+		android:paddingHorizontal="12dp"
+		android:paddingTop="8dp"
+		android:paddingBottom="10dp">
 
-		<com.google.android.material.button.MaterialButton
-			android:id="@+id/button_close"
-			style="?materialIconButtonStyle"
-			android:layout_width="48dp"
+		<com.google.android.material.card.MaterialCardView
+			android:id="@+id/header_title_pill"
+			android:layout_width="0dp"
 			android:layout_height="48dp"
 			android:layout_marginEnd="8dp"
-			android:contentDescription="@string/close"
-			android:padding="0dp"
-			android:insetLeft="0dp"
-			android:insetTop="0dp"
-			android:insetRight="0dp"
-			android:insetBottom="0dp"
-			app:icon="@drawable/ic_arrow_back"
-			app:iconGravity="textStart"
-			app:iconPadding="0dp"
-			app:iconSize="24dp"
-			app:iconTint="?attr/colorTopBarIcon" />
-
-		<!-- Same pill as the app's search bar; typing filters this library only -->
-		<com.google.android.material.card.MaterialCardView
-			android:id="@+id/search_card"
-			android:layout_width="0dp"
-			android:layout_height="wrap_content"
-			android:layout_marginEnd="8dp"
 			android:layout_weight="1"
-			android:minHeight="@dimen/search_bar_min_height"
-			app:cardBackgroundColor="?attr/colorSurfaceContainer"
-			app:cardCornerRadius="32dp"
-			app:cardElevation="3dp"
-			app:strokeColor="?attr/colorOutlineVariant"
+			app:cardBackgroundColor="#6622222E"
+			app:cardCornerRadius="24dp"
+			app:cardElevation="0dp"
+			app:strokeColor="#28FFFFFF"
 			app:strokeWidth="1dp">
 
 			<LinearLayout
 				android:layout_width="match_parent"
 				android:layout_height="match_parent"
 				android:gravity="center_vertical"
-				android:minHeight="@dimen/search_bar_min_height"
 				android:orientation="horizontal"
-				android:paddingStart="20dp"
-				android:paddingEnd="8dp">
+				android:paddingStart="4dp"
+				android:paddingEnd="14dp">
 
-				<ImageView
-					android:layout_width="24dp"
-					android:layout_height="24dp"
-					android:importantForAccessibility="no"
-					android:src="@drawable/ic_search"
-					app:tint="?attr/colorOnSurfaceVariant" />
-
-				<EditText
-					android:id="@+id/edit_search"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="12dp"
-					android:layout_weight="1"
-					android:background="@null"
-					android:imeOptions="actionSearch"
-					android:importantForAutofill="no"
-					android:inputType="text"
-					android:maxLines="1"
-					android:minHeight="48dp"
-					android:textAppearance="?attr/textAppearanceBodyLarge"
-					android:textColorHint="?attr/colorOnSurfaceVariant"
-					tools:hint="Search AniList" />
-
-				<ImageButton
-					android:id="@+id/button_clear"
+				<com.google.android.material.button.MaterialButton
+					android:id="@+id/button_close"
+					style="?materialIconButtonStyle"
 					android:layout_width="40dp"
 					android:layout_height="40dp"
-					android:background="?attr/selectableItemBackgroundBorderless"
-					android:contentDescription="@string/clear"
-					android:src="@drawable/ic_close"
-					android:visibility="gone"
-					app:tint="?attr/colorOnSurfaceVariant" />
+					android:contentDescription="@string/close"
+					android:insetLeft="0dp"
+					android:insetTop="0dp"
+					android:insetRight="0dp"
+					android:insetBottom="0dp"
+					android:padding="0dp"
+					app:icon="@drawable/ic_arrow_back"
+					app:iconGravity="textStart"
+					app:iconPadding="0dp"
+					app:iconSize="22dp"
+					app:iconTint="?attr/colorOnSurface" />
+
+				<LinearLayout
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_marginStart="4dp"
+					android:layout_weight="1"
+					android:orientation="vertical">
+
+					<TextView
+						android:id="@+id/text_header_title"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:ellipsize="end"
+						android:maxLines="1"
+						android:textColor="?attr/colorOnSurface"
+						android:textSize="14.5sp"
+						android:textStyle="bold"
+						tools:text="Anime List" />
+
+					<TextView
+						android:id="@+id/text_header_subtitle"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:ellipsize="end"
+						android:maxLines="1"
+						android:textColor="?attr/colorOnSurfaceVariant"
+						android:textSize="11sp"
+						tools:text="272 Anime · AniList" />
+
+				</LinearLayout>
 
 			</LinearLayout>
 
 		</com.google.android.material.card.MaterialCardView>
 
-		<!-- Status (and tracker) filters live in a sheet, like Explore's filter icon, so the grid keeps the space.
-		     The dot shows that something other than the default is selected. -->
-		<FrameLayout
-			android:layout_width="48dp"
-			android:layout_height="48dp">
+		<com.google.android.material.card.MaterialCardView
+			android:id="@+id/header_actions_pill"
+			android:layout_width="wrap_content"
+			android:layout_height="48dp"
+			app:cardBackgroundColor="#6622222E"
+			app:cardCornerRadius="24dp"
+			app:cardElevation="0dp"
+			app:strokeColor="#28FFFFFF"
+			app:strokeWidth="1dp">
 
-			<com.google.android.material.button.MaterialButton
-				android:id="@+id/button_filter"
-				style="?materialIconButtonStyle"
-				android:layout_width="48dp"
-				android:layout_height="48dp"
-				android:contentDescription="@string/filter"
-				android:padding="0dp"
-				android:insetLeft="0dp"
-				android:insetTop="0dp"
-				android:insetRight="0dp"
-				android:insetBottom="0dp"
-				app:icon="@drawable/ic_filter_funnel"
-				app:iconGravity="textStart"
-				app:iconPadding="0dp"
-				app:iconSize="24dp"
-				app:iconTint="?attr/colorTopBarIcon" />
+			<LinearLayout
+				android:layout_width="wrap_content"
+				android:layout_height="match_parent"
+				android:gravity="center_vertical"
+				android:orientation="horizontal"
+				android:paddingHorizontal="4dp">
 
-			<View
-				android:id="@+id/filter_dot"
-				android:layout_width="9dp"
-				android:layout_height="9dp"
-				android:layout_gravity="top|end"
-				android:layout_marginTop="9dp"
-				android:layout_marginEnd="9dp"
-				android:background="@drawable/bg_filter_dot"
-				android:importantForAccessibility="no"
-				android:visibility="gone" />
+				<com.google.android.material.button.MaterialButton
+					android:id="@+id/button_search_toggle"
+					style="?materialIconButtonStyle"
+					android:layout_width="40dp"
+					android:layout_height="40dp"
+					android:contentDescription="@string/search"
+					android:insetLeft="0dp"
+					android:insetTop="0dp"
+					android:insetRight="0dp"
+					android:insetBottom="0dp"
+					android:padding="0dp"
+					app:icon="@drawable/ic_search"
+					app:iconGravity="textStart"
+					app:iconPadding="0dp"
+					app:iconSize="21dp"
+					app:iconTint="?attr/colorOnSurface" />
 
-		</FrameLayout>
+				<FrameLayout
+					android:layout_width="40dp"
+					android:layout_height="40dp">
+
+					<com.google.android.material.button.MaterialButton
+						android:id="@+id/button_filter"
+						style="?materialIconButtonStyle"
+						android:layout_width="40dp"
+						android:layout_height="40dp"
+						android:contentDescription="@string/options"
+						android:insetLeft="0dp"
+						android:insetTop="0dp"
+						android:insetRight="0dp"
+						android:insetBottom="0dp"
+						android:padding="0dp"
+						app:icon="@drawable/ic_more_vert"
+						app:iconGravity="textStart"
+						app:iconPadding="0dp"
+						app:iconSize="21dp"
+						app:iconTint="?attr/colorOnSurface" />
+
+					<View
+						android:id="@+id/filter_dot"
+						android:layout_width="8dp"
+						android:layout_height="8dp"
+						android:layout_gravity="top|end"
+						android:layout_marginTop="7dp"
+						android:layout_marginEnd="7dp"
+						android:background="@drawable/bg_filter_dot"
+						android:importantForAccessibility="no"
+						android:visibility="gone" />
+
+				</FrameLayout>
+
+			</LinearLayout>
+
+		</com.google.android.material.card.MaterialCardView>
 
 	</LinearLayout>
 
-	<!-- Second line: the Manga | Anime tabs (styled like the Favourites category tabs) and, on the Sync library only,
-	     the synchronize button at the far end, directly under the filter icon of the line above. The row only shows
-	     when it has something to hold (tabs and/or the sync button). -->
+	<!-- Expandable search bar pill -->
+	<com.google.android.material.card.MaterialCardView
+		android:id="@+id/search_card"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="12dp"
+		android:layout_marginBottom="10dp"
+		android:minHeight="46dp"
+		android:visibility="gone"
+		app:cardBackgroundColor="#5922222E"
+		app:cardCornerRadius="23dp"
+		app:cardElevation="0dp"
+		app:strokeColor="#28FFFFFF"
+		app:strokeWidth="1dp"
+		tools:visibility="visible">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingStart="16dp"
+			android:paddingEnd="6dp">
+
+			<ImageView
+				android:layout_width="20dp"
+				android:layout_height="20dp"
+				android:importantForAccessibility="no"
+				android:src="@drawable/ic_search"
+				app:tint="?attr/colorOnSurfaceVariant" />
+
+			<EditText
+				android:id="@+id/edit_search"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="10dp"
+				android:layout_weight="1"
+				android:background="@null"
+				android:imeOptions="actionSearch"
+				android:importantForAutofill="no"
+				android:inputType="text"
+				android:maxLines="1"
+				android:minHeight="46dp"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="?attr/colorOnSurface"
+				android:textColorHint="?attr/colorOnSurfaceVariant"
+				tools:hint="Search AniList" />
+
+			<ImageButton
+				android:id="@+id/button_clear"
+				android:layout_width="38dp"
+				android:layout_height="38dp"
+				android:background="?attr/selectableItemBackgroundBorderless"
+				android:contentDescription="@string/clear"
+				android:src="@drawable/ic_close"
+				android:visibility="gone"
+				app:tint="?attr/colorOnSurfaceVariant" />
+
+		</LinearLayout>
+
+	</com.google.android.material.card.MaterialCardView>
+
+	<!-- Always-visible horizontal status chips row with circular counts -->
+	<HorizontalScrollView
+		android:id="@+id/status_chips_scroll"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:clipToPadding="false"
+		android:paddingHorizontal="12dp"
+		android:paddingBottom="10dp"
+		android:scrollbars="none">
+
+		<LinearLayout
+			android:id="@+id/status_chips_row"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:orientation="horizontal" />
+
+	</HorizontalScrollView>
+
+	<!-- Optional secondary tabs row (kept for SyncLibraryDialog compatibility) -->
 	<LinearLayout
 		android:id="@+id/tabs_row"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:layout_marginTop="-10dp"
 		android:gravity="center_vertical|end"
 		android:orientation="horizontal"
 		android:paddingEnd="4dp"
-		android:visibility="gone"
-		tools:visibility="visible">
+		android:visibility="gone">
 
 		<com.google.android.material.tabs.TabLayout
 			android:id="@+id/tabs"
@@ -158,28 +262,25 @@
 			android:background="@null"
 			android:visibility="gone"
 			app:tabGravity="start"
-			app:tabMode="scrollable"
-			tools:visibility="visible" />
+			app:tabMode="scrollable" />
 
-		<!-- Synchronize: only on the Sync library -->
 		<com.google.android.material.button.MaterialButton
 			android:id="@+id/button_sync"
 			style="?materialIconButtonStyle"
 			android:layout_width="48dp"
 			android:layout_height="48dp"
 			android:contentDescription="@string/ds_sync_now"
-			android:padding="0dp"
 			android:insetLeft="0dp"
 			android:insetTop="0dp"
 			android:insetRight="0dp"
 			android:insetBottom="0dp"
+			android:padding="0dp"
 			android:visibility="gone"
 			app:icon="@drawable/ic_sync"
 			app:iconGravity="textStart"
 			app:iconPadding="0dp"
 			app:iconSize="24dp"
-			app:iconTint="?attr/colorTopBarIcon"
-			tools:visibility="visible" />
+			app:iconTint="?attr/colorTopBarIcon" />
 
 	</LinearLayout>
 
@@ -204,7 +305,9 @@
 			android:layout_height="match_parent"
 			android:clipChildren="false"
 			android:clipToPadding="false"
-			android:padding="@dimen/list_spacing_normal" />
+			android:paddingHorizontal="8dp"
+			android:paddingTop="2dp"
+			android:paddingBottom="16dp" />
 
 		<com.google.android.material.progressindicator.CircularProgressIndicator
 			android:id="@+id/progress"
@@ -213,16 +316,34 @@
 			android:layout_gravity="center"
 			android:indeterminate="true" />
 
-		<TextView
-			android:id="@+id/text_empty"
+		<LinearLayout
+			android:id="@+id/empty_container"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_gravity="center"
 			android:gravity="center"
-			android:paddingHorizontal="32dp"
-			android:text="@string/ds_sync_empty"
-			android:textColor="?attr/colorOnSurfaceVariant"
-			android:visibility="gone" />
+			android:orientation="vertical"
+			android:paddingHorizontal="32dp">
+
+			<TextView
+				android:id="@+id/text_empty"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:gravity="center"
+				android:text="@string/ds_sync_empty"
+				android:textColor="?attr/colorOnSurfaceVariant"
+				android:visibility="gone" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/button_retry"
+				style="@style/Widget.Material3.Button.TonalButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="12dp"
+				android:text="@string/try_again"
+				android:visibility="gone" />
+
+		</LinearLayout>
 
 		<com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 			android:id="@+id/button_export"
@@ -230,13 +351,15 @@
 			android:layout_height="wrap_content"
 			android:layout_gravity="bottom|end"
 			android:layout_margin="18dp"
-			android:text="Import"
 			android:contentDescription="Import into Favourites"
 			android:enabled="false"
+			android:text="Import"
 			android:textColor="?attr/colorOnPrimaryContainer"
+			android:visibility="gone"
 			app:backgroundTint="?attr/colorPrimaryContainer"
-			app:iconTint="?attr/colorOnPrimaryContainer"
-			app:icon="@drawable/ic_download" />
+			app:icon="@drawable/ic_download"
+			app:iconTint="?attr/colorOnPrimaryContainer" />
+
 	</FrameLayout>
 
 </LinearLayout>

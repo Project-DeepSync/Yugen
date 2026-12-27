@@ -413,6 +413,8 @@ class SimklRepository @Inject constructor(
 			isAnime = true,
 			isTvShow = movie || json.optString("_kind") == "shows",
 			terms = show.optJSONArray("genres")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty(),
+			rating = json.optDouble("user_rating", 0.0).takeIf { !it.isNaN() && it > 0.0 }?.toFloat(),
+			format = if (movie) "MOVIE" else if (json.optString("_kind") == "shows") "TV" else "ANIME",
 		)
 	}
 

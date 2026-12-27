@@ -35,18 +35,71 @@ data class LibraryCard<T : Any>(
 	val completed: Boolean = false,
 	val detail: String? = null,
 	val detailIsWarning: Boolean = false,
+	val rating: Float? = null,
+	val isVisual: Boolean = false,
 )
 
 /** The Favourites tab's cover card (title over the cover, progress pill), fed with tracker entries. */
 class LibraryCardAdapter<T : Any>(
 	private val sizeResolver: ItemSizeResolver,
+	private val useTrackerCard: Boolean = false,
 	private val onClick: (T) -> Unit,
-) : ListAdapter<LibraryCard<T>, LibraryCardAdapter<T>.Holder>(Diff()) {
+) : ListAdapter<LibraryCard<T>, RecyclerView.ViewHolder>(Diff()) {
 
-	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
-		Holder(ItemMangaGridBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+		if (useTrackerCard) {
+			TrackerHolder(org.koitharu.kotatsu.databinding.ItemTrackerListCardBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+		} else {
+			Holder(ItemMangaGridBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+		}
 
-	override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+	@Suppress("UNCHECKED_CAST")
+	override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+		val item = getItem(position)
+		when (holder) {
+			is LibraryCardAdapter<*>.TrackerHolder -> (holder as LibraryCardAdapter<T>.TrackerHolder).bind(item)
+			is LibraryCardAdapter<*>.Holder -> (holder as LibraryCardAdapter<T>.Holder).bind(item)
+		}
+	}
+
+	inner class TrackerHolder(private val b: org.koitharu.kotatsu.databinding.ItemTrackerListCardBinding) :
+		RecyclerView.ViewHolder(b.root) {
+
+		private var item: LibraryCard<T>? = null
+
+		init {
+			b.root.setOnClickListener { item?.let { onClick(it.payload) } }
+		}
+
+		fun bind(card: LibraryCard<T>) {
+			item = card
+			val context = b.root.context
+			b.root.setTooltipCompat(card.title)
+			b.textTitle.text = card.title
+			val score = card.rating?.takeIf { it > 0f }
+			b.textRating.isVisible = score != null
+			if (score != null) {
+				b.textRating.text = "\u2605 " + String.format(java.util.Locale.US, "%.1f", score)
+			}
+			val prefix = if (card.isVisual) "\u25b6 " else "\uD83D\uDCD6 "
+			b.textProgress.text = when {
+				card.completed && card.total > 0 -> "\u2713 ${card.total}"
+				card.completed -> "\u2713 ${card.progress}"
+				card.total > 0 -> "$prefix${card.progress} | ${card.total}"
+				else -> "$prefix${card.progress}"
+			}
+			val density = context.resources.displayMetrics.density
+			val accentContainer = context.getThemeColor(materialR.attr.colorSecondaryContainer)
+			val onAccentContainer = context.getThemeColor(materialR.attr.colorOnSecondaryContainer)
+			b.textProgress.background = GradientDrawable().apply {
+				shape = GradientDrawable.RECTANGLE
+				cornerRadius = 999f * density
+				setColor(if (card.completed) accentContainer else ColorUtils.setAlphaComponent(accentContainer, 0x88))
+			}
+			b.textProgress.setTextColor(onAccentContainer)
+			b.imageCover.setImageAsync(card.coverUrl)
+		}
+	}
 
 	inner class Holder(private val b: ItemMangaGridBinding) : RecyclerView.ViewHolder(b.root) {
 

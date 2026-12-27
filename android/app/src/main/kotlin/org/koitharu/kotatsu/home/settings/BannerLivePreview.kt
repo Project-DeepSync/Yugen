@@ -114,6 +114,7 @@ internal fun BannerLivePreview(
 						HomeBannerStyle.CARD -> CardPreview(shown, index)
 						HomeBannerStyle.SPOTLIGHT -> SpotlightPreview(shown, autoRotate)
 						HomeBannerStyle.EDGE -> EdgePreview(shown, index)
+						HomeBannerStyle.LANDSCAPE -> LandscapePreview(shown, index)
 					}
 				}
 			}
@@ -296,7 +297,7 @@ private fun CardPreview(items: List<HeroSnap>, index: Int) {
 		if (org.koitharu.kotatsu.home.ui.model.hasDistinctArt(main.coverUrl, main.bannerUrl)) {
 			Cover(main, Modifier.fillMaxSize(), useBanner = true)
 		} else {
-			Cover(main, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.16f; scaleY = 1.16f }.blur(24.dp), useBanner = false)
+			Cover(main, Modifier.fillMaxSize(), useBanner = false)
 		}
 		Box(
 			Modifier
@@ -353,6 +354,111 @@ private fun CardPreview(items: List<HeroSnap>, index: Int) {
 						)
 					}
 				}
+			}
+		}
+	}
+}
+
+// ---- Landscape -------------------------------------------------------------------------------
+
+@Composable
+private fun LandscapePreview(items: List<HeroSnap>, index: Int) {
+	val n = items.size
+	val main = items[index % n]
+	val colors = MaterialTheme.colorScheme
+	val hasBanner = org.koitharu.kotatsu.home.ui.model.hasDistinctArt(main.coverUrl, main.bannerUrl)
+	val snippet = main.description?.trim()?.takeIf { it.isNotEmpty() }
+		?: main.genres.take(3).joinToString(" · ").takeIf { it.isNotEmpty() }
+
+	Column(
+		modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+		horizontalAlignment = Alignment.CenterHorizontally,
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.clip(RoundedCornerShape(32.dp))
+				.background(colors.surfaceContainerHigh.copy(alpha = 0.85f))
+				.padding(bottom = 12.dp),
+		) {
+			Crossfade(targetState = main, label = "landscape-art") { art ->
+				Cover(
+					art,
+					modifier = Modifier
+						.fillMaxWidth()
+						.aspectRatio(16f / 9f)
+						.clip(RoundedCornerShape(32.dp))
+						.then(if (hasBanner) Modifier else Modifier.blur(12.dp)),
+					useBanner = hasBanner,
+				)
+			}
+			Row(
+				modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(10.dp),
+			) {
+				Text(
+					text = main.title,
+					color = colors.onSurface,
+					fontSize = 18.sp,
+					fontWeight = FontWeight.Bold,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.weight(1f),
+				)
+				main.rating?.takeIf { it > 0f }?.let { score ->
+					Text(
+						text = "★ " + String.format(Locale.US, "%.1f", score),
+						color = colors.onSecondaryContainer,
+						fontSize = 12.sp,
+						fontWeight = FontWeight.Bold,
+						modifier = Modifier
+							.clip(CircleShape)
+							.background(colors.secondaryContainer)
+							.padding(horizontal = 10.dp, vertical = 4.dp),
+					)
+				}
+			}
+			if (snippet != null) {
+				Row(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 12.dp)
+						.clip(RoundedCornerShape(24.dp))
+						.background(colors.surfaceContainerHighest)
+						.padding(horizontal = 14.dp, vertical = 10.dp),
+					verticalAlignment = Alignment.Bottom,
+					horizontalArrangement = Arrangement.spacedBy(8.dp),
+				) {
+					Text(
+						text = snippet,
+						color = colors.onSurfaceVariant,
+						fontSize = 12.5.sp,
+						lineHeight = 17.sp,
+						maxLines = 3,
+						overflow = TextOverflow.Ellipsis,
+						modifier = Modifier.weight(1f),
+					)
+					Text(
+						text = "↗",
+						color = colors.onSurface,
+						fontSize = 14.sp,
+						fontWeight = FontWeight.Bold,
+					)
+				}
+			}
+		}
+		Row(
+			modifier = Modifier.padding(top = 10.dp),
+			horizontalArrangement = Arrangement.spacedBy(5.dp),
+		) {
+			repeat(n) { i ->
+				val on = i == index % n
+				Box(
+					Modifier
+						.size(width = if (on) 18.dp else 6.dp, height = 6.dp)
+						.background(if (on) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.35f), CircleShape),
+				)
 			}
 		}
 	}

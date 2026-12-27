@@ -85,6 +85,15 @@ class BannerStylePreviewView(context: Context, private val style: HomeBannerStyl
 				fill(cx - cw / 2f, h - dp(32f), cx + cw / 2f - dp(22f), h - dp(26f), dp(3f), line)
 				fill(cx - cw / 2f, h - dp(20f), cx + cw / 2f, h - pad + dp(2f), dp(8f), ColorUtils.setAlphaComponent(onSurface, 70))
 			}
+
+			HomeBannerStyle.LANDSCAPE -> {
+				// wide 16:9 artwork, title + rating pill row, tonal synopsis card, centred dots
+				fill(pad, pad, w - pad, h * 0.54f, dp(14f), strong)
+				fill(pad, h * 0.60f, w * 0.66f, h * 0.60f + dp(8f), dp(4f), line)
+				fill(w - pad - dp(34f), h * 0.585f, w - pad, h * 0.585f + dp(12f), dp(6f), soft)
+				fill(pad, h * 0.72f, w - pad, h - dp(18f), dp(10f), ColorUtils.setAlphaComponent(onSurface, 60))
+				fill(w / 2f - dp(14f), h - dp(12f), w / 2f + dp(14f), h - dp(7f), dp(3f), line)
+			}
 		}
 		this.canvas = null
 	}

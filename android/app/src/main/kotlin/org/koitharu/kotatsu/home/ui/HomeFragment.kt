@@ -122,9 +122,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 		mainViewModel.feedCounter.observe(viewLifecycleOwner) { binding.header.headerBellDot.isVisible = it != 0 }
 
-		bindQuickButton(binding.buttonSuggestions, R.string.suggestions, R.drawable.ic_suggestion) {
-			router.openSuggestions()
-		}
+		updateTrackerQuickButton(binding, config)
 		bindQuickButton(binding.buttonRandom, R.string.home_surprise_me, R.drawable.ic_dice) {
 			viewModel.openRandom()
 		}
@@ -152,6 +150,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			cardRoot.setOnClickListener(open)
 			edgeRoot.setOnClickListener(open)
             edgeDetails.setOnClickListener(open)
+			landscapeCard.setOnClickListener(open)
+			landscapeSynopsisCard.setOnClickListener(open)
 			// Swipe the Card banner sideways to move through the titles: left = next, right = previous
 			val density = resources.displayMetrics.density
 			val swipe = android.view.GestureDetector(
@@ -175,6 +175,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			)
 			edgeRoot.setOnTouchListener { _, e -> swipe.onTouchEvent(e) && e.actionMasked == android.view.MotionEvent.ACTION_UP }
             cardRoot.setOnTouchListener { _, event -> swipe.onTouchEvent(event) && event.actionMasked == android.view.MotionEvent.ACTION_UP }
+			landscapeCard.setOnTouchListener { _, event -> swipe.onTouchEvent(event) && event.actionMasked == android.view.MotionEvent.ACTION_UP }
+			landscapeSynopsisCard.setOnTouchListener { _, event -> swipe.onTouchEvent(event) && event.actionMasked == android.view.MotionEvent.ACTION_UP }
 			spotRecycler.adapter = spotlightAdapter
 			val snap = androidx.recyclerview.widget.PagerSnapHelper()
             spotSnap = snap
@@ -257,6 +259,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			syncMainAppBar()
 			currentHero()?.let { (activity as? MainActivity)?.updateYugenCover(it.coverUrl) }
 		}
+		lastAvatarKey = null
+		viewBinding?.let { updateHeaderAvatar(it, config) }
 	}
 
 	/** Switching tabs hides this fragment without stopping it, so the bar comes back (or goes) here. */
@@ -463,7 +467,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		val ctx = requireContext()
 		val accent = ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
 		val tint = android.content.res.ColorStateList.valueOf(accent)
-		binding.header.headerBrandIcon.imageTintList = tint
+		if (!hasLoadedTrackerAvatar) {
+			binding.header.headerBrandIcon.imageTintList = null
+		}
 		binding.header.headerBrand.background =
 			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(ctx, circle = true)
@@ -491,10 +497,12 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
         positionEdge(binding)
         binding.header.root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
 		val accent = requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-		binding.header.headerBrandIcon.setImageResource(if (getsu) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
+		if (!hasLoadedTrackerAvatar) {
+			binding.header.headerBrandIcon.setImageResource(if (getsu) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
+			binding.header.headerBrandIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
+		}
 		binding.ambientCover.imageTintMode = android.graphics.PorterDuff.Mode.SRC_ATOP
 		binding.ambientCover.imageTintList = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 48))
-		binding.header.headerBrandIcon.imageTintList = android.content.res.ColorStateList.valueOf(accent)
 		binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
 			requireContext(), if (getsu) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 		)
@@ -512,7 +520,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			binding.header.headerMode.backgroundTintList = null
 			binding.header.headerMode.background = glass
 		}
-		binding.header.headerMode.cornerRadius = (resources.displayMetrics.density * if (getsu) 4f else 24f).toInt()
+		binding.header.headerMode.cornerRadius = (resources.displayMetrics.density * if (getsu) 4f else 22f).toInt()
 		binding.header.headerActions.background = if (getsu) null else {
 			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions)
 				?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(requireContext())
@@ -567,6 +575,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		
 		binding.heroAlt.edgeRoot.isVisible = c.banner == HomeBannerStyle.EDGE
 		binding.heroAlt.spotRecycler.isVisible = c.banner == HomeBannerStyle.SPOTLIGHT
+		binding.heroAlt.landscapeRoot.isVisible = c.banner == HomeBannerStyle.LANDSCAPE
+		updateTrackerQuickButton(binding, c)
+		updateHeaderAvatar(binding, c)
 	}
 
 	private var heroVisible = true
@@ -583,6 +594,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			val changed = state.items.map { it.key } != heroItems.map { it.key }
 			heroItems = state.items
 			if (changed) heroIndex = 0
+			preloadHeroImages(state.items)
 			bindHero(binding)
 			spotlightAdapter.submit(state.items)
 			binding.heroAlt.spotRecycler.post {
@@ -695,6 +707,42 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
                 renderDots(dotsEdge, n, heroIndex % n)
 			}
 			HomeBannerStyle.SPOTLIGHT -> Unit // the adapter shows every title
+
+			HomeBannerStyle.LANDSCAPE -> with(binding.heroAlt) {
+				// Frosted translucent surface derived from current theme so ambient cover glows through.
+				val ctx = landscapeCard.context
+				val outerSurface = androidx.core.graphics.ColorUtils.setAlphaComponent(
+					ctx.getThemeColor(com.google.android.material.R.attr.colorSurfaceContainer),
+					0x66,
+				)
+				val innerSurface = androidx.core.graphics.ColorUtils.setAlphaComponent(
+					ctx.getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest),
+					0x5C,
+				)
+				landscapeCard.setCardBackgroundColor(outerSurface)
+				landscapeCard.strokeColor = 0x38FFFFFF
+				landscapeSynopsisCard.setCardBackgroundColor(innerSurface)
+				landscapeSynopsisCard.strokeColor = 0x24FFFFFF
+
+				// Prefer AniList wide banner art; fall back smoothly to local/extension cover art.
+				val useBanner = org.koitharu.kotatsu.home.ui.model.hasDistinctArt(main.coverUrl, main.bannerUrl)
+				imageLandscape.glass(if (useBanner) 0f else 12f)
+				imageLandscape.scaleX = if (useBanner) 1f else 1.12f
+				imageLandscape.scaleY = imageLandscape.scaleX
+				imageLandscape.loadHero(main, banner = useBanner)
+
+				textLandscapeTitle.text = main.title
+				val score = main.rating?.takeIf { it > 0f }
+				textLandscapeRating.isVisible = score != null
+				val ratingLabel = score?.let { "\u2605 " + String.format(java.util.Locale.US, "%.1f", it) }.orEmpty()
+				if (score != null) textLandscapeRating.text = ratingLabel
+				val snippet = main.description?.trim()?.takeIf { it.isNotEmpty() }
+					?: main.genres.take(3).joinToString(" \u00b7 ").takeIf { it.isNotEmpty() }
+				landscapeSynopsisCard.isVisible = snippet != null
+				if (snippet != null) textLandscapeSynopsis.text = snippet
+				landscapeCard.contentDescription = if (score != null) "${main.title}, $ratingLabel" else main.title
+				renderDots(dotsLandscape, n, heroIndex % n)
+			}
 		}
 	}
 
@@ -737,12 +785,12 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 	}
 
-	/** Art and Blur share the same backdrop, with the portrait as a fallback. */
+	/** Card backdrop: crisp artwork without heavy unnecessary blur. */
     private fun CoverImageView.loadBackdrop(item: HeroItem) {
         val useBanner = org.koitharu.kotatsu.home.ui.model.hasDistinctArt(item.coverUrl, item.bannerUrl)
-        glass(if (useBanner) 0f else 24f)
-        scaleX = if (useBanner) 1f else 1.16f
-        scaleY = scaleX
+        glass(0f)
+        scaleX = 1f
+        scaleY = 1f
         loadHero(item, banner = useBanner)
     }
 
@@ -1039,6 +1087,122 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			}
 		}
 		host.addView(sheet, 1, 1)
+	}
+
+	private fun preloadHeroImages(items: List<HeroItem>) {
+		val ctx = context ?: return
+		val loader = coil3.SingletonImageLoader.get(ctx)
+		items.take(6).forEach { item ->
+			val primaryUrl = if (org.koitharu.kotatsu.home.ui.model.hasDistinctArt(item.coverUrl, item.bannerUrl)) {
+				item.bannerUrl
+			} else {
+				item.coverUrl
+			}
+			primaryUrl?.takeIf { it.isNotBlank() }?.let { url ->
+				loader.enqueue(coil3.request.ImageRequest.Builder(ctx).data(url).build())
+			}
+			// Also warm the fallback cover URL when banner art is remote so transitions stay smooth.
+			if (primaryUrl != item.coverUrl) {
+				item.coverUrl?.takeIf { it.isNotBlank() }?.let { url ->
+					loader.enqueue(coil3.request.ImageRequest.Builder(ctx).data(url).build())
+				}
+			}
+		}
+	}
+
+	private fun updateTrackerQuickButton(binding: FragmentHomeBinding, c: HomeConfig) {
+		val isTv = c.mode == HomeMode.ANIME && c.isTvMovies
+		val service = if (isTv) {
+			org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService.SIMKL
+		} else {
+			org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService.ANILIST
+		}
+		val connected = viewModel.isTrackerConnected(service)
+		val label = when {
+			!connected && isTv -> "Connect Simkl"
+			!connected -> "Connect AniList"
+			isTv -> "TV List"
+			c.mode == HomeMode.ANIME -> "Anime List"
+			c.mode == HomeMode.NOVEL -> "Novel List"
+			else -> "Manga List"
+		}
+		val icon = if (isTv) R.drawable.ic_simkl else R.drawable.ic_anilist
+		binding.buttonSuggestions.quickLabel.text = label
+		binding.buttonSuggestions.quickIcon.setImageResource(icon)
+		binding.buttonSuggestions.quickRoot.setOnClickListener {
+			if (connected) {
+				TrackerLibraryDialog.show(
+					childFragmentManager,
+					service,
+					anime = c.mode == HomeMode.ANIME,
+					tv = c.isTvMovies,
+					novel = c.mode == HomeMode.NOVEL,
+				)
+			} else {
+				router.openScrobblerSettings(service)
+			}
+		}
+	}
+
+	private var avatarJob: kotlinx.coroutines.Job? = null
+	private var lastAvatarKey: String? = null
+	private var hasLoadedTrackerAvatar = false
+
+	private fun updateHeaderAvatar(binding: FragmentHomeBinding, c: HomeConfig) {
+		val key = "${c.mode.name}:${c.isTvMovies}:${c.visualTheme.name}"
+		if (key == lastAvatarKey) return
+		lastAvatarKey = key
+		avatarJob?.cancel()
+		avatarJob = viewLifecycleOwner.lifecycleScope.launch {
+			viewModel.activeTrackerAvatarUrl(c).collect { url ->
+				val icon = binding.header.headerBrandIcon
+				val getsu = c.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+				val density = icon.resources.displayMetrics.density
+				if (url.isNullOrBlank()) {
+					hasLoadedTrackerAvatar = false
+					icon.layoutParams = icon.layoutParams.apply {
+						width = (22 * density).toInt()
+						height = (22 * density).toInt()
+					}
+					icon.clipToOutline = false
+					icon.setImageResource(if (getsu) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
+					icon.imageTintList = android.content.res.ColorStateList.valueOf(
+						icon.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary),
+					)
+				} else {
+					val ctx = icon.context
+					val size = (38 * density).toInt()
+					icon.layoutParams = icon.layoutParams.apply {
+						width = size
+						height = size
+					}
+					icon.outlineProvider = object : android.view.ViewOutlineProvider() {
+						override fun getOutline(view: View, outline: android.graphics.Outline) {
+							outline.setOval(0, 0, view.width, view.height)
+						}
+					}
+					icon.clipToOutline = true
+					icon.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+					val loader = coil3.SingletonImageLoader.get(ctx)
+					val request = coil3.request.ImageRequest.Builder(ctx)
+						.data(url)
+						.target(
+							coil3.target.ImageViewTarget(icon),
+						)
+						.listener(
+							onSuccess = { _, _ ->
+								hasLoadedTrackerAvatar = true
+								icon.imageTintList = null
+							},
+							onError = { _, _ ->
+								hasLoadedTrackerAvatar = false
+							},
+						)
+						.build()
+					loader.enqueue(request)
+				}
+			}
+		}
 	}
 
 	private fun bindQuickButton(
