@@ -44,7 +44,7 @@ data class SyncLibraryEntry(
 	val entries: Map<ScrobblerService, TrackerReadingEntry>,
 	/** Signed-in trackers that cover this kind of title but do not have it. */
 	val missingOn: List<ScrobblerService>,
-	/** READING, PLANNING, COMPLETED, PAUSED or DROPPED, taken from the tracker that is furthest along. */
+	/** READING, REPEATING, PLANNING, COMPLETED, PAUSED or DROPPED, taken from the tracker that is furthest along. */
 	val status: String,
 	/** The furthest progress on any tracker. */
 	val progress: Int,
@@ -77,6 +77,8 @@ data class SyncLibraryEntry(
 	fun asReadingEntry(): TrackerReadingEntry = leader.copy(
 		rating = leader.rating?.takeIf { it > 0f && it <= 10f }
 			?: entries.values.firstNotNullOfOrNull { entry -> entry.rating?.takeIf { it > 0f && it <= 10f } },
+		userRating = leader.userRating?.takeIf { it > 0f && it <= 10f }
+			?: entries.values.firstNotNullOfOrNull { entry -> entry.userRating?.takeIf { it > 0f && it <= 10f } },
 		releaseStatus = entries.values.firstNotNullOfOrNull { it.releaseStatus?.takeUnless { status -> status.equals("unknown", true) } },
 		adult = entries.values.any { it.adult },
 		terms = entries.values.flatMap { it.terms }.distinct(),
