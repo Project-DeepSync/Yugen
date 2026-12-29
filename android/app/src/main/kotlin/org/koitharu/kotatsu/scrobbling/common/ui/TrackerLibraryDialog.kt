@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
@@ -45,6 +46,7 @@ internal data class LibraryPage(
 	val titles: List<LibraryTitle>,
 	val trackers: List<ScrobblerService> = emptyList(),
 	val offline: List<ScrobblerService> = emptyList(),
+	val users: Map<ScrobblerService, ScrobblerUser> = emptyMap(),
 )
 
 @AndroidEntryPoint
@@ -97,6 +99,21 @@ class TrackerLibraryDialog : DialogFragment() {
 			onMovies = { movies = it }, onMode = { mode = it }, retry = { revision++ }, close = ::dismissAllowingStateLoss,
 			open = ::openTitle,
 			export = { name, all, shown -> showLibraryExport(exporter, name, all.map { it.group }, shown.map { it.group }) },
+				editProgress = { entry, chapter -> edit(entry) { it.pushProgress(entry, chapter) } },
+			editEntry = { entry, status, rating -> edit(entry) { it.updateEntry(entry, status, rating) } },
+			removeEntry = { title, entry ->
+				val removed = edit(entry) { it.removeEntry(entry) }
+				if (removed) {
+					title.localId?.let { localId ->
+						withContext(Dispatchers.Default) {
+							runCatchingCancellable { db.getScrobblingDao().delete(entry.service.id, localId) }
+						}
+					}
+					revision++
+				}
+				removed
+			},
+			edited = { revision++ },
 			sync = {
 				if (!syncing) scope.launch {
 					syncing = true
@@ -121,6 +138,21 @@ class TrackerLibraryDialog : DialogFragment() {
 		)
 	}
 
+	/** Runs one tracker write for [entry]; false (with a toast) when the tracker cannot or does not. */
+	private suspend fun edit(
+		entry: TrackerReadingEntry,
+		write: suspend (org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler) -> Boolean,
+	): Boolean {
+		val scrobbler = synchronizer.signedIn().firstOrNull { it.scrobblerService == entry.service }
+		val done = scrobbler != null && withContext(Dispatchers.Default) {
+			runCatchingCancellable { write(scrobbler) }.getOrDefault(false)
+		}
+		if (!done) {
+			Toast.makeText(requireContext(), R.string.ds_track_failed, Toast.LENGTH_SHORT).show()
+		}
+		return done
+	}
+
 	private suspend fun load(service: ScrobblerService?, mode: HomeMode, tv: Boolean, movies: Boolean): LibraryPage {
 		val anime = mode == HomeMode.ANIME
 		val active = synchronizer.libraryTrackers(anime)
@@ -135,7 +167,12 @@ class TrackerLibraryDialog : DialogFragment() {
 			val tracker = active.first { it.scrobblerService == service }
 			val rows = if (tv) tracker.fetchTvLibrary(movies) else tracker.fetchLibrary(anime).getOrThrow()
 			val links = db.getScrobblingDao().observe(service.id).first().associate { it.targetId to it.mangaId }
-			return LibraryPage(rows.filter(::visible).map { LibraryTitle(it, links[it.targetId]) }, listOf(service))
+			val user = runCatchingCancellable { tracker.user.firstOrNull() }.getOrNull()
+			return LibraryPage(
+				rows.filter(::visible).map { LibraryTitle(it, links[it.targetId]) },
+				listOf(service),
+				users = listOfNotNull(user).associateBy { it.service },
+			)
 		}
 		val merged = synchronizer.loadLibrary(anime)
 		val titles = merged.entries.mapNotNull { item ->
@@ -146,7 +183,10 @@ class TrackerLibraryDialog : DialogFragment() {
 			}
 			LibraryTitle(entry, merged.localMangaId(item), item.entries.values.toList(), summary.takeIf { item.isOutOfSync || item.missingOn.isNotEmpty() }, item.isOutOfSync)
 		}
-		return LibraryPage(titles, active.map { it.scrobblerService }, merged.unreachable)
+		val users = active.mapNotNull { tracker ->
+			runCatchingCancellable { tracker.user.firstOrNull() }.getOrNull()
+		}.associateBy { it.service }
+		return LibraryPage(titles, active.map { it.scrobblerService }, merged.unreachable, users)
 	}
 
 	private fun openTitle(title: LibraryTitle, resume: Boolean) {
