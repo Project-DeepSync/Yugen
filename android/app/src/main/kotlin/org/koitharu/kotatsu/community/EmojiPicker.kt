@@ -196,8 +196,8 @@ internal fun EmojiPicker(close: () -> Unit, select: (String) -> Unit) {
 						runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, link)) }
 					}) { Text("Submit on GitHub") }
 					TextButton({ refresh++ }) { Text("Refresh") }
-					AdminEmojiButton { refresh++ }
 				}
+				AdminEmojiButton { refresh++ }
 				Text(if (offline) "Showing saved emoji. The online pack is unavailable." else "Submissions are public and reviewed before inclusion.",
 					style = MaterialTheme.typography.bodySmall)
 			}

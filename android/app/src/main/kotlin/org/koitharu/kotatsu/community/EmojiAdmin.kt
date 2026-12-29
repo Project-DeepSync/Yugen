@@ -61,7 +61,10 @@ private suspend fun Context.checkPublisher(api: GithubApi): String = withContext
 internal fun AdminEmojiButton(refresh: () -> Unit) {
 	val ctx = LocalContext.current
 	var open by remember { mutableStateOf(false) }
-	TextButton({ open = true }) { Text("Admin") }
+	FilledTonalButton({ open = true }) {
+		Icon(androidx.compose.ui.res.painterResource(org.koitharu.kotatsu.R.drawable.ic_upload_file), null, Modifier.size(18.dp))
+		Text("  Upload emoji")
+	}
 	if (!open) return
 	val api = remember { EntryPointAccessors.fromApplication(ctx.applicationContext, EmojiAdminDependencies::class.java).github }
 	val scope = rememberCoroutineScope()

@@ -157,6 +157,11 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 			return
 		}
 		when (page) {
+			"Admin" -> {
+				if (mine && p?.optBoolean("canAdmin") == true) CommunityAdmin(::back)
+				else Column { ProfileBar("Admin panel", ::back); Text("Sign in again with the owner GitHub account.") }
+				return
+			}
 			"Notifications" -> {
 				Column(Modifier.fillMaxSize()) {
 					if (me > 0) Alerts(api,::back,me,null,rememberActiveMediaType(settings)) {activePost=it}
@@ -231,9 +236,21 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 					Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
 						Row(verticalAlignment=Alignment.CenterVertically) {
 							Text(p.str("pseudo"),Modifier.weight(1f,fill=false),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+							if (p.str("role") == "admin") AdminBadge()
 							if (mine) CompositionLocalProvider(LocalContentColor provides accent) {
 								ProfileIcon(R.drawable.ic_edit,"Edit profile"){page="Edit"}
 							}
+						}
+						if (mine && p.optBoolean("canAdmin")) {
+							Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+								Button({ page = "Admin" }) {
+									Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_shield), null, Modifier.size(18.dp))
+									Text("  Admin panel")
+								}
+								AdminEmojiButton {}
+							}
+						} else if (mine && p.str("role") == "admin") {
+							FilledTonalButton({ page = "Edit" }) { Text("Sign in again with GitHub for admin access") }
 						}
 						Row(horizontalArrangement=Arrangement.spacedBy(18.dp)) {
 							for (key in listOf(if (enhanced) "Posts" else "Quotes","Followers","Following")) {

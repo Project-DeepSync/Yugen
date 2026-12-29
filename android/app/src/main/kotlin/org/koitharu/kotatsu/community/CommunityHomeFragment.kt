@@ -464,6 +464,7 @@ private fun Author(item: JSONObject, extra: String = "", badge: String? = null) 
 		val time = ago(item.str("created_at").ifBlank { item.str("createdAt") })
 		Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge,
 			fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+		if (item.str("role") == "admin" && item.optInt("deleted") == 0) AdminBadge()
 		if (badge != null) {
 			Spacer(Modifier.width(6.dp))
 			Surface(shape = RoundedCornerShape(5.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .09f), contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -508,11 +509,16 @@ internal fun reportContent(api: Api, path: String) {
 @Composable
 internal fun More(mine: Boolean, deletePath: String?, authorId: Long, api: Api, onDeleted: () -> Unit, report: (() -> Unit)?) {
 	var menu by remember { mutableStateOf(false) }
-	var confirm by remember { mutableStateOf(false) }
+	var confirm by remember(deletePath) { mutableStateOf(false) }
+	var editing by remember(deletePath) { mutableStateOf(false) }
+	if (editing && mine && deletePath != null) EditCommunityText(deletePath, close = { editing = false }, saved = onDeleted)
 	Box {
 		IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "More") }
 		DropdownMenu(menu, { menu = false }) {
-			if (mine && deletePath != null) DropdownMenuItem({ Text("Delete") }, { menu = false; confirm = true })
+			if (mine && deletePath != null) {
+				DropdownMenuItem({ Text("Edit") }, { menu = false; editing = true }, leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) })
+				DropdownMenuItem({ Text("Delete") }, { menu = false; confirm = true }, leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) })
+			}
 			if (!mine) {
 				report?.let { DropdownMenuItem({ Text("Report") }, { menu = false; it() }) }
 				DropdownMenuItem({ Text("Block user") }, { menu = false; api("forum/blocks/$authorId", "PUT", null) { onDeleted() } })

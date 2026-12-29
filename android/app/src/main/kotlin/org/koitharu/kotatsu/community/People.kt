@@ -139,6 +139,7 @@ internal fun PeoplePage(page:String,id:Long,me:Long,profile:JSONObject?,back:()-
 	var busy by remember { mutableStateOf(false) }
 	var draft by remember(page,id) { mutableStateOf("") }
 	val media = rememberDraftMedia(id, direct = true)
+	var editing by remember(id) { mutableStateOf<JSONObject?>(null) }
 	val chat=page=="Chat"
 	val inbox=page=="Messages"
 	val writing=inbox && filter=="Write"
@@ -149,6 +150,7 @@ internal fun PeoplePage(page:String,id:Long,me:Long,profile:JSONObject?,back:()-
 		inbox && !writing -> "forum/profile/inbox"
 		else -> "forum/profile/people?id=$id&type="+page.lowercase()+"&q="+Uri.encode(query)
 	}
+	editing?.let { message -> EditCommunityText(path, message, { editing = null }) { tick++ } }
 	fun change(method:String,payload:JSONObject) {
 		if(busy) return
 		busy=true
@@ -246,7 +248,12 @@ internal fun PeoplePage(page:String,id:Long,me:Long,profile:JSONObject?,back:()-
 						Surface(shape=RoundedCornerShape(18.dp),color=if(mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
 							Column(Modifier.widthIn(max=280.dp).padding(12.dp)) {
 								CommunityText(person.str("body"), color = LocalContentColor.current, direct = true)
-								Text(ago(person.str("created_at")),style=MaterialTheme.typography.labelSmall)
+								Row(verticalAlignment = Alignment.CenterVertically) {
+									Text(ago(person.str("created_at")),style=MaterialTheme.typography.labelSmall)
+									if (mine) IconButton({ editing = person }, Modifier.size(36.dp)) {
+										Icon(painterResource(R.drawable.ic_edit), "Edit message", Modifier.size(16.dp))
+									}
+								}
 							}
 						}
 					}

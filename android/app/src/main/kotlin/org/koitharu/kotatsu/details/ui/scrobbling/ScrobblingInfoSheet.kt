@@ -119,16 +119,22 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 								androidx.compose.foundation.layout.Column {
 									Text(if (remote) "Remove “${info.title}” and its progress from your $tracker account? This cannot be undone. Your Yugen history stays."
 										else "Unlink “${info.title}” in Yugen and stop automatic linking. Your $tracker entry stays on your account.")
-									if (!remote) TextButton(enabled = !busy, onClick = { removal = 2; failure = null }) {
-										Text("Remove from $tracker…", color = MaterialTheme.colorScheme.error)
+									if (!remote) FilledTonalButton(
+										enabled = !busy, onClick = { removal = 2; failure = null },
+										colors = ButtonDefaults.filledTonalButtonColors(
+											containerColor = MaterialTheme.colorScheme.errorContainer,
+											contentColor = MaterialTheme.colorScheme.onErrorContainer),
+									) {
+										Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_delete), null)
+										Text("  Remove from $tracker…")
 									}
 									failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 								}
 							},
 							confirmButton = {
-								TextButton(enabled = !busy, onClick = { submit() }) {
+								Button(enabled = !busy, onClick = { submit() }, colors = ButtonDefaults.buttonColors(containerColor = if (remote) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
 									Text(if (busy) "Updating…" else if (remote) "Remove" else "Unlink",
-										color = if (remote) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+										color = if (remote) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary)
 								}
 							},
 							dismissButton = { TextButton(enabled = !busy, onClick = { removal = 0 }) { Text("Cancel") } },
