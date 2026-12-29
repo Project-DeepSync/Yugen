@@ -1331,6 +1331,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getStringSet(KEY_SCROBBLING_NEVER_ASK, emptySet()).orEmpty().mapNotNullToSet { it.toLongOrNull() }
 		set(value) = prefs.edit { putStringSet(KEY_SCROBBLING_NEVER_ASK, value.mapToSet { it.toString() }) }
 
+	internal fun wasTrackerUnlinked(id: Long, service: Int) =
+		prefs.getBoolean("tracker_unlinked_${service}_$id", false)
+
+	internal fun setTrackerUnlinked(id: Long, service: Int, unlinked: Boolean) {
+		val key = "tracker_unlinked_${service}_$id"
+		prefs.edit { if (unlinked) putBoolean(key, true) else remove(key) }
+	}
+
 	/** Trackers (HomeMetadata names) whose catalogues global search includes next to the sources. */
 	var globalSearchTrackers: Set<String>
 		get() = when {

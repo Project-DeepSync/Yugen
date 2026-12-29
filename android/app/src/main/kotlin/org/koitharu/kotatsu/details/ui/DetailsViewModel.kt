@@ -293,13 +293,11 @@ class DetailsViewModel @Inject constructor(
 		}
 	}
 
-	fun unregisterScrobbling(index: Int) {
-		val scrobbler = getScrobbler(index) ?: return
-		launchJob(Dispatchers.Default) {
-			scrobbler.unregisterScrobbling(
-				mangaId = mangaId,
-			)
-		}
+	suspend fun unregisterScrobbling(info: ScrobblingInfo, remote: Boolean) {
+		check(info.mangaId == mangaId)
+		val tracker = scrobblers.firstOrNull { it.scrobblerService == info.scrobbler && it.isEnabled }
+			?: error("Tracker unavailable")
+		kotlinx.coroutines.withContext(Dispatchers.IO) { historyRepository.unlinkTracker(info, tracker, remote) }
 	}
 
 	fun removeFromHistory() {

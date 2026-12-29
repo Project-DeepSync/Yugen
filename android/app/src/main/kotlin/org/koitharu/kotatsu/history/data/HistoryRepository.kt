@@ -296,7 +296,9 @@ class HistoryRepository @Inject constructor(
 		processLifecycleScope.launch(Dispatchers.Default, CoroutineStart.UNDISPATCHED) {
 			scrobbleMutex.withLock {
 				// Simkl is the TV & Movies tracker: it takes no part for anime or manga
-				val active = scrobblers.filter { it.isEnabled && it.handles(manga) }
+				val active = scrobblers.filter {
+					it.isEnabled && it.handles(manga) && canAutomaticallyLink(manga.id, it)
+				}
 				if (active.isEmpty()) return@withLock
 				val anyLinked = active.any { db.getScrobblingDao().find(it.scrobblerService.id, manga.id) != null }
 				// Every tap on a chapter of a title no tracker knows asks "track this?". Titles that
@@ -328,6 +330,21 @@ class HistoryRepository @Inject constructor(
 				}
 			}
 		}
+	}
+
+	// An explicit unlink applies only to this title and service. A manual link overrides it.
+	suspend fun canAutomaticallyLink(id: Long, tracker: Scrobbler): Boolean {
+		val service = tracker.scrobblerService.id
+		return !settings.wasTrackerUnlinked(id, service) || db.getScrobblingDao().find(service, id) != null
+	}
+
+	suspend fun unlinkTracker(info: org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo, tracker: Scrobbler, remote: Boolean) = scrobbleMutex.withLock {
+		tracker.removeBinding(info, remote)
+		settings.setTrackerUnlinked(info.mangaId, tracker.scrobblerService.id, true)
+	}
+
+	fun allowTracker(id: Long, tracker: Scrobbler) {
+		settings.setTrackerUnlinked(id, tracker.scrobblerService.id, false)
 	}
 
 	/** Links [manga] to the closest title on every signed-in tracker, when one is close enough. Never asks. */

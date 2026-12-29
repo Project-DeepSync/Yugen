@@ -111,6 +111,14 @@ class MALRepository @Inject constructor(
 		return MALUser(response).also { storage.user = it }
 	}
 
+	override suspend fun removeFromTracker(entry: ScrobblingEntity) {
+		val url = BASE_API_URL.toHttpUrl().newBuilder().addPathSegment(entry.targetId.segment()).addPathSegment(entry.targetId.realId().toString()).addPathSegment("my_list_status").build()
+		val request = Request.Builder().url(url).delete().build()
+		okHttp.newCall(request).await().use { response ->
+			check(response.isSuccessful) { "Tracker removal failed (HTTP ${response.code})" }
+		}
+	}
+
 	override suspend fun unregister(mangaId: Long) {
 		return db.getScrobblingDao().delete(ScrobblerService.MAL.id, mangaId)
 	}

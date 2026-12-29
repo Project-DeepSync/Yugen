@@ -174,6 +174,7 @@ class ScrobblingSelectorViewModel @Inject constructor(
 					else -> ScrobblingStatus.READING
 				},
 			)
+			historyRepository.allowTracker(manga.id, currentScrobbler)
 			// A tracker that is already ahead of local history keeps its count; progress sync pulls it
 			// back into the app instead of the app pushing it backwards.
 			if (history != null && canPushProgress) {

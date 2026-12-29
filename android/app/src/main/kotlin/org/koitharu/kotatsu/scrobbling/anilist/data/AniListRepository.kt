@@ -202,6 +202,13 @@ class AniListRepository @Inject constructor(
 			return storage.user
 		}
 
+	override suspend fun removeFromTracker(entry: ScrobblingEntity) {
+		val response = doRequest(REQUEST_MUTATION, "DeleteMediaListEntry(id: ${entry.id}) { deleted }")
+		check(response.getJSONObject("data").getJSONObject("DeleteMediaListEntry").getBoolean("deleted")) {
+			"AniList did not remove the entry"
+		}
+	}
+
 	override suspend fun unregister(mangaId: Long) {
 		return db.getScrobblingDao().delete(ScrobblerService.ANILIST.id, mangaId)
 	}

@@ -7,6 +7,12 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.*
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -56,7 +62,13 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 			DropSauceTheme {
 				val density = LocalDensity.current
 				val scrobblings by viewModel.scrobblingInfo.collectAsState()
-				val info = scrobblings.getOrNull(scrobblerIndex)
+				val selected = remember { viewModel.scrobblingInfo.value.getOrNull(scrobblerIndex) }
+				val index = scrobblings.indexOfFirst { it.scrobbler == selected?.scrobbler && it.targetId == selected?.targetId }
+				val info = scrobblings.getOrNull(index)
+				var removal by remember { mutableIntStateOf(0) }
+				var busy by remember { mutableStateOf(false) }
+				var failure by remember { mutableStateOf<String?>(null) }
+				if (selected != null && info == null) androidx.compose.runtime.LaunchedEffect(Unit) { dismissAllowingStateLoss() }
 				if (info != null) {
 					ScrobblingInfoContent(
 						info = info,
@@ -65,23 +77,63 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 						// Status is whatever the tracker last reported, so a rating change has to
 						// carry it along or the update would clear it.
 						onRatingChange = { rating ->
-							viewModel.updateScrobbling(scrobblerIndex, rating, info.status)
+							viewModel.updateScrobbling(index, rating, info.status)
 						},
 						onStatusChange = { status ->
-							viewModel.updateScrobbling(scrobblerIndex, info.rating, status)
+							viewModel.updateScrobbling(index, info.rating, status)
 						},
 						onProgressChange = { chapter ->
-							viewModel.updateScrobblingProgress(scrobblerIndex, chapter)
+							viewModel.updateScrobblingProgress(index, chapter)
 						},
 						onCoverClick = { router.openImage(url = info.coverUrl, source = null) },
 						onOpenInBrowser = { openInBrowser(info) },
 						onEdit = { editBinding(info) },
-						onUnregister = {
-							viewModel.unregisterScrobbling(scrobblerIndex)
-							dismiss()
-						},
+						onUnregister = { removal = 1; failure = null },
 						anime = viewModel.isAnime(),
 					)
+					if (removal != 0) {
+						val tracker = getString(info.scrobbler.titleResId)
+						val remote = removal == 2
+						fun submit() {
+							if (busy) return
+							busy = true
+							isCancelable = false
+							viewLifecycleOwner.lifecycleScope.launch {
+								try {
+									viewModel.unregisterScrobbling(info, remote)
+									dismissAllowingStateLoss()
+								} catch (e: kotlinx.coroutines.CancellationException) {
+									throw e
+								} catch (e: Exception) {
+									failure = e.getDisplayMessage(resources).toString()
+								} finally {
+									busy = false
+									isCancelable = true
+								}
+							}
+						}
+						AlertDialog(
+							onDismissRequest = { if (!busy) removal = 0 },
+							title = { Text(if (remote) "Remove from $tracker?" else "Manage $tracker link") },
+							text = {
+								androidx.compose.foundation.layout.Column {
+									Text(if (remote) "Remove “${info.title}” and its progress from your $tracker account? This cannot be undone. Your Yugen history stays."
+										else "Unlink “${info.title}” in Yugen and stop automatic linking. Your $tracker entry stays on your account.")
+									if (!remote) TextButton(enabled = !busy, onClick = { removal = 2; failure = null }) {
+										Text("Remove from $tracker…", color = MaterialTheme.colorScheme.error)
+									}
+									failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+								}
+							},
+							confirmButton = {
+								TextButton(enabled = !busy, onClick = { submit() }) {
+									Text(if (busy) "Updating…" else if (remote) "Remove" else "Unlink",
+										color = if (remote) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+								}
+							},
+							dismissButton = { TextButton(enabled = !busy, onClick = { removal = 0 }) { Text("Cancel") } },
+						)
+					}
 				}
 			}
 		}

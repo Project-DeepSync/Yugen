@@ -93,6 +93,14 @@ class ShikimoriRepository @Inject constructor(
 			return storage.user
 		}
 
+	override suspend fun removeFromTracker(entry: ScrobblingEntity) {
+		val url = BASE_URL.toHttpUrl().newBuilder().addPathSegments("api/v2/user_rates").addPathSegment(entry.id.toString()).build()
+		val request = Request.Builder().url(url).delete().build()
+		okHttp.newCall(request).await().use { response ->
+			check(response.isSuccessful) { "Tracker removal failed (HTTP ${response.code})" }
+		}
+	}
+
 	override suspend fun unregister(mangaId: Long) {
 		return db.getScrobblingDao().delete(ScrobblerService.SHIKIMORI.id, mangaId)
 	}

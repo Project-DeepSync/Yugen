@@ -4,6 +4,13 @@ package org.koitharu.kotatsu.details.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -118,21 +125,14 @@ fun DetailsExpressiveScreen(
 	// With info from the tracker the status button replaces the separate Tracking card.
 	var showEpisodes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
 	val trackerMode = allowTracking && trackerInfo !is TrackerInfoState.Hidden
-	val tracked = if (trackerMode) {
-		scrobblings.firstOrNull { it.scrobbler == trackerService } ?: scrobblings.firstOrNull()
-	} else {
-		null
-	}
-	val trackerButton: (@Composable () -> Unit)? = if (trackerMode) {
+	val trackerButton: (@Composable () -> Unit)? = if (trackerMode && scrobblings.size <= 1) {
 		{
 			TrackerStatusButton(
-				info = tracked,
-				onClick = { actions.onTrackerClick(if (tracked == null) -1 else scrobblings.indexOf(tracked)) },
+				info = scrobblings.singleOrNull(),
+				onClick = { actions.onTrackerClick(if (scrobblings.isEmpty()) -1 else 0) },
 			)
 		}
-	} else {
-		null
-	}
+	} else null
 
 	val scheme = MaterialTheme.colorScheme
 	val accentColor = scheme.primary
@@ -215,6 +215,25 @@ fun DetailsExpressiveScreen(
 				trailing = trackerButton,
 			)
 
+			if (allowTracking && scrobblings.size > 1) {
+				Row(
+					Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp),
+				) {
+					scrobblings.withIndex().sortedByDescending { it.value.scrobbler == trackerService }.forEach { (index, info) ->
+						FilterChip(
+							selected = false,
+							onClick = { actions.onTrackerClick(index) },
+							label = { Text("${stringResource(info.scrobbler.titleResId)} · ${info.chapter}") },
+							leadingIcon = { Icon(painterResource(info.scrobbler.iconResId), null, Modifier.height(18.dp)) },
+							border = null,
+							colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor = scheme.surfaceContainerHigh),
+						)
+					}
+					androidx.compose.material3.TextButton(onClick = actions.onScrobblingMore) { Text(stringResource(R.string.manage)) }
+				}
+			}
+
 			DescriptionCard(
 				description = details.description,
 				manga = manga,
@@ -235,7 +254,7 @@ fun DetailsExpressiveScreen(
 				)
 			}
 
-			if (scrobblings.isNotEmpty() && !trackerMode) {
+			if (scrobblings.size == 1 && !trackerMode) {
 				ScrobblingSection(
 					items = scrobblings,
 					imageLoader = imageLoader,

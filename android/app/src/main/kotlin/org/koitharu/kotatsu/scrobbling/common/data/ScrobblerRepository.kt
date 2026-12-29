@@ -27,6 +27,9 @@ interface ScrobblerRepository {
 
 	suspend fun unregister(mangaId: Long)
 
+	/** Only after explicit user confirmation. Local unlink and migration never call this. */
+	suspend fun removeFromTracker(entry: ScrobblingEntity)
+
 	suspend fun findManga(query: String, offset: Int, type: ScrobblerMangaType): List<ScrobblerManga>
 
 	suspend fun getMangaInfo(id: Long): ScrobblerMangaInfo

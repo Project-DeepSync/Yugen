@@ -23,6 +23,7 @@ class LinkTrackerEntryUseCase @Inject constructor(
 	/** Links [manga] to [entry] and moves local progress up to the tracker's. Never throws. */
 	suspend operator fun invoke(manga: Manga, entry: TrackerReadingEntry) {
 		val scrobbler = scrobblers.firstOrNull { it.scrobblerService == entry.service && it.isEnabled } ?: return
+		if (!historyRepository.canAutomaticallyLink(manga.id, scrobbler)) return
 		runCatchingCancellable {
 			// An existing tracker entry is adopted as it is: its status, score and progress are not overwritten.
 			scrobbler.linkManga(manga.id, entry.targetId, ScrobblingStatus.READING)

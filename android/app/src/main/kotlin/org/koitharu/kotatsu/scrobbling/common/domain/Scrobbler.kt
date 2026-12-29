@@ -34,6 +34,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerCandidate
 import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerReadingEntry
 import org.koitharu.kotatsu.scrobbling.common.domain.model.AutoLinkResult
+import kotlinx.coroutines.sync.withLock
 import java.util.EnumMap
 import java.util.concurrent.ConcurrentHashMap
 
@@ -65,6 +66,9 @@ abstract class Scrobbler(
 
 	val isEnabled: Boolean
 		get() = repository.isAuthorized
+
+	// A late list refresh must never overwrite a manual edit or recreate an unlinked row.
+	private val editLock = kotlinx.coroutines.sync.Mutex()
 
 	suspend fun authorize(authCode: String): ScrobblerUser {
 		repository.authorize(authCode)
@@ -143,7 +147,7 @@ abstract class Scrobbler(
 	 * Sets how far along the tracker says this title is, from the progress editor. A title still marked
 	 * "planned" becomes "reading" once it has progress; any other status is left as the user set it.
 	 */
-	suspend fun setProgress(mangaId: Long, chapter: Int) {
+	suspend fun setProgress(mangaId: Long, chapter: Int): Unit = editLock.withLock {
 		val entity = db.getScrobblingDao().find(scrobblerService.id, mangaId) ?: return
 		val value = chapter.coerceAtLeast(0)
 		repository.updateRate(entity.id, entity.mangaId, value)
@@ -362,7 +366,7 @@ abstract class Scrobbler(
 		return entity.toScrobblingInfo()
 	}
 
-	suspend fun refreshScrobblingOrNull(mangaId: Long): ScrobblingEntity? {
+	suspend fun refreshScrobblingOrNull(mangaId: Long): ScrobblingEntity? = editLock.withLock {
 		val entity = db.getScrobblingDao().find(scrobblerService.id, mangaId) ?: return null
 		return repository.refreshRate(entity)
 	}
@@ -417,7 +421,12 @@ abstract class Scrobbler(
 			}
 	}
 
-	suspend fun unregisterScrobbling(mangaId: Long) {
+	suspend fun removeBinding(info: ScrobblingInfo, remote: Boolean) = editLock.withLock {
+		val entry = db.getScrobblingDao().find(scrobblerService.id, info.mangaId)
+		removeTrackerBinding(info, entry, remote, repository::removeFromTracker, repository::unregister)
+	}
+
+	suspend fun unregisterScrobbling(mangaId: Long) = editLock.withLock {
 		repository.unregister(mangaId)
 	}
 

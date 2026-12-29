@@ -489,9 +489,12 @@ private fun ProgressEditor(
 ) {
 	var text by remember(current) { mutableStateOf(current.toString()) }
 	val max = if (total > 0) total else Int.MAX_VALUE
+	val draft = text.toIntOrNull()
+	val focus = androidx.compose.ui.platform.LocalFocusManager.current
 	fun commit(value: Int) {
 		val v = value.coerceIn(0, max)
 		text = v.toString()
+		focus.clearFocus()
 		if (v != current) onChange(v)
 	}
 	Row(
@@ -499,7 +502,7 @@ private fun ProgressEditor(
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		StepButton(iconRes = R.drawable.ic_minus, enabled = current > 0) { commit(current - 1) }
+		StepButton(iconRes = R.drawable.ic_minus, enabled = (draft ?: current) > 0) { commit((draft ?: current) - 1) }
 		androidx.compose.material3.OutlinedTextField(
 			value = text,
 			onValueChange = { new -> text = new.filter { it.isDigit() }.take(5) },
@@ -513,9 +516,13 @@ private fun ProgressEditor(
 			),
 			textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
 			shape = RoundedCornerShape(16.dp),
-			modifier = Modifier.width(96.dp),
+			modifier = Modifier.weight(1f),
 		)
-		if (total > 0) {
+		if (draft != null && draft != current) {
+			androidx.compose.material3.FilledTonalButton(onClick = { commit(draft) }) {
+				Text(stringResource(R.string.save))
+			}
+		} else if (total > 0) {
 			Text(
 				text = "/ $total",
 				style = MaterialTheme.typography.titleMedium,
@@ -523,7 +530,7 @@ private fun ProgressEditor(
 			)
 		}
 		Spacer(Modifier.weight(1f))
-		StepButton(iconRes = R.drawable.ic_add, enabled = current < max) { commit(current + 1) }
+		StepButton(iconRes = R.drawable.ic_add, enabled = (draft ?: current) < max) { commit((draft ?: current) + 1) }
 	}
 }
 

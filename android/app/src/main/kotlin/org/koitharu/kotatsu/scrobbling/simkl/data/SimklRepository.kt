@@ -130,6 +130,19 @@ class SimklRepository @Inject constructor(
 		libraryCache = null
 	}
 
+	override suspend fun removeFromTracker(entry: ScrobblingEntity) {
+		val id = entry.targetId
+		val kind = if (isMovie(id)) "movies" else "shows"
+		val item = JSONObject().put("ids", JSONObject().put("simkl", id))
+		val payload = JSONObject().put(kind, JSONArray().put(item))
+		val request = Request.Builder().url("$API_URL/sync/history/remove")
+			.post(payload.toString().toRequestBody(JSON_TYPE)).build()
+		val result = okHttp.newCall(request).await().parseJson()
+		check((result.optJSONObject("not_found")?.optJSONArray(kind)?.length() ?: 0) == 0) {
+			"Simkl did not find the entry"
+		}
+	}
+
 	override suspend fun unregister(mangaId: Long) {
 		db.getScrobblingDao().delete(ScrobblerService.SIMKL.id, mangaId)
 	}
