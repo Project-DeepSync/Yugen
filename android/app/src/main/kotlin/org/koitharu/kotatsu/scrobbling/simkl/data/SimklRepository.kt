@@ -312,6 +312,30 @@ class SimklRepository @Inject constructor(
 		return true
 	}
 
+	override suspend fun updateEntry(entry: TrackerReadingEntry, status: String?, userRating: Float?): Boolean {
+		var written = false
+		val simklStatus = when (status) {
+			"READING", "REPEATING" -> "watching"
+			"COMPLETED" -> "completed"
+			"PLANNING" -> "plantowatch"
+			"PAUSED" -> "hold"
+			"DROPPED" -> "dropped"
+			else -> null
+		}
+		if (simklStatus != null) {
+			post("/sync/add-to-list", listBody(entry.targetId, simklStatus))
+			written = true
+		}
+		val score = userRating?.toInt()?.coerceIn(0, 10) ?: 0
+		if (score > 0) {
+			val item = JSONObject().put("ids", JSONObject().put("simkl", entry.targetId)).put("rating", score)
+			post("/sync/ratings", JSONObject().put(if (isMovie(entry.targetId)) "movies" else "shows", JSONArray().put(item)))
+			written = true
+		}
+		if (written) libraryCache = null
+		return written
+	}
+
 	/** Marks episodes up to [chapter] as watched, sending only the ones the account does not have yet. */
 	private suspend fun pushEpisodes(id: Long, chapter: Int) {
 		if (isMovie(id)) {
@@ -403,7 +427,6 @@ class SimklRepository @Inject constructor(
 		val ratings = show.optJSONObject("ratings") ?: json.optJSONObject("ratings")
 		val score = ratings?.optJSONObject("simkl")?.optDouble("rating")?.takeIf { it > 0 && it <= 10 }
 			?: ratings?.optJSONObject("imdb")?.optDouble("rating")?.takeIf { it > 0 && it <= 10 }
-			?: json.optDouble("user_rating").takeIf { it > 0 && it <= 10 }
 		return TrackerReadingEntry(
 			service = ScrobblerService.SIMKL,
 			targetId = id,
@@ -426,6 +449,7 @@ class SimklRepository @Inject constructor(
 			releaseStatus = show.optString("status").takeIf { it.isNotBlank() && it != "null" },
 			terms = show.optJSONArray("genres")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty(),
 			rating = score?.toFloat(),
+			userRating = json.optDouble("user_rating", 0.0).takeIf { it > 0 && it <= 10 }?.toFloat(),
 			format = if (movie) "MOVIE" else if (json.optString("_kind") == "shows") "TV" else "ANIME",
 		)
 	}
