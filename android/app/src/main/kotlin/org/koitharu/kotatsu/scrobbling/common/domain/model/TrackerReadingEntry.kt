@@ -17,7 +17,7 @@ data class TrackerReadingEntry(
 	val url: String,
 	/** Epoch millis of the last update on the tracker, 0 if the tracker doesn't say. */
 	val updatedAt: Long,
-	/** READING, PLANNING, COMPLETED, PAUSED or DROPPED. */
+	/** READING, REPEATING, PLANNING, COMPLETED, PAUSED or DROPPED. */
 	val status: String = "READING",
 	/** Romaji, English, native and synonyms, for finding the title in sources. */
 	val altTitles: List<String> = emptyList(),
@@ -29,8 +29,12 @@ data class TrackerReadingEntry(
 	val isTvShow: Boolean = false,
 	val adult: Boolean = false,
 	val terms: List<String> = emptyList(),
-	/** Average/user score on a 0..10 scale, or null when the tracker does not provide one. */
+	/** Community average score on a 0..10 scale, or null when the tracker does not provide one. */
 	val rating: Float? = null,
+	/** The signed-in user's own score on a 0..10 scale, or null when they have not scored it. */
+	val userRating: Float? = null,
+	/** The tracker's id for this list entry itself (AniList), 0 when the service has no such id. */
+	val entryId: Long = 0,
 	/** Tracker format label (e.g. TV, MOVIE, MANGA, NOVEL), when available. */
 	val format: String? = null,
 	/** Publication status, independent of the user's reading or watching status. */
