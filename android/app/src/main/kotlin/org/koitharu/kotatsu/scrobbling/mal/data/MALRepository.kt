@@ -87,12 +87,16 @@ class MALRepository @Inject constructor(
 
 	override suspend fun authorize(code: String?) {
 		val body = FormBody.Builder()
+		body.add("client_id", clientId)
 		if (code != null) {
-			body.add("client_id", clientId)
 			body.add("grant_type", "authorization_code")
 			body.add("code", code)
 			body.add("redirect_uri", REDIRECT_URI)
 			body.add("code_verifier", codeVerifier)
+		} else {
+			// Token refresh: MALAuthenticator calls authorize(null) when the access token expires
+			body.add("grant_type", "refresh_token")
+			body.add("refresh_token", storage.refreshToken.orEmpty())
 		}
 		val request = Request.Builder()
 			.post(body.build())
@@ -248,6 +252,47 @@ class MALRepository @Inject constructor(
 		return true
 	}
 
+	override suspend fun updateEntry(entry: TrackerReadingEntry, status: String?, userRating: Float?): Boolean {
+		val id = entry.targetId
+		val anime = id.isAnimeId()
+		val body = FormBody.Builder()
+		when (status) {
+			"READING" -> {
+				body.add("status", if (anime) "watching" else "reading")
+				body.add(if (anime) "is_rewatching" else "is_rereading", "false")
+			}
+			"REPEATING" -> {
+				body.add("status", if (anime) "watching" else "reading")
+				body.add(if (anime) "is_rewatching" else "is_rereading", "true")
+			}
+			"COMPLETED" -> body.add("status", "completed")
+			"PLANNING" -> body.add("status", if (anime) "plan_to_watch" else "plan_to_read")
+			"PAUSED" -> body.add("status", "on_hold")
+			"DROPPED" -> body.add("status", "dropped")
+		}
+		if (userRating != null) {
+			body.add("score", userRating.toInt().coerceIn(0, 10).toString())
+		}
+		val url = BASE_API_URL.toHttpUrl().newBuilder()
+			.addPathSegment(id.segment())
+			.addPathSegment(id.realId().toString())
+			.addPathSegment("my_list_status")
+			.build()
+		okHttp.newCall(Request.Builder().url(url).put(body.build()).build()).await().parseJson()
+		return true
+	}
+
+	override suspend fun removeEntry(entry: TrackerReadingEntry): Boolean {
+		val id = entry.targetId
+		val url = BASE_API_URL.toHttpUrl().newBuilder()
+			.addPathSegment(id.segment())
+			.addPathSegment(id.realId().toString())
+			.addPathSegment("my_list_status")
+			.build()
+		okHttp.newCall(Request.Builder().url(url).delete().build()).await().use { check(it.isSuccessful) { "MAL delete failed: ${it.code}" } }
+		return true
+	}
+
 	/** `null` when the series is not on the user's list yet, in which case MAL omits `my_list_status`. */
 	private suspend fun findExistingRate(scrobblerMangaId: Long): JSONObject? {
 		val url = BASE_API_URL.toHttpUrl().newBuilder()
@@ -346,18 +391,22 @@ class MALRepository @Inject constructor(
 			updatedAt = status?.getStringOrNull("updated_at")?.let {
 				runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull()
 			} ?: 0L,
-			status = when (status?.optString("status")) {
+			status = when {
+				status?.optBoolean("is_rewatching") == true || status?.optBoolean("is_rereading") == true -> "REPEATING"
+				else -> when (status?.optString("status")) {
 				"reading", "watching" -> "READING"
 				"plan_to_read", "plan_to_watch" -> "PLANNING"
 				"completed" -> "COMPLETED"
 				"on_hold" -> "PAUSED"
 				"dropped" -> "DROPPED"
 				else -> "READING"
+				}
 			},
 			altTitles = names.distinct(),
 			adult = node.optString("nsfw") == "black",
 			terms = node.optJSONArray("genres")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.getStringOrNull("name") } }.orEmpty(),
 			rating = node.optDouble("mean").takeIf { it > 0 && it <= 10 }?.toFloat(),
+			userRating = status?.optDouble("score", 0.0)?.takeIf { it > 0 && it <= 10 }?.toFloat(),
 			format = mediaType.takeIf { it.isNotBlank() },
 			releaseStatus = node.getStringOrNull("status"),
 			isNovel = !anime && (mediaType == "novel" || mediaType == "light_novel"),
