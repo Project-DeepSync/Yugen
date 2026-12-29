@@ -261,7 +261,7 @@ private val geminiModels = linkedMapOf(
 )
 
 @Composable
-internal fun RecognitionPicker(translate: Boolean, live: Boolean = false, advanced: Boolean = false) {
+internal fun RecognitionPicker(translate: Boolean, live: Boolean = false, advanced: Boolean = false, aiOnly: Boolean = false) {
     val context = LocalContext.current
     val tool = if (translate) "translate" else "speech"
     val scope = rememberCoroutineScope()
@@ -278,7 +278,7 @@ internal fun RecognitionPicker(translate: Boolean, live: Boolean = false, advanc
     val off = if (advanced) "Google Translate" else if (translate) "Standard · Google Translate" else "On device · No AI provider"
     LaunchedEffect(revision) {
         val config = withContext(Dispatchers.IO) { SecretStore(context.applicationContext).get(VISION_KEY)?.let { JSONObject(it) } }
-        val choices = linkedMapOf("" to off)
+        val choices = linkedMapOf("" to if (aiOnly) "Choose an AI model" else off)
         if (config != null) {
             val model = config.getString("model")
             compatible = !config.getBoolean("gemini")
@@ -336,7 +336,7 @@ internal fun RecognitionPicker(translate: Boolean, live: Boolean = false, advanc
                 }
             }
             DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(22.dp)) {
-                options.forEach { (id, label) ->
+                options.filterKeys { !aiOnly || it.isNotBlank() }.forEach { (id, label) ->
                     DropdownMenuItem(text = { Text(label) }, onClick = { choose(id) },
                         trailingIcon = { if (id == selection) Icon(painterResource(R.drawable.ic_ap_check), "Selected") })
                 }
@@ -347,6 +347,7 @@ internal fun RecognitionPicker(translate: Boolean, live: Boolean = false, advanc
         }
         Text(when {
             failure -> "Could not save the model selection."
+            aiOnly && selection.isEmpty() -> "Set up a provider and select a model before starting."
             advanced -> "Page images stay on your device. " +
                 if (selection.isEmpty()) "Google Translate receives extracted text." else "Only extracted dialogue goes to the AI provider. API charges may apply."
             selection.isNotEmpty() -> "Upcoming panels are sent to this provider. API charges may apply."

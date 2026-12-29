@@ -362,52 +362,86 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 				)
 			}
 		}
-		if (expanded) {
-			val colors = MaterialTheme.colorScheme
-			ModalBottomSheet(
-				onDismissRequest = { expanded = false },
-				sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
-				shape = if (angularLibrary) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-				containerColor = colors.surface,
-				contentColor = colors.onSurface,
-			) {
-				LazyColumn(
-					Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-					contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
-				) {
-					item {
-						Text("Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-							modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
-						MenuHeader("Tracker feeds")
+		if (expanded) FeedSelector(feed, tab, sources, actions, dismiss = { expanded = false })
+	}
+}
+
+// SEARCH plugins can move the source controls into a sheet without reserving a header row.
+@Composable
+internal fun SourcesMenu(
+	state: ExploreMetaState,
+	sources: List<ExploreSourceEntry>,
+	prefs: ExploreQuickPrefs,
+	actions: ExploreHeaderActions,
+	onDismiss: () -> Unit,
+) {
+	var preferences by remember { mutableStateOf(false) }
+	if (preferences) {
+		QuickPrefsSheet(prefs, sources, 0, discoverTabLabel(state.provider), state.isListView, actions, onDismiss)
+	} else {
+		FeedSelector(state.feed, 0, sources, actions, onDismiss, preferences = { preferences = true })
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FeedSelector(
+	feed: ExploreFeed,
+	tab: Int,
+	sources: List<ExploreSourceEntry>,
+	actions: ExploreHeaderActions,
+	dismiss: () -> Unit,
+	preferences: (() -> Unit)? = null,
+) {
+	val colors = MaterialTheme.colorScheme
+	ModalBottomSheet(
+		onDismissRequest = dismiss,
+		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+		shape = if (angularLibrary) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+		containerColor = colors.surface,
+		contentColor = colors.onSurface,
+	) {
+		LazyColumn(
+			Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+			contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
+		) {
+			item {
+				Text("Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+					modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+				if (preferences != null) {
+					androidx.compose.material3.TextButton(onClick = preferences) {
+						Icon(painterResource(R.drawable.ic_tune), null, Modifier.size(20.dp))
+						Text("Quick preferences", Modifier.padding(start = 8.dp))
 					}
-					items(ExploreFeed.entries.size) { index ->
-						val option = ExploreFeed.entries[index]
-						PickerRow(index, ExploreFeed.entries.size) {
-							FeedRow(FEED_ICONS.getValue(option), option.label, option.subtitle, tab == 1 && option == feed) {
-								expanded = false
-								actions.onSelectFeed(option)
-							}
-						}
+				}
+				MenuHeader("Tracker feeds")
+			}
+			items(ExploreFeed.entries.size) { index ->
+				val option = ExploreFeed.entries[index]
+				PickerRow(index, ExploreFeed.entries.size) {
+					FeedRow(FEED_ICONS.getValue(option), option.label, option.subtitle, tab == 1 && option == feed) {
+						dismiss()
+						actions.onSelectFeed(option)
 					}
-					item {
-						MenuHeader("Community")
-						PickerRow(0, 1) {
-							FeedRow(R.drawable.ic_novel_comments, "Community", "Posts, discussions, reviews & quote cards", tab == 3) {
-								expanded = false
-								actions.onSelectTab(3)
-							}
-						}
+				}
+			}
+			item {
+				MenuHeader("Community")
+				PickerRow(0, 1) {
+					FeedRow(R.drawable.ic_novel_comments, "Community", "Posts, discussions, reviews & quote cards", tab == 3) {
+						dismiss()
+						actions.onSelectTab(3)
 					}
-					if (sources.isNotEmpty()) {
-						item { MenuHeader("Installed sources (${sources.size})") }
-						items(sources.size) { index ->
-							val entry = sources[index]
-							PickerRow(index, sources.size) {
-								SourceRow(entry) {
-									expanded = false
-									actions.onOpenSource(entry)
-								}
-							}
+				}
+			}
+			if (sources.isNotEmpty()) {
+				item { MenuHeader("Installed sources (${sources.size})") }
+				items(sources.size) { index ->
+					val entry = sources[index]
+					PickerRow(index, sources.size) {
+						SourceRow(entry) {
+							dismiss()
+							actions.onOpenSource(entry)
 						}
 					}
 				}

@@ -1,0 +1,1492 @@
+noto|1f600|Smile Grinning Face
+noto|1f603|Smile With Big Eyes Grinning Face with Big Eyes
+noto|1f604|Grin Grinning Face with Smiling Eyes
+noto|1f601|Grinning Beaming Face with Smiling Eyes
+noto|1f606|Laughing Grinning Squinting Face
+noto|1f605|Grin Sweat Grinning Face with Sweat
+noto|1f923|Rofl Rolling on The Floor Laughing
+noto|1f602|Joy Face with Tears of Joy
+noto|1f642|Slightly Happy Slightly Smiling Face
+noto|1f643|Upside Down Face Upside-down Face
+noto|1fae0|Melting Melting Face
+noto|1f609|Wink Winking Face
+noto|1f60a|Blush Smiling Face with Smiling Eyes
+noto|1f607|Halo Smiling Face with Halo
+noto|1f970|Heart Face Smiling Face with Hearts
+noto|1f60d|Heart Eyes Smiling Face with Heart-eyes
+noto|1f929|Star Struck Star-struck
+noto|1f618|Kissing Heart Face Blowing A Kiss
+noto|1f617|Kissing Kissing Face
+noto|263a|Warm Smile Smiling Face
+noto|1f61a|Kissing Closed Eyes Kissing Face with Closed Eyes
+noto|1f619|Kissing Smiling Eyes Kissing Face with Smiling Eyes
+noto|1f972|Happy Cry Smiling Face with Tear
+noto|1f60b|Yum Face Savoring Food
+noto|1f61b|Stuck Out Tongue Face with Tongue
+noto|1f61c|Winky Tongue Winking Face with Tongue
+noto|1f92a|Zany Face Zany Face
+noto|1f61d|Squinting Tongue Squinting Face with Tongue
+noto|1f911|Money Face Money-mouth Face
+noto|1f917|Hug Face Smiling Face with Open Hands
+noto|1f92d|Smiling Eyes With Hand Over Mouth Face with Hand Over Mouth
+noto|1fae2|Hand Over Mouth Face with Open Eyes and Hand Over Mouth
+noto|1fae3|Peeking Face with Peeking Eye
+noto|1f92b|Shushing Face Shushing Face
+noto|1f914|Thinking Face Thinking Face
+noto|1fae1|Salute Saluting Face
+noto|1f910|Zipper Face Zipper-mouth Face
+noto|1f928|Raised Eyebrow Face with Raised Eyebrow
+noto|1f610|Neutral Face Neutral Face
+noto|1f611|Expressionless Expressionless Face
+noto|1f636|Mouth None Face Without Mouth
+noto|1fae5|Dotted Line Face Dotted Line Face
+noto|1f636_200d_1f32b|Face In Clouds Face in Clouds
+noto|1f60f|Smirk Smirking Face
+noto|1f612|Unamused Unamused Face
+noto|1f644|Rolling Eyes Face with Rolling Eyes
+noto|1f62c|Grimacing Grimacing Face
+noto|1f62e_200d_1f4a8|Exhale Face Exhaling
+noto|1f925|Liar Lying Face
+noto|1fae8|Shaking Face Shaking Face
+noto|1f642_200d_2194|Head Shake Head Shaking Horizontally
+noto|1f642_200d_2195|Head Nod Head Shaking Vertically
+noto|1f60c|Relieved Relieved Face
+noto|1f614|Pensive Pensive Face
+noto|1f62a|Sleepy Sleepy Face
+noto|1f924|Drool Drooling Face
+noto|1f634|Sleep Sleeping Face
+noto|1fae9|Tired Face with Bags Under Eyes
+noto|1f637|Mask Face with Medical Mask
+noto|1f912|Thermometer Face Face with Thermometer
+noto|1f915|Bandage Face Face with Head-bandage
+noto|1f922|Sick Nauseated Face
+noto|1f92e|Vomit Face Vomiting
+noto|1f927|Sneeze Sneezing Face
+noto|1f975|Hot Face Hot Face
+noto|1f976|Cold Face Cold Face
+noto|1f974|Woozy Woozy Face
+noto|1f635|X Eyes Face with Crossed-out Eyes
+noto|1f635_200d_1f4ab|Dizzy Face Face with Spiral Eyes
+noto|1f92f|Mind Blown Exploding Head
+noto|1f920|Cowboy Cowboy Hat Face
+noto|1f973|Partying Face Partying Face
+noto|1f978|Disguise Disguised Face
+noto|1f60e|Sunglasses Face Smiling Face with Sunglasses
+noto|1f913|Nerd Face Nerd Face
+noto|1f9d0|Monocle Face with Monocle
+noto|1f615|Slightly Frowning Confused Face
+noto|1fae4|Diagonal Mouth Face with Diagonal Mouth
+noto|1f61f|Worried Worried Face
+noto|1f641|Frown Slightly Frowning Face
+noto|2639|Big Frown Frowning Face
+noto|1f62e|Mouth Open Face with Open Mouth
+noto|1f62f|Surprised Hushed Face
+noto|1f632|Astonished Astonished Face
+noto|1f633|Flushed Flushed Face
+noto|1faea|Distorted Face Distorted Face
+noto|1f97a|Pleading Pleading Face
+noto|1f979|Holding Back Tears Face Holding Back Tears
+noto|1f626|Gasp Frowning Face with Open Mouth
+noto|1f627|Anguished Anguished Face
+noto|1f628|Scared Fearful Face
+noto|1f630|Anxious With Sweat Anxious Face with Sweat
+noto|1f625|Concerned Sad But Relieved Face
+noto|1f622|Cry Crying Face
+noto|1f62d|Loudly Crying Loudly Crying Face
+noto|1f631|Screaming Face Screaming in Fear
+noto|1f616|Scrunched Mouth Confounded Face
+noto|1f623|Scrunched Eyes Persevering Face
+noto|1f61e|Sad Disappointed Face
+noto|1f613|Sweat Downcast Face with Sweat
+noto|1f629|Weary Weary Face
+noto|1f62b|Distraught Tired Face
+noto|1f971|Yawn Yawning Face
+noto|1f624|Triumph Face with Steam from Nose
+noto|1f621|Rage Enraged Face
+noto|1f620|Angry Angry Face
+noto|1f92c|Cursing Face with Symbols on Mouth
+noto|1f608|Imp Smile Smiling Face with Horns
+noto|1f47f|Imp Frown Angry Face with Horns
+noto|1f480|Skull Skull
+noto|1f4a9|Poop Pile of Poo
+noto|1f921|Clown Clown Face
+noto|1f479|Ogre Ogre
+noto|1f47b|Ghost Ghost
+noto|1f47d|Alien Alien
+noto|1f47e|Alien Monster Alien Monster
+noto|1f916|Robot Robot
+noto|1f63a|Smiley Cat Grinning Cat
+noto|1f638|Smile Cat Grinning Cat with Smiling Eyes
+noto|1f639|Joy Cat Cat with Tears of Joy
+noto|1f63b|Heart Eyes Cat Smiling Cat with Heart-eyes
+noto|1f63c|Smirk Cat Cat with Wry Smile
+noto|1f63d|Kissing Cat Kissing Cat
+noto|1f640|Scream Cat Weary Cat
+noto|1f63f|Crying Cat Face Crying Cat
+noto|1f63e|Pouting Cat Pouting Cat
+noto|1f648|See No Evil Monkey See-no-evil Monkey
+noto|1f649|Hear No Evil Monkey Hear-no-evil Monkey
+noto|1f64a|Speak No Evil Monkey Speak-no-evil Monkey
+noto|1f48b|Kiss Kiss Mark
+noto|1faef|Fight Fight Cloud
+noto|1f4a5|Collision Collision
+noto|1f4ac|Speech Bubble Speech Balloon
+noto|1f5ef|Anger Bubble Right Anger Bubble
+noto|1f44b|Wave Waving Hand
+noto|1f44b_1f3fb|Wave Waving Hand: Light Skin Tone
+noto|1f44b_1f3fc|Wave Waving Hand: Medium-light Skin Tone
+noto|1f44b_1f3fd|Wave Waving Hand: Medium Skin Tone
+noto|1f44b_1f3fe|Wave Waving Hand: Medium-dark Skin Tone
+noto|1f44b_1f3ff|Wave Waving Hand: Dark Skin Tone
+noto|1f91a|Back Hand Raised Back of Hand
+noto|1f91a_1f3fb|Back Hand Raised Back of Hand: Light Skin Tone
+noto|1f91a_1f3fc|Back Hand Raised Back of Hand: Medium-light Skin Tone
+noto|1f91a_1f3fd|Back Hand Raised Back of Hand: Medium Skin Tone
+noto|1f91a_1f3fe|Back Hand Raised Back of Hand: Medium-dark Skin Tone
+noto|1f91a_1f3ff|Back Hand Raised Back of Hand: Dark Skin Tone
+noto|1f590|Palm Hand with Fingers Splayed
+noto|1f590_1f3fb|Palm Hand with Fingers Splayed: Light Skin Tone
+noto|1f590_1f3fc|Palm Hand with Fingers Splayed: Medium-light Skin Tone
+noto|1f590_1f3fd|Palm Hand with Fingers Splayed: Medium Skin Tone
+noto|1f590_1f3fe|Palm Hand with Fingers Splayed: Medium-dark Skin Tone
+noto|1f590_1f3ff|Palm Hand with Fingers Splayed: Dark Skin Tone
+noto|270b|Raised Hand Raised Hand
+noto|270b_1f3fb|Raised Hand Raised Hand: Light Skin Tone
+noto|270b_1f3fc|Raised Hand Raised Hand: Medium-light Skin Tone
+noto|270b_1f3fd|Raised Hand Raised Hand: Medium Skin Tone
+noto|270b_1f3fe|Raised Hand Raised Hand: Medium-dark Skin Tone
+noto|270b_1f3ff|Raised Hand Raised Hand: Dark Skin Tone
+noto|1f596|Vulcan Vulcan Salute
+noto|1f596_1f3fb|Vulcan Vulcan Salute: Light Skin Tone
+noto|1f596_1f3fc|Vulcan Vulcan Salute: Medium-light Skin Tone
+noto|1f596_1f3fd|Vulcan Vulcan Salute: Medium Skin Tone
+noto|1f596_1f3fe|Vulcan Vulcan Salute: Medium-dark Skin Tone
+noto|1f596_1f3ff|Vulcan Vulcan Salute: Dark Skin Tone
+noto|1faf1|Rightwards Hand Rightwards Hand
+noto|1faf1_1f3fb|Rightwards Hand Rightwards Hand: Light Skin Tone
+noto|1faf1_1f3fc|Rightwards Hand Rightwards Hand: Medium-light Skin Tone
+noto|1faf1_1f3fd|Rightwards Hand Rightwards Hand: Medium Skin Tone
+noto|1faf1_1f3fe|Rightwards Hand Rightwards Hand: Medium-dark Skin Tone
+noto|1faf1_1f3ff|Rightwards Hand Rightwards Hand: Dark Skin Tone
+noto|1faf2|Leftwards Hand Leftwards Hand
+noto|1faf2_1f3fb|Leftwards Hand Leftwards Hand: Light Skin Tone
+noto|1faf2_1f3fc|Leftwards Hand Leftwards Hand: Medium-light Skin Tone
+noto|1faf2_1f3fd|Leftwards Hand Leftwards Hand: Medium Skin Tone
+noto|1faf2_1f3fe|Leftwards Hand Leftwards Hand: Medium-dark Skin Tone
+noto|1faf2_1f3ff|Leftwards Hand Leftwards Hand: Dark Skin Tone
+noto|1faf3|Palm Down Palm Down Hand
+noto|1faf3_1f3fb|Palm Down Palm Down Hand: Light Skin Tone
+noto|1faf3_1f3fc|Palm Down Palm Down Hand: Medium-light Skin Tone
+noto|1faf3_1f3fd|Palm Down Palm Down Hand: Medium Skin Tone
+noto|1faf3_1f3fe|Palm Down Palm Down Hand: Medium-dark Skin Tone
+noto|1faf3_1f3ff|Palm Down Palm Down Hand: Dark Skin Tone
+noto|1faf4|Palm Up Palm Up Hand
+noto|1faf4_1f3fb|Palm Up Palm Up Hand: Light Skin Tone
+noto|1faf4_1f3fc|Palm Up Palm Up Hand: Medium-light Skin Tone
+noto|1faf4_1f3fd|Palm Up Palm Up Hand: Medium Skin Tone
+noto|1faf4_1f3fe|Palm Up Palm Up Hand: Medium-dark Skin Tone
+noto|1faf4_1f3ff|Palm Up Palm Up Hand: Dark Skin Tone
+noto|1faf7|Push Leftwards Leftwards Pushing Hand
+noto|1faf7_1f3fb|Push Leftwards Leftwards Pushing Hand: Light Skin Tone
+noto|1faf7_1f3fc|Push Leftwards Leftwards Pushing Hand: Medium-light Skin Tone
+noto|1faf7_1f3fd|Push Leftwards Leftwards Pushing Hand: Medium Skin Tone
+noto|1faf7_1f3fe|Push Leftwards Leftwards Pushing Hand: Medium-dark Skin Tone
+noto|1faf7_1f3ff|Push Leftwards Leftwards Pushing Hand: Dark Skin Tone
+noto|1faf8|Push Rightwards Rightwards Pushing Hand
+noto|1faf8_1f3fb|Push Rightwards Rightwards Pushing Hand: Light Skin Tone
+noto|1faf8_1f3fc|Push Rightwards Rightwards Pushing Hand: Medium-light Skin Tone
+noto|1faf8_1f3fd|Push Rightwards Rightwards Pushing Hand: Medium Skin Tone
+noto|1faf8_1f3fe|Push Rightwards Rightwards Pushing Hand: Medium-dark Skin Tone
+noto|1faf8_1f3ff|Push Rightwards Rightwards Pushing Hand: Dark Skin Tone
+noto|1f44c|Ok OK Hand
+noto|1f44c_1f3fb|Ok OK Hand: Light Skin Tone
+noto|1f44c_1f3fc|Ok OK Hand: Medium-light Skin Tone
+noto|1f44c_1f3fd|Ok OK Hand: Medium Skin Tone
+noto|1f44c_1f3fe|Ok OK Hand: Medium-dark Skin Tone
+noto|1f44c_1f3ff|Ok OK Hand: Dark Skin Tone
+noto|1f90c|Pinched Fingers Pinched Fingers
+noto|1f90c_1f3fb|Pinched Fingers Pinched Fingers: Light Skin Tone
+noto|1f90c_1f3fc|Pinched Fingers Pinched Fingers: Medium-light Skin Tone
+noto|1f90c_1f3fd|Pinched Fingers Pinched Fingers: Medium Skin Tone
+noto|1f90c_1f3fe|Pinched Fingers Pinched Fingers: Medium-dark Skin Tone
+noto|1f90c_1f3ff|Pinched Fingers Pinched Fingers: Dark Skin Tone
+noto|1f90f|Pinch Pinching Hand
+noto|1f90f_1f3fb|Pinch Pinching Hand: Light Skin Tone
+noto|1f90f_1f3fc|Pinch Pinching Hand: Medium-light Skin Tone
+noto|1f90f_1f3fd|Pinch Pinching Hand: Medium Skin Tone
+noto|1f90f_1f3fe|Pinch Pinching Hand: Medium-dark Skin Tone
+noto|1f90f_1f3ff|Pinch Pinching Hand: Dark Skin Tone
+noto|270c|V Victory Hand
+noto|270c_1f3fb|Victory Victory Hand: Light Skin Tone
+noto|270c_1f3fc|Victory Victory Hand: Medium-light Skin Tone
+noto|270c_1f3fd|Victory Victory Hand: Medium Skin Tone
+noto|270c_1f3fe|Victory Victory Hand: Medium-dark Skin Tone
+noto|270c_1f3ff|Victory Victory Hand: Dark Skin Tone
+noto|1f91e|Crossed Fingers Crossed Fingers
+noto|1f91e_1f3fb|Crossed Fingers Crossed Fingers: Light Skin Tone
+noto|1f91e_1f3fc|Crossed Fingers Crossed Fingers: Medium-light Skin Tone
+noto|1f91e_1f3fd|Crossed Fingers Crossed Fingers: Medium Skin Tone
+noto|1f91e_1f3fe|Crossed Fingers Crossed Fingers: Medium-dark Skin Tone
+noto|1f91e_1f3ff|Crossed Fingers Crossed Fingers: Dark Skin Tone
+noto|1faf0|Hand With Index Finger And Thumb Crossed Hand with Index Finger and Thumb Crossed
+noto|1faf0_1f3fb|Hand With Index Finger And Thumb Crossed Hand with Index Finger and Thumb Crossed: Light Skin Tone
+noto|1faf0_1f3fc|Hand With Index Finger And Thumb Crossed Hand with Index Finger and Thumb Crossed: Medium-light Skin Tone
+noto|1faf0_1f3fd|Hand With Index Finger And Thumb Crossed Hand with Index Finger and Thumb Crossed: Medium Skin Tone
+noto|1faf0_1f3fe|Hand With Index Finger And Thumb Crossed Hand with Index Finger and Thumb Crossed: Medium-dark Skin Tone
+noto|1faf0_1f3ff|Hand With Index Finger And Thumb Crossed Hand with Index Finger and Thumb Crossed: Dark Skin Tone
+noto|1f91f|Love You Gesture Love-you Gesture
+noto|1f91f_1f3fb|Love You Gesture Love-you Gesture: Light Skin Tone
+noto|1f91f_1f3fc|Love You Gesture Love-you Gesture: Medium-light Skin Tone
+noto|1f91f_1f3fd|Love You Gesture Love-you Gesture: Medium Skin Tone
+noto|1f91f_1f3fe|Love You Gesture Love-you Gesture: Medium-dark Skin Tone
+noto|1f91f_1f3ff|Love You Gesture Love-you Gesture: Dark Skin Tone
+noto|1f918|Metal Sign of The Horns
+noto|1f918_1f3fb|Metal Sign of The Horns: Light Skin Tone
+noto|1f918_1f3fc|Metal Sign of The Horns: Medium-light Skin Tone
+noto|1f918_1f3fd|Metal Sign of The Horns: Medium Skin Tone
+noto|1f918_1f3fe|Metal Sign of The Horns: Medium-dark Skin Tone
+noto|1f918_1f3ff|Metal Sign of The Horns: Dark Skin Tone
+noto|1f919|Call Me Hand Call Me Hand
+noto|1f919_1f3fb|Call Me Hand Call Me Hand: Light Skin Tone
+noto|1f919_1f3fc|Call Me Hand Call Me Hand: Medium-light Skin Tone
+noto|1f919_1f3fd|Call Me Hand Call Me Hand: Medium Skin Tone
+noto|1f919_1f3fe|Call Me Hand Call Me Hand: Medium-dark Skin Tone
+noto|1f919_1f3ff|Call Me Hand Call Me Hand: Dark Skin Tone
+noto|1f448|Point Left Backhand Index Pointing Left
+noto|1f448_1f3fb|Point Left Backhand Index Pointing Left: Light Skin Tone
+noto|1f448_1f3fc|Point Left Backhand Index Pointing Left: Medium-light Skin Tone
+noto|1f448_1f3fd|Point Left Backhand Index Pointing Left: Medium Skin Tone
+noto|1f448_1f3fe|Point Left Backhand Index Pointing Left: Medium-dark Skin Tone
+noto|1f448_1f3ff|Point Left Backhand Index Pointing Left: Dark Skin Tone
+noto|1f449|Point Right Backhand Index Pointing Right
+noto|1f449_1f3fb|Point Right Backhand Index Pointing Right: Light Skin Tone
+noto|1f449_1f3fc|Point Right Backhand Index Pointing Right: Medium-light Skin Tone
+noto|1f449_1f3fd|Point Right Backhand Index Pointing Right: Medium Skin Tone
+noto|1f449_1f3fe|Point Right Backhand Index Pointing Right: Medium-dark Skin Tone
+noto|1f449_1f3ff|Point Right Backhand Index Pointing Right: Dark Skin Tone
+noto|1f446|Point Up Backhand Index Pointing Up
+noto|1f446_1f3fb|Point Up Backhand Index Pointing Up: Light Skin Tone
+noto|1f446_1f3fc|Point Up Backhand Index Pointing Up: Medium-light Skin Tone
+noto|1f446_1f3fd|Point Up Backhand Index Pointing Up: Medium Skin Tone
+noto|1f446_1f3fe|Point Up Backhand Index Pointing Up: Medium-dark Skin Tone
+noto|1f446_1f3ff|Point Up Backhand Index Pointing Up: Dark Skin Tone
+noto|1f595|Middle Finger Middle Finger
+noto|1f595_1f3fb|Middle Finger Middle Finger: Light Skin Tone
+noto|1f595_1f3fc|Middle Finger Middle Finger: Medium-light Skin Tone
+noto|1f595_1f3fd|Middle Finger Middle Finger: Medium Skin Tone
+noto|1f595_1f3fe|Middle Finger Middle Finger: Medium-dark Skin Tone
+noto|1f595_1f3ff|Middle Finger Middle Finger: Dark Skin Tone
+noto|1f447|Point Down Backhand Index Pointing Down
+noto|1f447_1f3fb|Point Down Backhand Index Pointing Down: Light Skin Tone
+noto|1f447_1f3fc|Point Down Backhand Index Pointing Down: Medium-light Skin Tone
+noto|1f447_1f3fd|Point Down Backhand Index Pointing Down: Medium Skin Tone
+noto|1f447_1f3fe|Point Down Backhand Index Pointing Down: Medium-dark Skin Tone
+noto|1f447_1f3ff|Point Down Backhand Index Pointing Down: Dark Skin Tone
+noto|261d|Index Finger Index Pointing Up
+noto|261d_1f3fb|Index Finger Index Pointing Up: Light Skin Tone
+noto|261d_1f3fc|Index Finger Index Pointing Up: Medium-light Skin Tone
+noto|261d_1f3fd|Index Finger Index Pointing Up: Medium Skin Tone
+noto|261d_1f3fe|Index Finger Index Pointing Up: Medium-dark Skin Tone
+noto|261d_1f3ff|Index Finger Index Pointing Up: Dark Skin Tone
+noto|1faf5|Pointing Index Pointing at The Viewer
+noto|1faf5_1f3fb|Pointing Index Pointing at The Viewer: Light Skin Tone
+noto|1faf5_1f3fc|Pointing Index Pointing at The Viewer: Medium-light Skin Tone
+noto|1faf5_1f3fd|Pointing Index Pointing at The Viewer: Medium Skin Tone
+noto|1faf5_1f3fe|Pointing Index Pointing at The Viewer: Medium-dark Skin Tone
+noto|1faf5_1f3ff|Pointing Index Pointing at The Viewer: Dark Skin Tone
+noto|1f44d|Thumbs Up Thumbs Up
+noto|1f44d_1f3fb|Thumbs Up Thumbs Up: Light Skin Tone
+noto|1f44d_1f3fc|Thumbs Up Thumbs Up: Medium-light Skin Tone
+noto|1f44d_1f3fd|Thumbs Up Thumbs Up: Medium Skin Tone
+noto|1f44d_1f3fe|Thumbs Up Thumbs Up: Medium-dark Skin Tone
+noto|1f44d_1f3ff|Thumbs Up Thumbs Up: Dark Skin Tone
+noto|1f44e|Thumbs Down Thumbs Down
+noto|1f44e_1f3fb|Thumbs Down Thumbs Down: Light Skin Tone
+noto|1f44e_1f3fc|Thumbs Down Thumbs Down: Medium-light Skin Tone
+noto|1f44e_1f3fd|Thumbs Down Thumbs Down: Medium Skin Tone
+noto|1f44e_1f3fe|Thumbs Down Thumbs Down: Medium-dark Skin Tone
+noto|1f44e_1f3ff|Thumbs Down Thumbs Down: Dark Skin Tone
+noto|270a|Raised Fist Raised Fist
+noto|270a_1f3fb|Raised Fist Raised Fist: Light Skin Tone
+noto|270a_1f3fc|Raised Fist Raised Fist: Medium-light Skin Tone
+noto|270a_1f3fd|Raised Fist Raised Fist: Medium Skin Tone
+noto|270a_1f3fe|Raised Fist Raised Fist: Medium-dark Skin Tone
+noto|270a_1f3ff|Raised Fist Raised Fist: Dark Skin Tone
+noto|1f44a|Fist Oncoming Fist
+noto|1f44a_1f3fb|Fist Oncoming Fist: Light Skin Tone
+noto|1f44a_1f3fc|Fist Oncoming Fist: Medium-light Skin Tone
+noto|1f44a_1f3fd|Fist Oncoming Fist: Medium Skin Tone
+noto|1f44a_1f3fe|Fist Oncoming Fist: Medium-dark Skin Tone
+noto|1f44a_1f3ff|Fist Oncoming Fist: Dark Skin Tone
+noto|1f91b|Fist Leftwards Left-facing Fist
+noto|1f91b_1f3fb|Fist Leftwards Left-facing Fist: Light Skin Tone
+noto|1f91b_1f3fc|Fist Leftwards Left-facing Fist: Medium-light Skin Tone
+noto|1f91b_1f3fd|Fist Leftwards Left-facing Fist: Medium Skin Tone
+noto|1f91b_1f3fe|Fist Leftwards Left-facing Fist: Medium-dark Skin Tone
+noto|1f91b_1f3ff|Fist Leftwards Left-facing Fist: Dark Skin Tone
+noto|1f91c|Fist Rightwards Right-facing Fist
+noto|1f91c_1f3fb|Fist Rightwards Right-facing Fist: Light Skin Tone
+noto|1f91c_1f3fc|Fist Rightwards Right-facing Fist: Medium-light Skin Tone
+noto|1f91c_1f3fd|Fist Rightwards Right-facing Fist: Medium Skin Tone
+noto|1f91c_1f3fe|Fist Rightwards Right-facing Fist: Medium-dark Skin Tone
+noto|1f91c_1f3ff|Fist Rightwards Right-facing Fist: Dark Skin Tone
+noto|1f44f|Clap Clapping Hands
+noto|1f44f_1f3fb|Clap Clapping Hands: Light Skin Tone
+noto|1f44f_1f3fc|Clap Clapping Hands: Medium-light Skin Tone
+noto|1f44f_1f3fd|Clap Clapping Hands: Medium Skin Tone
+noto|1f44f_1f3fe|Clap Clapping Hands: Medium-dark Skin Tone
+noto|1f44f_1f3ff|Clap Clapping Hands: Dark Skin Tone
+noto|1f64c|Raising Hands Raising Hands
+noto|1f64c_1f3fb|Raising Hands Raising Hands: Light Skin Tone
+noto|1f64c_1f3fc|Raising Hands Raising Hands: Medium-light Skin Tone
+noto|1f64c_1f3fd|Raising Hands Raising Hands: Medium Skin Tone
+noto|1f64c_1f3fe|Raising Hands Raising Hands: Medium-dark Skin Tone
+noto|1f64c_1f3ff|Raising Hands Raising Hands: Dark Skin Tone
+noto|1faf6|Heart Hands Heart Hands
+noto|1faf6_1f3fb|Heart Hands Heart Hands: Light Skin Tone
+noto|1faf6_1f3fc|Heart Hands Heart Hands: Medium-light Skin Tone
+noto|1faf6_1f3fd|Heart Hands Heart Hands: Medium Skin Tone
+noto|1faf6_1f3fe|Heart Hands Heart Hands: Medium-dark Skin Tone
+noto|1faf6_1f3ff|Heart Hands Heart Hands: Dark Skin Tone
+noto|1f450|Open Hands Open Hands
+noto|1f450_1f3fb|Open Hands Open Hands: Light Skin Tone
+noto|1f450_1f3fc|Open Hands Open Hands: Medium-light Skin Tone
+noto|1f450_1f3fd|Open Hands Open Hands: Medium Skin Tone
+noto|1f450_1f3fe|Open Hands Open Hands: Medium-dark Skin Tone
+noto|1f450_1f3ff|Open Hands Open Hands: Dark Skin Tone
+noto|1f932|Palms Up Palms Up Together
+noto|1f932_1f3fb|Palms Up Palms Up Together: Light Skin Tone
+noto|1f932_1f3fc|Palms Up Palms Up Together: Medium-light Skin Tone
+noto|1f932_1f3fd|Palms Up Palms Up Together: Medium Skin Tone
+noto|1f932_1f3fe|Palms Up Palms Up Together: Medium-dark Skin Tone
+noto|1f932_1f3ff|Palms Up Palms Up Together: Dark Skin Tone
+noto|1f91d|Handshake Handshake
+noto|1f91d_1f3fb|Handshake Handshake: Light Skin Tone
+noto|1f91d_1f3fc|Handshake Handshake: Medium-light Skin Tone
+noto|1f91d_1f3fd|Handshake Handshake: Medium Skin Tone
+noto|1f91d_1f3fe|Handshake Handshake: Medium-dark Skin Tone
+noto|1f91d_1f3ff|Handshake Handshake: Dark Skin Tone
+noto|1faf1_1f3fb_200d_1faf2_1f3fc|Handshake Handshake: Light Skin Tone, Medium-light Skin Tone
+noto|1faf1_1f3fb_200d_1faf2_1f3fd|Handshake Handshake: Light Skin Tone, Medium Skin Tone
+noto|1faf1_1f3fb_200d_1faf2_1f3fe|Handshake Handshake: Light Skin Tone, Medium-dark Skin Tone
+noto|1faf1_1f3fb_200d_1faf2_1f3ff|Handshake Handshake: Light Skin Tone, Dark Skin Tone
+noto|1faf1_1f3fc_200d_1faf2_1f3fb|Handshake Handshake: Medium-light Skin Tone, Light Skin Tone
+noto|1faf1_1f3fc_200d_1faf2_1f3fd|Handshake Handshake: Medium-light Skin Tone, Medium Skin Tone
+noto|1faf1_1f3fc_200d_1faf2_1f3fe|Handshake Handshake: Medium-light Skin Tone, Medium-dark Skin Tone
+noto|1faf1_1f3fc_200d_1faf2_1f3ff|Handshake Handshake: Medium-light Skin Tone, Dark Skin Tone
+noto|1faf1_1f3fd_200d_1faf2_1f3fb|Handshake Handshake: Medium Skin Tone, Light Skin Tone
+noto|1faf1_1f3fd_200d_1faf2_1f3fc|Handshake Handshake: Medium Skin Tone, Medium-light Skin Tone
+noto|1faf1_1f3fd_200d_1faf2_1f3fe|Handshake Handshake: Medium Skin Tone, Medium-dark Skin Tone
+noto|1faf1_1f3fd_200d_1faf2_1f3ff|Handshake Handshake: Medium Skin Tone, Dark Skin Tone
+noto|1faf1_1f3fe_200d_1faf2_1f3fb|Handshake Handshake: Medium-dark Skin Tone, Light Skin Tone
+noto|1faf1_1f3fe_200d_1faf2_1f3fc|Handshake Handshake: Medium-dark Skin Tone, Medium-light Skin Tone
+noto|1faf1_1f3fe_200d_1faf2_1f3fd|Handshake Handshake: Medium-dark Skin Tone, Medium Skin Tone
+noto|1faf1_1f3fe_200d_1faf2_1f3ff|Handshake Handshake: Medium-dark Skin Tone, Dark Skin Tone
+noto|1faf1_1f3ff_200d_1faf2_1f3fb|Handshake Handshake: Dark Skin Tone, Light Skin Tone
+noto|1faf1_1f3ff_200d_1faf2_1f3fc|Handshake Handshake: Dark Skin Tone, Medium-light Skin Tone
+noto|1faf1_1f3ff_200d_1faf2_1f3fd|Handshake Handshake: Dark Skin Tone, Medium Skin Tone
+noto|1faf1_1f3ff_200d_1faf2_1f3fe|Handshake Handshake: Dark Skin Tone, Medium-dark Skin Tone
+noto|1f64f|Folded Hands Folded Hands
+noto|1f64f_1f3fb|Folded Hands Folded Hands: Light Skin Tone
+noto|1f64f_1f3fc|Folded Hands Folded Hands: Medium-light Skin Tone
+noto|1f64f_1f3fd|Folded Hands Folded Hands: Medium Skin Tone
+noto|1f64f_1f3fe|Folded Hands Folded Hands: Medium-dark Skin Tone
+noto|1f64f_1f3ff|Folded Hands Folded Hands: Dark Skin Tone
+noto|270d|Writing Hand Writing Hand
+noto|270d_1f3fb|Writing Hand Writing Hand: Light Skin Tone
+noto|270d_1f3fc|Writing Hand Writing Hand: Medium-light Skin Tone
+noto|270d_1f3fd|Writing Hand Writing Hand: Medium Skin Tone
+noto|270d_1f3fe|Writing Hand Writing Hand: Medium-dark Skin Tone
+noto|270d_1f3ff|Writing Hand Writing Hand: Dark Skin Tone
+noto|1f485|Nail Care Nail Polish
+noto|1f485_1f3fb|Nail Care Nail Polish: Light Skin Tone
+noto|1f485_1f3fc|Nail Care Nail Polish: Medium-light Skin Tone
+noto|1f485_1f3fd|Nail Care Nail Polish: Medium Skin Tone
+noto|1f485_1f3fe|Nail Care Nail Polish: Medium-dark Skin Tone
+noto|1f485_1f3ff|Nail Care Nail Polish: Dark Skin Tone
+noto|1f933|Selfie Selfie
+noto|1f933_1f3fb|Selfie Selfie: Light Skin Tone
+noto|1f933_1f3fc|Selfie Selfie: Medium-light Skin Tone
+noto|1f933_1f3fd|Selfie Selfie: Medium Skin Tone
+noto|1f933_1f3fe|Selfie Selfie: Medium-dark Skin Tone
+noto|1f933_1f3ff|Selfie Selfie: Dark Skin Tone
+noto|1f4aa|Muscle Flexed Biceps
+noto|1f4aa_1f3fb|Muscle Flexed Biceps: Light Skin Tone
+noto|1f4aa_1f3fc|Muscle Flexed Biceps: Medium-light Skin Tone
+noto|1f4aa_1f3fd|Muscle Flexed Biceps: Medium Skin Tone
+noto|1f4aa_1f3fe|Muscle Flexed Biceps: Medium-dark Skin Tone
+noto|1f4aa_1f3ff|Muscle Flexed Biceps: Dark Skin Tone
+noto|1f9be|Arm Mechanical Mechanical Arm
+noto|1f9bf|Leg Mechanical Mechanical Leg
+noto|1f9b5|Leg Leg
+noto|1f9b5_1f3fb|Leg Leg: Light Skin Tone
+noto|1f9b5_1f3fc|Leg Leg: Medium-light Skin Tone
+noto|1f9b5_1f3fd|Leg Leg: Medium Skin Tone
+noto|1f9b5_1f3fe|Leg Leg: Medium-dark Skin Tone
+noto|1f9b5_1f3ff|Leg Leg: Dark Skin Tone
+noto|1f9b6|Foot Foot
+noto|1f9b6_1f3fb|Foot Foot: Light Skin Tone
+noto|1f9b6_1f3fc|Foot Foot: Medium-light Skin Tone
+noto|1f9b6_1f3fd|Foot Foot: Medium Skin Tone
+noto|1f9b6_1f3fe|Foot Foot: Medium-dark Skin Tone
+noto|1f9b6_1f3ff|Foot Foot: Dark Skin Tone
+noto|1f442|Ear Ear
+noto|1f442_1f3fb|Ear Ear: Light Skin Tone
+noto|1f442_1f3fc|Ear Ear: Medium-light Skin Tone
+noto|1f442_1f3fd|Ear Ear: Medium Skin Tone
+noto|1f442_1f3fe|Ear Ear: Medium-dark Skin Tone
+noto|1f442_1f3ff|Ear Ear: Dark Skin Tone
+noto|1f9bb|Hearing Aid Ear with Hearing Aid
+noto|1f9bb_1f3fb|Hearing Aid Ear with Hearing Aid: Light Skin Tone
+noto|1f9bb_1f3fc|Hearing Aid Ear with Hearing Aid: Medium-light Skin Tone
+noto|1f9bb_1f3fd|Hearing Aid Ear with Hearing Aid: Medium Skin Tone
+noto|1f9bb_1f3fe|Hearing Aid Ear with Hearing Aid: Medium-dark Skin Tone
+noto|1f9bb_1f3ff|Hearing Aid Ear with Hearing Aid: Dark Skin Tone
+noto|1f443|Nose Nose
+noto|1f443_1f3fb|Nose Nose: Light Skin Tone
+noto|1f443_1f3fc|Nose Nose: Medium-light Skin Tone
+noto|1f443_1f3fd|Nose Nose: Medium Skin Tone
+noto|1f443_1f3fe|Nose Nose: Medium-dark Skin Tone
+noto|1f443_1f3ff|Nose Nose: Dark Skin Tone
+noto|1f9e0|Brain Brain
+noto|1fac0|Anatomical Heart Anatomical Heart
+noto|1f9b4|Bone Bone
+noto|1f440|Eyes Eyes
+noto|1f441|Eye Eye
+noto|1fae6|Biting Lip Biting Lip
+noto|1fac8|Hairy Creature Hairy Creature
+noto|1f483|Dancer Woman Woman Dancing
+noto|1f483_1f3fb|Dancer Woman Woman Dancing: Light Skin Tone
+noto|1f483_1f3fc|Dancer Woman Woman Dancing: Medium-light Skin Tone
+noto|1f483_1f3fd|Dancer Woman Woman Dancing: Medium Skin Tone
+noto|1f483_1f3fe|Dancer Woman Woman Dancing: Medium-dark Skin Tone
+noto|1f483_1f3ff|Dancer Woman Woman Dancing: Dark Skin Tone
+noto|1f5e3|Speaking Head Speaking Head
+noto|1fac2|Hugging People Hugging
+noto|1f463|Footprints Footprints
+noto|1fac6|Fingerprint Fingerprint
+noto|1f412|Monkey Monkey
+noto|1f98d|Gorilla Gorilla
+noto|1f9a7|Orangutan Orangutan
+noto|1f415|Dog Dog
+noto|1f9ae|Guide Dog Guide Dog
+noto|1f415_200d_1f9ba|Service Dog Service Dog
+noto|1f429|Poodle Poodle
+noto|1f43a|Wolf Wolf
+noto|1f98a|Fox Face Fox
+noto|1f99d|Raccoon Raccoon
+noto|1f981|Lion Face Lion
+noto|1f405|Tiger Tiger
+noto|1facf|Donkey Donkey
+noto|1f40e|Racehorse Horse
+noto|1f984|Unicorn Unicorn
+noto|1f42e|Cow Face Cow Face
+noto|1f402|Ox Ox
+noto|1f416|Pig Pig
+noto|1f410|Goat Goat
+noto|1f400|Rat Rat
+noto|1f407|Rabbit Rabbit
+noto|1f43f|Chipmunk Chipmunk
+noto|1f994|Hedgehog Hedgehog
+noto|1f987|Bat Bat
+noto|1f43b|Bear Face Bear
+noto|1f43c|Panda Panda
+noto|1f9a5|Sloth Sloth
+noto|1f9a6|Otter Otter
+noto|1f998|Kangaroo Kangaroo
+noto|1f43e|Paw Prints Paw Prints
+noto|1f413|Rooster Rooster
+noto|1f423|Hatching Chick Hatching Chick
+noto|1f424|Baby Chick Baby Chick
+noto|1f425|Hatched Chick Front-facing Baby Chick
+noto|1f426|Bird Bird
+noto|1f427|Penguin Penguin
+noto|1f54a|Peace Dove
+noto|1f985|Eagle Eagle
+noto|1f989|Owl Owl
+noto|1f9a9|Flamingo Flamingo
+noto|1f99a|Peacock Peacock
+noto|1f426_200d_2b1b|Black Bird Black Bird
+noto|1fabf|Goose Goose
+noto|1f426_200d_1f525|Phoenix Phoenix
+noto|1f438|Frog Frog
+noto|1f40a|Crocodile Crocodile
+noto|1f422|Turtle Turtle
+noto|1f98e|Lizard Lizard
+noto|1f40d|Snake Snake
+noto|1f409|Dragon Dragon
+noto|1f995|Dinosaur Sauropod
+noto|1f996|T Rex T-Rex
+noto|1f433|Whale Spouting Whale
+noto|1f42c|Dolphin Dolphin
+noto|1facd|Orca Orca
+noto|1f9ad|Seal Seal
+noto|1f41f|Fish Fish
+noto|1f421|Blowfish Blowfish
+noto|1f988|Shark Shark
+noto|1f419|Octopus Octopus
+noto|1fabc|Jellyfish Jellyfish
+noto|1f980|Crab Crab
+noto|1f99e|Lobster Lobster
+noto|1f40c|Snail Snail
+noto|1f98b|Butterfly Butterfly
+noto|1f41b|Bug Bug
+noto|1f41c|Ant Ant
+noto|1f41d|Bee Honeybee
+noto|1f41e|Lady Bug Lady Beetle
+noto|1f997|Cricket Cricket
+noto|1fab3|Cockroach Cockroach
+noto|1f577|Spider Spider
+noto|1f982|Scorpion Scorpion
+noto|1f99f|Mosquito Mosquito
+noto|1fab0|Fly Fly
+noto|1fab1|Worm Worm
+noto|1f9a0|Microbe Microbe
+noto|1f490|Bouquet Bouquet
+noto|1f338|Cherry Blossom Cherry Blossom
+noto|1fab7|Lotus Lotus
+noto|1f339|Rose Rose
+noto|1f940|Wilted Flower Wilted Flower
+noto|1f33c|Blossom Blossom
+noto|1f337|Tulip Tulip
+noto|1fabb|Hyacinth Hyacinth
+noto|1f331|Plant Seedling
+noto|1f332|Evergreen Tree Evergreen Tree
+noto|1f335|Cactus Cactus
+noto|1f33f|Herb Herb
+noto|1f340|Luck Four Leaf Clover
+noto|1f341|Maple Leaf Maple Leaf
+noto|1f342|Fallen Leaf Fallen Leaf
+noto|1f343|Leaves Leaf Fluttering in Wind
+noto|1f344|Mushroom Mushroom
+noto|1fabe|Leafless Tree Leafless Tree
+noto|1f347|Grapes Grapes
+noto|1f348|Melon Melon
+noto|1f349|Watermelon Watermelon
+noto|1f34a|Tangerine Tangerine
+noto|1f34b|Lemon Lemon
+noto|1f34d|Pineapple Pineapple
+noto|1f96d|Mango Mango
+noto|1f34e|Red Apple Red Apple
+noto|1f350|Pear Pear
+noto|1f352|Cherries Cherries
+noto|1f353|Strawberry Strawberry
+noto|1fad0|Blueberries Blueberries
+noto|1f95d|Kiwi Fruit Kiwi Fruit
+noto|1f345|Tomato Tomato
+noto|1f951|Avocado Avocado
+noto|1f954|Potato Potato
+noto|1f955|Carrot Carrot
+noto|1f33d|Ear Of Corn Ear of Corn
+noto|1fad1|Bell Pepper Bell Pepper
+noto|1f952|Cucumber Cucumber
+noto|1f96c|Leafy Green Leafy Green
+noto|1f966|Broccoli Broccoli
+noto|1f9c4|Garlic Garlic
+noto|1f9c5|Onion Onion
+noto|1fad8|Beans Beans
+noto|1fada|Ginger Ginger Root
+noto|1fadb|Pea Pod Pea Pod
+noto|1fadc|Root Vegetable Root Vegetable
+noto|1f35e|Bread Bread
+noto|1f968|Pretzel Pretzel
+noto|1f95e|Pancakes Pancakes
+noto|1f9c0|Cheese Wedge Cheese Wedge
+noto|1f357|Poultry Leg Poultry Leg
+noto|1f953|Bacon Bacon
+noto|1f354|Hamburger Hamburger
+noto|1f355|Pizza Pizza
+noto|1f32d|Hot Dog Hot Dog
+noto|1f32e|Taco Taco
+noto|1f32f|Burrito Burrito
+noto|1f373|Cooking Cooking
+noto|1f957|Green Salad Green Salad
+noto|1f37f|Popcorn Popcorn
+noto|1f9c2|Salt Salt
+noto|1f35c|Steaming Bowl Steaming Bowl
+noto|1f35d|Spaghetti Spaghetti
+noto|1f362|Oden Oden
+noto|1f361|Dango Dango
+noto|1f366|Soft Ice Cream Soft Ice Cream
+noto|1f368|Ice Cream Ice Cream
+noto|1f369|Doughnut Doughnut
+noto|1f36a|Cookie Cookie
+noto|1f382|Birthday Cake Birthday Cake
+noto|1f967|Pie Pie
+noto|1f37c|Baby Bottle Baby Bottle
+noto|2615|Hot Beverage Hot Beverage
+noto|1fad6|Teapot Teapot
+noto|1f375|Teacup Without Handle Teacup Without Handle
+noto|1f37e|Bottle With Popping Cork Bottle with Popping Cork
+noto|1f377|Wine Glass Wine Glass
+noto|1f379|Tropical Drink Tropical Drink
+noto|1f37b|Clinking Beer Mugs Clinking Beer Mugs
+noto|1f942|Clinking Glasses Clinking Glasses
+noto|1fad7|Pour Pouring Liquid
+noto|1f9cb|Bubble Tea Bubble Tea
+noto|1f9c3|Beverage Box Beverage Box
+noto|1f9c9|Mate Mate
+noto|1f962|Chopsticks Chopsticks
+noto|1f37d|Fork And Knife With Plate Fork and Knife with Plate
+noto|1f386|Fireworks Fireworks
+noto|2728|Sparkles Sparkles
+noto|1f388|Balloon Balloon
+noto|1f389|Party Popper Party Popper
+noto|1f38a|Confetti Ball Confetti Ball
+noto|1f381|Wrapped Gift Wrapped Gift
+noto|1f39f|Admission Tickets Admission Tickets
+noto|1f3c6|Trophy Trophy
+noto|1f947|Gold Medal 1st Place Medal
+noto|1f948|Silver Medal 2nd Place Medal
+noto|1f949|Bronze Medal 3rd Place Medal
+noto|26bd|Soccer Ball Soccer Ball
+noto|26be|Baseball Baseball
+noto|1f94e|Softball Softball
+noto|1f3c0|Basketball Basketball
+noto|1f3c9|Rugby Football Rugby Football
+noto|1f3be|Tennis Tennis
+noto|1f94f|Flying Disc Flying Disc
+noto|1f3b3|Bowling Bowling
+noto|1f3cf|Cricket Game Cricket Game
+noto|1f3d1|Field Hockey Field Hockey
+noto|1f3d2|Ice Hockey Ice Hockey
+noto|1f94d|Lacrosse Lacrosse
+noto|1f3d3|Ping Pong Ping Pong
+noto|1f3f8|Badminton Badminton
+noto|1f94b|Martial Arts Uniform Martial Arts Uniform
+noto|26f3|Flag In Hole Flag in Hole
+noto|26f8|Ice Skate Ice Skate
+noto|1f3a3|Fishing Pole Fishing Pole
+noto|1f3bf|Skis Skis
+noto|1f3af|Direct Hit Bullseye
+noto|1fa81|Kite Kite
+noto|1f3b1|8 Ball Pool 8 Ball
+noto|1f52e|Crystal Ball Crystal Ball
+noto|1fa84|Wand Magic Wand
+noto|1f3b0|Slot Machine Slot Machine
+noto|1f3b2|Die Game Die
+noto|1fa85|Piñata Piñata
+noto|1faa9|Mirror Ball Mirror Ball
+noto|2660|Spade Spade Suit
+noto|2665|Heart Heart Suit
+noto|265f|Chess Pawn Chess Pawn
+noto|1f3ad|Performing Arts Performing Arts
+noto|1f30d|Globe Showing Europe Africa Globe Showing Europe-Africa
+noto|1f30e|Globe Showing Americas Globe Showing Americas
+noto|1f30f|Globe Showing Asia Australia Globe Showing Asia-Australia
+noto|1f6d8|Debris Landslide
+noto|1f30b|Volcano Volcano
+noto|1f3d5|Camping Camping
+noto|1f3de|National Park National Park
+noto|1faa8|Rock Rock
+noto|1f3da|Derelict House Derelict House
+noto|1f3e0|House House
+noto|1f304|Sunrise Over Mountains Sunrise Over Mountains
+noto|1f305|Sunrise Sunrise
+noto|1f307|Sunset Sunset
+noto|2668|Hot Springs Hot Springs
+noto|1f3a0|Carousel Horse Carousel Horse
+noto|1f3a1|Ferris Wheel Ferris Wheel
+noto|1f3a2|Roller Coaster Roller Coaster
+noto|1f682|Locomotive Locomotive
+noto|1f68c|Bus Bus
+noto|1f695|Taxi Taxi
+noto|1f697|Automobile Automobile
+noto|1f69a|Delivery Truck Delivery Truck
+noto|1f69c|Tractor Tractor
+noto|1f3ce|Racing Car Racing Car
+noto|1f3cd|Motorcycle Motorcycle
+noto|1f6b2|Bicycle Bicycle
+noto|1f6f9|Skateboard Skateboard
+noto|1f6fc|Roller Skates Roller Skate
+noto|26fd|Fuel Pump Fuel Pump
+noto|1f6a8|Police Car Light Police Car Light
+noto|1f6a6|Vertical Traffic Light Vertical Traffic Light
+noto|1f6d1|Stop Sign Stop Sign
+noto|1f6a7|Construction Construction
+noto|2693|Anchor Anchor
+noto|1f6df|Ring Buoy Ring Buoy
+noto|26f5|Sailboat Sailboat
+noto|1f6f6|Canoe Canoe
+noto|2708|Airplane Airplane
+noto|1f6eb|Airplane Departure Airplane Departure
+noto|1f6ec|Airplane Arrival Airplane Arrival
+noto|1fa82|Parachute Parachute
+noto|1f680|Rocket Rocket
+noto|1f6f8|Flying Saucer Flying Saucer
+noto|1f6ce|Bellhop Bell Bellhop Bell
+noto|231b|Hourglass Done Hourglass Done
+noto|23f3|Hourglass Not Done Hourglass Not Done
+noto|23f0|Alarm Clock Alarm Clock
+noto|1f31a|Moon Face New New Moon Face
+noto|1f31b|Moon Face First Quarter First Quarter Moon Face
+noto|1f31c|Moon Face Last Quarter Last Quarter Moon Face
+noto|1f321|Thermometer Thermometer
+noto|1f31d|Moon Face Full Full Moon Face
+noto|1f31e|Sun With Face Sun with Face
+noto|1fa90|Ringed Planet Ringed Planet
+noto|2b50|Star Star
+noto|1f31f|Glowing Star Glowing Star
+noto|1f30c|Milky Way Milky Way
+noto|2601|Cloud Cloud
+noto|26c5|Partly Sunny Sun Behind Cloud
+noto|1f327|Rain Cloud Cloud with Rain
+noto|1f329|Cloud With Lightning Cloud with Lightning
+noto|1f32a|Tornado Tornado
+noto|1f32c|Wind Face Wind Face
+noto|1f300|Cyclone Cyclone
+noto|1f308|Rainbow Rainbow
+noto|2602|Umbrella Umbrella
+noto|26a1|Electricity High Voltage
+noto|2744|Snowflake Snowflake
+noto|2603|Snowman With Snow Snowman
+noto|26c4|Snowman Snowman Without Snow
+noto|2604|Comet Comet
+noto|1f525|Fire Fire
+noto|1f4a7|Droplet Droplet
+noto|1f30a|Ocean Water Wave
+noto|1f573|Hole Hole
+noto|1f9e6|Socks Socks
+noto|1faad|Fan Folding Hand Fan
+noto|1f45f|Running Shoe Running Shoe
+noto|1f460|High Heeled Shoe High-heeled Shoe
+noto|1fa70|Ballet Shoes Ballet Shoes
+noto|1f451|Crown Crown
+noto|1f393|Graduation Cap Graduation Cap
+noto|1f48d|Ring Ring
+noto|1f48e|Gem Stone Gem Stone
+noto|1f4e3|Megaphone Megaphone
+noto|1f514|Bell Bell
+noto|1f3b6|Musical Notes Musical Notes
+noto|1f3b7|Saxophone Saxophone
+noto|1f3ba|Trumpet Trumpet
+noto|1fa8a|Trombone Trombone
+noto|1f3b8|Guitar Guitar
+noto|1f3bb|Violin Violin
+noto|1fa95|Banjo Banjo
+noto|1f941|Drum Drum
+noto|1fa87|Maracas Maracas
+noto|1fa89|Harp Harp
+noto|1f4df|Pager Pager
+noto|1f50b|Battery Full Battery
+noto|1faab|Battery Low Low Battery
+noto|1f50c|Electric Plug Electric Plug
+noto|1f4bb|Laptop Computer Laptop
+noto|1f5a8|Printer Printer
+noto|1f4bf|Optical Disk Optical Disk
+noto|1f39e|Film Film Frames
+noto|1f3ac|Clapper Clapper Board
+noto|1f4fa|Television Television
+noto|1f4f7|Camera Camera
+noto|1f4f8|Camera Flash Camera with Flash
+noto|1f50e|Magnifying Glass Tilted Right Magnifying Glass Tilted Right
+noto|1f4a1|Light Bulb Light Bulb
+noto|1fa94|Diya Lamp Diya Lamp
+noto|1f4da|Books Books
+noto|1fa99|Coin Coin
+noto|1fa8e|Treasure Treasure Chest
+noto|1f4b8|Money With Wings Money with Wings
+noto|1f4e6|Package Package
+noto|1f5f3|Ballot Box Ballot Box with Ballot
+noto|270f|Pencil Pencil
+noto|1f4c8|Chart Increasing Chart Increasing
+noto|1f4c9|Chart Decreasing Chart Decreasing
+noto|1f4ca|Bar Chart Bar Chart
+noto|1f587|Linked Paperclips Linked Paperclips
+noto|2702|Scissors Scissors
+noto|1f5d1|Wastebasket Wastebasket
+noto|1f512|Locked Locked
+noto|1f6e0|Hammer And Wrench Hammer and Wrench
+noto|1f4a3|Bomb Bomb
+noto|1fa83|Boomerang Boomerang
+noto|2699|Gear Gear
+noto|2696|Balance Scale Balance Scale
+noto|26d3_200d_1f4a5|Broken Chain Broken Chain
+noto|26d3|Chains Chains
+noto|1fa8f|Shovel Shovel
+noto|1fa78|Blood Drop of Blood
+noto|1fa7a|Stethoscope Stethoscope
+noto|1faa4|Mouse Trap Mouse Trap
+noto|1f9f9|Broom Broom
+noto|1fae7|Bubbles Bubbles
+noto|1f6d2|Shopping Cart Shopping Cart
+noto|1f5ff|Moai Moai
+noto|1f48c|Love Letter Love Letter
+noto|1f498|Cupid Heart with Arrow
+noto|1f49d|Gift Heart Heart with Ribbon
+noto|1f496|Sparkling Heart Sparkling Heart
+noto|1f497|Heart Grow Growing Heart
+noto|1f493|Beating Heart Beating Heart
+noto|1f49e|Revolving Hearts Revolving Hearts
+noto|1f495|Two Hearts Two Hearts
+noto|1f49f|Heart Box Heart Decoration
+noto|2763|Heart Exclamation Point Heart Exclamation
+noto|1f494|Broken Heart Broken Heart
+noto|2764_200d_1f525|Fire Heart Heart on Fire
+noto|2764_200d_1fa79|Bandaged Heart Mending Heart
+noto|2764|Red Heart Red Heart
+noto|1fa77|Pink Heart Pink Heart
+noto|1f9e1|Orange Heart Orange Heart
+noto|1f49b|Yellow Heart Yellow Heart
+noto|1f49a|Green Heart Green Heart
+noto|1f499|Blue Heart Blue Heart
+noto|1fa75|Light Blue Heart Light Blue Heart
+noto|1f49c|Purple Heart Purple Heart
+noto|1f90e|Brown Heart Brown Heart
+noto|1f5a4|Black Heart Black Heart
+noto|1fa76|Grey Heart Grey Heart
+noto|1f90d|White Heart White Heart
+noto|1f4af|100 Hundred Points
+noto|1f6ae|Litter Litter in Bin Sign
+noto|26a0|Warning Warning
+noto|2622|Radioactive Radioactive
+noto|2623|Biohazard Biohazard
+noto|262f|Yin Yang Yin Yang
+noto|262e|Peace Symbol Peace Symbol
+noto|2648|Aries Aries
+noto|2649|Taurus Taurus
+noto|264a|Gemini Gemini
+noto|264b|Cancer Cancer
+noto|264c|Leo Leo
+noto|264d|Virgo Virgo
+noto|264e|Libra Libra
+noto|264f|Scorpio Scorpio
+noto|2650|Sagittarius Sagittarius
+noto|2651|Capricorn Capricorn
+noto|2652|Aquarius Aquarius
+noto|2653|Pisces Pisces
+noto|26ce|Ophiuchus Ophiuchus
+noto|1f4f4|Phone Off Mobile Phone Off
+noto|2795|Plus Sign Plus
+noto|267e|Infinity Infinity
+noto|203c|Exclamation Double Double Exclamation Mark
+noto|2049|Exclamation Question Mark Exclamation Question Mark
+noto|2753|Question Red Question Mark
+noto|2757|Exclamation Red Exclamation Mark
+noto|2705|Check Mark Check Mark Button
+noto|274c|Cross Mark Cross Mark
+noto|00a9|Copyright Copyright
+noto|00ae|Registered Registered
+noto|2122|Trade Mark Trade Mark
+noto|1fadf|Splatter Splatter
+noto|1f192|Cool COOL Button
+noto|1f193|Free FREE Button
+noto|1f195|New NEW Button
+noto|1f197|Ok Button OK Button
+noto|1f198|Sos SOS Button
+noto|1f199|Up! UP! Button
+noto|1f3c1|Chequered Flag Chequered Flag
+noto|1f6a9|Triangular Flag Triangular Flag
+noto|1f3f4|Black Flag Black Flag
+noto|1f3f3|White Flag White Flag
+blobs|blobcocoa|blobcocoa
+blobs|ablobderpytrap|ablobderpytrap
+blobs|ablobbonk|ablobbonk
+blobs|ablobpats|ablobpats
+blobs|blobfistshake|blobfistshake
+blobs|ablobnote|ablobnote
+blobs|ablobnervous2|ablobnervous2
+blobs|ablobreachsob|ablobreachsob
+blobs|ablobsaxophone|ablobsaxophone
+blobs|ablobwavesob|ablobwavesob
+blobs|agooglehearts|agooglehearts
+blobs|blobderpytrap|blobderpytrap
+blobs|blobbonk|blobbonk
+blobs|blobnote|blobnote
+blobs|blobsquare|blobsquare
+blobs|blobmousetrap|blobmousetrap
+blobs|blobhmpf|blobhmpf
+blobs|blob3cuwu|blob3cuwu
+blobs|blobglareannoyed|blobglareannoyed
+blobs|blobdizzy2|blobdizzy2
+blobs|blobwavesob|blobwavesob
+blobs|blobnomnom|blobnomnom
+blobs|blobaffection|blobaffection
+blobs|ablobsleeping|ablobsleeping
+blobs|ablobpainrain|ablobpainrain
+blobs|ablobnodfast|ablobnodfast
+blobs|ablobbouncefast|ablobbouncefast
+blobs|blobtrans|blobtrans
+blobs|ablobtrans|ablobtrans
+blobs|arainblob|arainblob
+blobs|ablobjam|ablobjam
+blobs|blobwoahopenmouth|blobwoahopenmouth
+blobs|blobsus|blobsus
+blobs|blobslightsmile|blobslightsmile
+blobs|ablobglitch|ablobglitch
+blobs|blobgrumpy|blobgrumpy
+blobs|ablobsurpriseblush|ablobsurpriseblush
+blobs|ablobnod|ablobnod
+blobs|bloberm|bloberm
+blobs|googleredheart|googleredheart
+blobs|ablobabducted|ablobabducted
+blobs|ablobgiggle|ablobgiggle
+blobs|ablobsmooch|ablobsmooch
+blobs|ablobanvil|ablobanvil
+blobs|ablobbounce|ablobbounce
+blobs|blobreachfront|blobreachfront
+blobs|googlegift|googlegift
+blobs|googlechristmastree|googlechristmastree
+blobs|ablobaww|ablobaww
+blobs|blobaww|blobaww
+blobs|blobsweatsweary|blobsweatsweary
+blobs|ablobplsnospam|ablobplsnospam
+blobs|blobcomfort|blobcomfort
+blobs|blobpanic2|blobpanic2
+blobs|blobangrypuff|blobangrypuff
+blobs|blobreachfrown|blobreachfrown
+blobs|ablobwhistle|ablobwhistle
+blobs|ablobshrug|ablobshrug
+blobs|blobowosquint|blobowosquint
+blobs|blob3cevil|blob3cevil
+blobs|blobbathtub|blobbathtub
+blobs|ablobeyesup|ablobeyesup
+blobs|ablobeyesdown|ablobeyesdown
+blobs|blobovo|blobovo
+blobs|blobono|blobono
+blobs|blobangry2|blobangry2
+blobs|blobomo|blobomo
+blobs|ablobpeek|ablobpeek
+blobs|ablobmicrophone|ablobmicrophone
+blobs|ablobkeyboard|ablobkeyboard
+blobs|ablobguitar|ablobguitar
+blobs|ablobdrum|ablobdrum
+blobs|ablobbass|ablobbass
+blobs|blobsmiletear|blobsmiletear
+blobs|blobparty|blobparty
+blobs|ablobparty|ablobparty
+blobs|blobthinkingglare|blobthinkingglare
+blobs|blobpartlysunny|blobpartlysunny
+blobs|blobmorning|blobmorning
+blobs|blobnight|blobnight
+blobs|ablobthinkingeyes|ablobthinkingeyes
+blobs|blobthinkingeyes|blobthinkingeyes
+blobs|blobblush|blobblush
+blobs|blobhyperthink|blobhyperthink
+blobs|wolfiriblob|wolfiriblob
+blobs|feelsblobman|feelsblobman
+blobs|b4nzyblob|b4nzyblob
+blobs|blobkissheart|blobkissheart
+blobs|b1nzyblob|b1nzyblob
+blobs|blobsad|blobsad
+blobs|blobnom|blobnom
+blobs|ablobreachreverse|ablobreachreverse
+blobs|thinkingwithblobs|thinkingwithblobs
+blobs|ablobthinkingfast|ablobthinkingfast
+blobs|ablobuwu|ablobuwu
+blobs|ablobreach|ablobreach
+blobs|ablobnom|ablobnom
+blobs|ablobcheer|ablobcheer
+blobs|ablobkiss|ablobkiss
+blobs|ablobhearteyes|ablobhearteyes
+blobs|ablobrollbounce|ablobrollbounce
+blobs|ablobglarezoom|ablobglarezoom
+blobs|blobreachreverse|blobreachreverse
+blobs|blobreach|blobreach
+blobs|bolb|bolb
+blobs|ablobjoy|ablobjoy
+blobs|blobheart|blobheart
+blobs|ablobthinking|ablobthinking
+blobs|acongablob|acongablob
+blobs|abloblurk|abloblurk
+blobs|ablobsquish|ablobsquish
+blobs|b1nzyblob2|b1nzyblob2
+blobs|ab1nzyblob2|ab1nzyblob2
+blobs|ablobattention|ablobattention
+blobs|ablobattentionreverse|ablobattentionreverse
+blobs|blobcheer|blobcheer
+blobs|blobglare|blobglare
+blobs|blobowo|blobowo
+blobs|blobowoevil|blobowoevil
+blobs|blobsweats|blobsweats
+blobs|blobthumbsup|blobthumbsup
+blobs|blobuwu|blobuwu
+blobs|notlikeblob|notlikeblob
+blobs|awolfiriblob|awolfiriblob
+blobs|ablobpanic|ablobpanic
+blobs|blobthinking|blobthinking
+blobs|aphotoblob|aphotoblob
+blobs|blobpolice|blobpolice
+blobs|blob|blob
+blobs|photoblob|photoblob
+blobs|blobbanhammer|blobbanhammer
+blobs|blobpats|blobpats
+blobs|blobsnuggle|blobsnuggle
+blobs|ablobglarezoombutfast|ablobglarezoombutfast
+blobs|ablobowo|ablobowo
+blobs|ablobhype|ablobhype
+blobs|ablobsweats|ablobsweats
+blobs|apartyblob|apartyblob
+blobs|bloblul|bloblul
+blobs|blobmelt|blobmelt
+blobs|ablobwave|ablobwave
+blobs|ablobwavereverse|ablobwavereverse
+blobs|blobthinkingdown|blobthinkingdown
+blobs|blobpopcorn|blobpopcorn
+blobs|ablobpopcorn|ablobpopcorn
+blobs|ablobthinkzerogravity|ablobthinkzerogravity
+blobs|ablobbanhammer|ablobbanhammer
+blobs|ablobsalute|ablobsalute
+blobs|blobsalute|blobsalute
+blobs|greentick|greentick
+blobs|redtick|redtick
+blobs|ablobhologram|ablobhologram
+blobs|ablobnwn|ablobnwn
+blobs|ablobcongarollbounce|ablobcongarollbounce
+blobs|blobangery|blobangery
+blobs|blobwoah|blobwoah
+blobs|blobdead|blobdead
+blobs|blobfacepalm|blobfacepalm
+blobs|blobwob|blobwob
+blobs|blobspy|blobspy
+blobs|blobamused|blobamused
+blobs|blobderpy|blobderpy
+blobs|blobderpyhappy|blobderpyhappy
+blobs|blobembarrassed|blobembarrassed
+blobs|blobmeltsob|blobmeltsob
+blobs|blobooh|blobooh
+blobs|blobmeltblush|blobmeltblush
+blobs|blobrage|blobrage
+blobs|blobsip|blobsip
+blobs|blobgo|blobgo
+blobs|blobstop|blobstop
+blobs|blobdoubt|blobdoubt
+blobs|blobwaitwhat|blobwaitwhat
+blobs|blobcmereyou|blobcmereyou
+blobs|blobsob|blobsob
+blobs|blobwhistle|blobwhistle
+blobs|blobthinkingfast|blobthinkingfast
+blobs|blobhyperthinkfast|blobhyperthinkfast
+blobs|blobthumbsdown|blobthumbsdown
+blobs|blobnerd|blobnerd
+blobs|blobdoubtful|blobdoubtful
+blobs|blobdrool|blobdrool
+blobs|blobgiggle|blobgiggle
+blobs|blobshh|blobshh
+blobs|blobsneezing|blobsneezing
+blobs|blobthonkang|blobthonkang
+blobs|ablobrage|ablobrage
+blobs|ablobmeltsoblove|ablobmeltsoblove
+blobs|ablobderpyhappy|ablobderpyhappy
+blobs|ablobderpy|ablobderpy
+blobs|abongoblob|abongoblob
+blobs|adontfeelsoblob|adontfeelsoblob
+blobs|blobunamused|blobunamused
+blobs|ablobwob|ablobwob
+blobs|ablobblewobble|ablobblewobble
+blobs|ablobdrool|ablobdrool
+blobs|ablobgoodnight|ablobgoodnight
+blobs|ablobgoodnightreverse|ablobgoodnightreverse
+blobs|ablobheadshake|ablobheadshake
+blobs|blobokhand|blobokhand
+blobs|blobcouple|blobcouple
+blobs|blobowo2|blobowo2
+blobs|blobinlove|blobinlove
+blobs|blobenjoy|blobenjoy
+blobs|bloblamp|bloblamp
+blobs|abloblamp|abloblamp
+blobs|blobmeltsoblove|blobmeltsoblove
+blobs|ablobcouple|ablobcouple
+blobs|blobsecret|blobsecret
+blobs|ablobsmilehappy|ablobsmilehappy
+blobs|blobfingerguns|blobfingerguns
+blobs|blobembarrassed2|blobembarrassed2
+blobs|athinkingwithblobs|athinkingwithblobs
+blobs|blobhug2|blobhug2
+blobs|blobfingerscrossed|blobfingerscrossed
+blobs|blob3c|blob3c
+blobs|blobno|blobno
+blobs|blobyes|blobyes
+blobs|blobpain|blobpain
+blobs|bloboohcry|bloboohcry
+blobs|ablobdundundun|ablobdundundun
+blobs|blobstare|blobstare
+blobs|ablobcaramelldansen|ablobcaramelldansen
+blobs|ablobhop|ablobhop
+blobs|ablobmelt|ablobmelt
+blobs|ablobtoiletflush|ablobtoiletflush
+blobs|ablobwhee|ablobwhee
+blobs|ablobzerogravity|ablobzerogravity
+blobs|amegablobsweats|amegablobsweats
+blobs|blobconfounded|blobconfounded
+blobs|blobconfused|blobconfused
+blobs|blobexpressionless|blobexpressionless
+blobs|blobhushed|blobhushed
+blobs|blobpeek|blobpeek
+blobs|blobsadrain|blobsadrain
+blobs|blobshrug|blobshrug
+blobs|blobwave|blobwave
+blobs|blobwavereverse|blobwavereverse
+blobs|ablobsadrain|ablobsadrain
+blobs|blobsadpats|blobsadpats
+blobs|ablobsadpats|ablobsadpats
+blobs|ablobpainpats|ablobpainpats
+blobs|blobpainpats|blobpainpats
+blobs|blobgoodnightreverse|blobgoodnightreverse
+blobs|blobgoodnight|blobgoodnight
+blobs|blobgoodmorning|blobgoodmorning
+blobs|blobrageangry|blobrageangry
+blobs|blobconcerned|blobconcerned
+blobs|ablobsad|ablobsad
+blobs|ablobenjoyrain|ablobenjoyrain
+blobs|ablobsunglasses|ablobsunglasses
+blobs|ablobtonguewink|ablobtonguewink
+blobs|ablobsigh|ablobsigh
+blobs|ablobwink|ablobwink
+blobs|ablobgrin|ablobgrin
+blobs|ablobsmile|ablobsmile
+blobs|ablobnervous|ablobnervous
+blobs|ablobangel|ablobangel
+blobs|ablobnogood|ablobnogood
+blobs|ablobrollingeyes|ablobrollingeyes
+blobs|ablobsweating|ablobsweating
+blobs|ablobscream|ablobscream
+blobs|ablobgrimace|ablobgrimace
+blobs|ablobunamused|ablobunamused
+blobs|ablobcry|ablobcry
+blobs|ablobdizzy|ablobdizzy
+blobs|ablobsleep|ablobsleep
+blobs|ablobweary|ablobweary
+blobs|ablobflushed|ablobflushed
+blobs|ablobwoahsnow|ablobwoahsnow
+blobs|ablobwoah|ablobwoah
+blobs|ablobhungry|ablobhungry
+blobs|ablobmaracas|ablobmaracas
+blobs|ablobsplosion|ablobsplosion
+blobs|ablobraisehand|ablobraisehand
+blobs|ablobdancer|ablobdancer
+blobs|ablobonfire|ablobonfire
+blobs|ablobblastoff|ablobblastoff
+blobs|ajakeblob|ajakeblob
+blobs|ablobgift|ablobgift
+blobs|ablobjoin|ablobjoin
+blobs|ablobleave|ablobleave
+blobs|ablobcouncil|ablobcouncil
+blobs|ablobcolorshift|ablobcolorshift
+blobs|ablobhydraulicpress|ablobhydraulicpress
+blobs|agooglethumbsup|agooglethumbsup
+blobs|agooglecat|agooglecat
+blobs|agooglecake|agooglecake
+blobs|agooglethumbsdown|agooglethumbsdown
+blobs|ablobmelting|ablobmelting
+blobs|ablobwobroll|ablobwobroll
+blobs|blob0w0|blob0w0
+blobs|ablobwobwork|ablobwobwork
+blobs|ablobsleepy|ablobsleepy
+blobs|blobnomcookie|blobnomcookie
+blobs|ablobnomcookie|ablobnomcookie
+blobs|ablobpropeller|ablobpropeller
+blobs|ablobenjoy|ablobenjoy
+blobs|ablobenjoysnow|ablobenjoysnow
+blobs|ablobstare|ablobstare
+blobs|blobfrowning|blobfrowning
+blobs|blobhug|blobhug
+blobs|blobhearteyes|blobhearteyes
+blobs|blobsmirk|blobsmirk
+blobs|blobfearful|blobfearful
+blobs|blobcheerful2|blobcheerful2
+blobs|blobpanic|blobpanic
+blobs|blobbowing|blobbowing
+blobs|blobcry|blobcry
+blobs|blobsmilehappyeyes|blobsmilehappyeyes
+blobs|blobtongue|blobtongue
+blobs|blobangry|blobangry
+blobs|blobsmile|blobsmile
+blobs|blobupset|blobupset
+blobs|blobjoy|blobjoy
+blobs|blobcheeky|blobcheeky
+blobs|blobfrowningbig|blobfrowningbig
+blobs|blobfrown|blobfrown
+blobs|blobopenmouth|blobopenmouth
+blobs|blobnervous|blobnervous
+blobs|blobyum|blobyum
+blobs|blobcheerful|blobcheerful
+blobs|blobrofl|blobrofl
+blobs|blobsmiley|blobsmiley
+blobs|blobwink|blobwink
+blobs|blobupsidedown|blobupsidedown
+blobs|blobsmilesweat2|blobsmilesweat2
+blobs|blobugh|blobugh
+blobs|blobangel|blobangel
+blobs|blobtonguewink|blobtonguewink
+blobs|blobsmilehappy|blobsmilehappy
+blobs|blobgrin|blobgrin
+blobs|blobnogood|blobnogood
+blobs|blobpray|blobpray
+blobs|blobrollingeyes|blobrollingeyes
+blobs|blobneutral|blobneutral
+blobs|blobscream|blobscream
+blobs|blobgrimace|blobgrimace
+blobs|blobtriumph|blobtriumph
+blobs|blobpensive|blobpensive
+blobs|blobdetective|blobdetective
+blobs|blobsunglasses|blobsunglasses
+blobs|blobcool|blobcool
+blobs|blobok|blobok
+blobs|blobsleeping|blobsleeping
+blobs|blobsmilesweat|blobsmilesweat
+blobs|blobtired|blobtired
+blobs|blobweary|blobweary
+blobs|blobvomiting|blobvomiting
+blobs|blobdizzy|blobdizzy
+blobs|ablobpanic2|ablobpanic2
+blobs|agoogleturtle|agoogleturtle
+blobs|agoogletada|agoogletada
+blobs|agooglerainbowheart|agooglerainbowheart
+blobs|agoogleclap|agoogleclap
+blobs|agooglebrokenheart|agooglebrokenheart
+blobs|agooglebee|agooglebee
+blobs|agoogle100|agoogle100
+blobs|blobyikes|blobyikes
+blobs|blobnwn|blobnwn
+blobs|blobreachsob|blobreachsob
+blobs|bloboverheated|bloboverheated
+blobs|blobsmirk2|blobsmirk2
+blobs|blobbroken|blobbroken
+blobs|blobimfine|blobimfine
+blobs|blobfreezing|blobfreezing
+blobs|blobunsure|blobunsure
+blobs|blobreachdrool|blobreachdrool
+blobs|blobsick|blobsick
+blobs|blobwoozy|blobwoozy
+blobs|blobstarstruck|blobstarstruck
+blobs|blobxd|blobxd
+blobs|blobpensivepray|blobpensivepray
+blobs|blobflushed|blobflushed
+blobs|blobpout2|blobpout2
+blobs|blobglarepolice|blobglarepolice
+blobs|blobfacemask|blobfacemask
+blobs|blobrelieved|blobrelieved
+blobs|blobnauseated|blobnauseated
+blobs|blobnervouspleading|blobnervouspleading
+blobs|blobnomouth|blobnomouth
+blobs|blobsleepless|blobsleepless
+blobs|blobpout|blobpout
+blobs|blobsurprised|blobsurprised
+blobs|blobbandage|blobbandage
+blobs|blobthanks|blobthanks
+blobs|blobtilt|blobtilt
+blobs|blobzippermouth|blobzippermouth
+blobs|blobbored|blobbored
+blobs|blobmindblown|blobmindblown
+blobs|blobkissblush|blobkissblush
+blobs|blobthinkingcool|blobthinkingcool
+blobs|blobthinkingsmirk|blobthinkingsmirk
+blobs|blobteefs|blobteefs
+blobs|blobthump|blobthump
+blobs|blobpleading|blobpleading
+blobs|blobpan|blobpan
+blobs|blobworried|blobworried
+blobs|blobsobglasses|blobsobglasses
+blobs|blobmoustache|blobmoustache
+blobs|blobthinksmart|blobthinksmart
+blobs|blobmaracas|blobmaracas
+blobs|blobtorch|blobtorch
+blobs|blobonfire|blobonfire
+blobs|blobdisapproval|blobdisapproval
+blobs|blobsplosion|blobsplosion
+blobs|blobhuh|blobhuh
+blobs|blobgoodmorningreverse|blobgoodmorningreverse
+blobs|blobpopsicle|blobpopsicle
+blobs|blobpin|blobpin
+blobs|blobidea|blobidea
+blobs|blobnostar|blobnostar
+blobs|blobglassesdown|blobglassesdown
+blobs|blobnervous2|blobnervous2
+blobs|blobnomchocolate|blobnomchocolate
+blobs|blobsquee|blobsquee
+blobs|ablobbathtub|ablobbathtub
+blobs|blobdisguise|blobdisguise
+blobs|blobpoll|blobpoll
+blobs|blobeyesup|blobeyesup
+blobs|blobeyesdown|blobeyesdown
+blobs|blobmlem|blobmlem
+blobs|blobkiss|blobkiss
+blobs|blobfistbumpr|blobfistbumpR
+blobs|blobfistbumpl|blobfistbumpL
+blobs|ablobslide|ablobslide
+blobs|blobdancer|blobdancer
+blobs|blobhighfive|blobhighfive
+blobs|blobnostar2|blobnostar2
+blobs|blobnomchristmas|blobnomchristmas
+blobs|blobtriumph2|blobtriumph2
+blobs|ablobtipping|ablobtipping
+blobs|blobyawn|blobyawn
+blobs|blobawkward|blobawkward
+blobs|blobthis|blobthis
+blobs|blobaviator|blobaviator
+blobs|blobstudent|blobstudent
+blobs|blobpumpkin|blobpumpkin
+blobs|blobeagle|blobeagle
+blobs|rickblob|rickblob
+blobs|superblob|superblob
+blobs|blobsanta|blobsanta
+blobs|bloboutage|bloboutage
+blobs|blobfirefighter|blobfirefighter
+blobs|blobjam|blobjam
+blobs|blobhypesquad|blobhypesquad
+blobs|rainblob|rainblob
+blobs|ablobpumpkin|ablobpumpkin
+blobs|blobthief|blobthief
+blobs|blobgift|blobgift
+blobs|ablobdevil|ablobdevil
+blobs|blobdevilsmile|blobdevilsmile
+blobs|blobpatrol|blobpatrol
+blobs|nikoblob|nikoblob
+blobs|blobross|blobross
+blobs|blobninja|blobninja
+blobs|nellyblob|nellyblob
+blobs|pusheenblob|pusheenblob
+blobs|kirbyblob|kirbyblob
+blobs|blobmail|blobmail
+blobs|blobwitch|blobwitch
+blobs|blobbot|blobbot
+blobs|blobcouncil|blobcouncil
+blobs|blobhero|blobhero
+blobs|blobcowboy|blobcowboy
+blobs|gentleblob|gentleblob
+blobs|pikablob|pikablob
+blobs|blobdevil|blobdevil
+blobs|blobpirate|blobpirate
+blobs|blobspam|blobspam
+blobs|blobartist|blobartist
+blobs|blobpoliceangery|blobpoliceangery
+blobs|blobworker|blobworker
+blobs|blobgamer|blobgamer
+blobs|bloboro|bloboro
+blobs|blobdoctor|blobdoctor
+blobs|wumpusblob|wumpusblob
+blobs|jakeblob|jakeblob
+blobs|blobwizard|blobwizard
+blobs|blobcamera|blobcamera
+blobs|blobnitro|blobnitro
+blobs|blobboost|blobboost
+blobs|blobwooloo|blobwooloo
+blobs|blobnomglobal1|blobnomglobal1
+blobs|blobnomglobal2|blobnomglobal2
+blobs|blobnomglobal3|blobnomglobal3
+blobs|blobscarf|blobscarf
+blobs|googlefox|googlefox
+blobs|googlescorpion|googlescorpion
+blobs|googlewhale|googlewhale
+blobs|googlerat|googlerat
+blobs|googleoctopus|googleoctopus
+blobs|pandablob|pandablob
+blobs|googlerabbit|googlerabbit
+blobs|googlegun|googlegun
+blobs|googleturtle|googleturtle
+blobs|googlesnake|googlesnake
+blobs|googlepenguin|googlepenguin
+blobs|googleghost|googleghost
+blobs|googlefire|googlefire
+blobs|googledog|googledog
+blobs|googlebee|googlebee
+blobs|googlecrab|googlecrab
+blobs|reindeerblob|reindeerblob
+blobs|ferretblob|ferretblob
+blobs|doggoblob|doggoblob
+blobs|blobcat|blobcat
+blobs|blobgoat|blobgoat
+blobs|googlemusclel|googlemuscleL
+blobs|googlesheep|googlesheep
+blobs|agooglemonkey|agooglemonkey
+blobs|agoogleoctopus|agoogleoctopus
+blobs|googlepig|googlepig
+blobs|googlegoat|googlegoat
+blobs|googleicecream|googleicecream
+blobs|googlesnail|googlesnail
+blobs|googleduck|googleduck
+blobs|googledove|googledove
+blobs|googlekoala|googlekoala
+blobs|googlecow|googlecow
+blobs|blobnook|blobnook
+blobs|googlesquirrel|googlesquirrel
+blobs|blobfrog|blobfrog
+blobs|googlelion|googlelion
+blobs|blobblackcat|blobblackcat
+blobs|googlepizza|googlepizza
+blobs|agooglebell|agooglebell
+blobs|googlepanda|googlepanda
+blobs|googlechicken|googlechicken
+blobs|googlemuscler|googlemuscleR
+blobs|googlechick|googlechick
+blobs|agooglesun|agooglesun
+blobs|agooglesnail|agooglesnail
+blobs|googlebear|googlebear
+blobs|googlemouse|googlemouse
+blobs|agooglebomb|agooglebomb
+blobs|googleblueheart|googleblueheart
+blobs|googlecake|googlecake
+blobs|agooglewine|agooglewine
+blobs|agooglecheers|agooglecheers
+blobs|agooglepoop|agooglepoop
+blobs|googlecat|googlecat
+blobs|googlecatface|googlecatface
+blobs|googlecatheart|googlecatheart
+blobs|googlebird|googlebird
+blobs|agooglepeach|agooglepeach
+blobs|googleeagle|googleeagle
+chibi|angry_2|angry 咬你
+chibi|angry_3|angry 哈基鲸
+chibi|angry_4|angry 哈气
+chibi|angry_5|angry 大叫
+chibi|angry_6|angry 打你
+chibi|angry_7|angry 网络对线
+chibi|confused_8|confused 下头
+chibi|confused_9|confused 头追
+chibi|confused_10|confused 差不多得了
+chibi|confused_11|confused 晕晕
+chibi|confused_12|confused 鲸鱼思考
+chibi|daily_13|daily 书呆子
+chibi|daily_14|daily 双击鲸鱼
+chibi|daily_15|daily 吃瓜
+chibi|daily_16|daily 吃面包
+chibi|daily_17|daily 小喇叭
+chibi|daily_18|daily 小蛋糕
+chibi|daily_19|daily 按鲸鱼
+chibi|daily_20|daily 橘子
+chibi|daily_21|daily 盒子
+chibi|daily_22|daily 看报纸
+chibi|daily_23|daily 碎碎念
+chibi|daily_24|daily 舔嘴唇
+chibi|daily_25|daily 馋
+chibi|daily_26|daily 鲸猫
+chibi|daily_27|daily 鲸鱼鼬
+chibi|givemoney_28|givemoney 给我
+chibi|givemoney_29|givemoney 给我也整一个
+chibi|happy_30|happy 吐舌头
+chibi|happy_31|happy 喵
+chibi|happy_32|happy 扑
+chibi|happy_33|happy 捏脸
+chibi|happy_34|happy 舔舔
+chibi|happy_35|happy 跳跃
+chibi|happy_36|happy 酷
+chibi|happy_37|happy 鲸猫吐舌
+chibi|like_38|like 亲亲
+chibi|like_39|like 比心害羞
+chibi|like_40|like 波波波波
+chibi|like_41|like 给心心
+chibi|like_42|like 花花
+chibi|sad_43|sad 不要丢我
+chibi|sad_44|sad 哇哇
+chibi|sad_45|sad 哭哭
+chibi|sad_46|sad 哭哭鲸鱼
+chibi|sad_47|sad 大哭
+chibi|sad_48|sad 害怕
+chibi|sad_49|sad 搁浅
+chibi|sad_50|sad 趴着
+chibi|sad_51|sad 鲸猫哭哭
+chibi|shy_52|shy 害羞失语
+chibi|shy_53|shy 小黄本
+chibi|shy_54|shy 抱大腿
+chibi|shy_55|shy 抱抱猪猪
+chibi|shy_56|shy 摸摸头
+chibi|shy_57|shy 涩涩鲸鱼
+chibi|shy_58|shy 蹭蹭手
+chibi|shy_59|shy 颜文字卖萌
+chibi|sigh_60|sigh 洗掉了喵
+chibi|sleep_61|sleep 困鲸鱼
+chibi|sleep_62|sleep 晚安·亮
+chibi|sleep_63|sleep 晚安·暗
+chibi|sleep_64|sleep 被窝
+chibi|surprised_65|surprised 哇奥

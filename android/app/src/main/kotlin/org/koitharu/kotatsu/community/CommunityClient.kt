@@ -103,6 +103,7 @@ object CommunityPrefs {
 	}
 
 	suspend fun clearSession(context: Context) = withContext(Dispatchers.IO) {
+		if (CommunityAlertWorker.enabled(context)) CommunityAlertWorker.enable(context, false)
 		val store = SecretStore(context.applicationContext)
 		if (isLocalPreview(context)) store.set("community_preview", "{}") else store.set(ACCOUNT_KEY, null)
 		revision.value += 1

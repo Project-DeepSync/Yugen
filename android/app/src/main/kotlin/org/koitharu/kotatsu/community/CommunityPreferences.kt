@@ -176,7 +176,9 @@ internal fun ProfilePreferences(
 			}
 			prefs?.let { settings ->
 				fun update(key: String, flag: Boolean) { prefs = JSONObject(settings.toString()).put(key, flag) }
-				ProfileGroup("In-app notifications", R.drawable.ic_notification) {
+				ProfileGroup("Notifications", R.drawable.ic_notification) {
+					CommunityAlertSwitch()
+					HorizontalDivider(color = c.outlineVariant.copy(alpha = .4f))
 					ProfileSwitch("Replies to me", settings.optBoolean("replies"), enabled) { update("replies", it) }
 					HorizontalDivider(color = c.outlineVariant.copy(alpha = .4f))
 					ProfileSwitch("Mentions", settings.optBoolean("mentions"), enabled) { update("mentions", it) }
@@ -327,4 +329,36 @@ internal fun StarReview(workId: Long, userId: Long, title: String, close: () -> 
 		text = { Text("This also removes its replies.") }, confirmButton = {
 			TextButton(onClick = { confirm = false; act { fetch("forum/reviews/" + existing!!.getLong("id"), "DELETE"); close() } }) { Text("Delete") }
 		}, dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+}
+
+@Composable
+internal fun CommunityAlertSwitch() {
+	val context = LocalContext.current
+	var enabled by remember { mutableStateOf(CommunityAlertWorker.enabled(context)) }
+	var denied by remember { mutableStateOf(false) }
+	fun change(value: Boolean) {
+		CommunityAlertWorker.enable(context, value)
+		enabled = value
+		denied = false
+	}
+	val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+		if (it) change(true) else denied = true
+	}
+	androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+		enabled = CommunityAlertWorker.enabled(context)
+		denied = enabled && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+	}
+	ProfileSwitch("Phone notifications", enabled, true,
+		"Check for messages and Community alerts every 15 minutes. Android may delay checks.") {
+		when {
+			!it -> change(false)
+			androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() -> change(true)
+			android.os.Build.VERSION.SDK_INT >= 33 -> permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+			else -> denied = true
+		}
+	}
+	if (denied) TextButton({
+		context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+			.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+	}) { Text("Allow notifications in Android settings") }
 }

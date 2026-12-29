@@ -34,7 +34,7 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
             onClick = {
                 if (session.translating) session.clear()
                 else if (session.configured(true) && session.advanced) {
-                    pending = session.needsJapanese(session.savedScript(true), session.savedLayout(true)) to {
+                    pending = (!session.localOnly && session.needsJapanese(session.savedScript(true), session.savedLayout(true))) to {
                         session.startSaved(true); onStarted()
                     }
                 }
@@ -58,11 +58,20 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
     if (session.translating) QsActionRow(R.drawable.ic_visibility, "Show original", session.status) { session.clear() }
     else session.status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (dialog.isEmpty()) return
-    val translate = dialog == "Translate"
-    var script by remember { mutableStateOf(session.savedScript(translate)) }
-    var language by remember { mutableStateOf(session.savedLanguage(translate)) }
-    var advanced by remember { mutableStateOf(session.advanced) }
-    var readingLayout by remember { mutableStateOf(session.savedLayout(translate)) }
+    if (dialog == "Translate") {
+        ComicTranslationSheet(session, { dialog = "" }) { source, target, order, advanced, local ->
+            val start = {
+                session.run(source, target, true, order, advanced)
+                dialog = ""
+                onStarted()
+            }
+            if (advanced) pending = (!local && session.needsJapanese(source, order)) to start
+            else start()
+        }
+        return
+    }
+    var script by remember { mutableStateOf(session.savedScript(false)) }
+    var language by remember { mutableStateOf(session.savedLanguage(false)) }
     ModalBottomSheet(
         onDismissRequest = { dialog = "" },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(
@@ -71,55 +80,23 @@ internal fun PageAssistanceControls(onStarted: () -> Unit) {
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (translate) "Translate as you read" else "Read aloud", style = MaterialTheme.typography.headlineSmall)
-            if (translate) {
-                val colors = MaterialTheme.colorScheme
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Simple", "Advanced").forEachIndexed { index, name ->
-                        val chosen = advanced == (index == 1)
-                        Surface(onClick = { advanced = index == 1 }, modifier = Modifier.weight(1f),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-                            color = if (chosen) colors.primary else colors.surfaceContainerHigh) {
-                            Text(name, Modifier.padding(vertical = 13.dp), style = MaterialTheme.typography.titleSmall,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                }
-                Text(if (advanced) "LemonMTL · On-device text and bubble detection, OCR and cleanup. Up to 38 MB on first use. Auto assumes Japanese manga or Korean webtoons. Choose the page language for other scripts."
-                    else "Quick translation with text overlays.",
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-            org.koitharu.kotatsu.reader.ui.RecognitionPicker(translate, advanced = translate && advanced)
-            if (translate) {
-                LanguageChoice("Page language", script, listOf("auto" to if (advanced) "Japanese manga / Korean webtoon" else "Detect automatically (all languages)") + NovelTranslationLanguages.all) { script = it }
-                LanguageChoice("Translate into", language, NovelTranslationLanguages.all) { language = it }
-                LanguageChoice("Comic reading order", readingLayout, listOf(
-                    "auto" to "Detect automatically",
-                    "rtl" to "Manga page · right to left",
-                    "ltr" to "Page · left to right",
-                    "webtoon" to "Webtoon · top to bottom",
-                )) { readingLayout = it }
-            } else {
-                LanguageChoice("Page language", script, listOf("auto" to "Detect automatically") + NovelTranslationLanguages.all) { script = it }
-                LanguageChoice("Voice language", language, NovelTranslationLanguages.all) { language = it }
-                var advance by org.koitharu.kotatsu.settings.compose.rememberBooleanPref(
-                    org.koitharu.kotatsu.core.prefs.AppSettings.KEY_COMIC_TTS_AUTO_ADVANCE, false)
-                QsToggleRow(icon = R.drawable.ic_voice_over, title = "Auto-advance",
-                    subtitle = "Off follows your scrolling. On scrolls or turns pages after speech.",
-                    checked = advance, onCheckedChange = { advance = it })
-            }
+            Text("Read aloud", style = MaterialTheme.typography.headlineSmall)
+            org.koitharu.kotatsu.reader.ui.RecognitionPicker(false)
+            LanguageChoice("Page language", script, listOf("auto" to "Detect automatically") + NovelTranslationLanguages.all) { script = it }
+            LanguageChoice("Voice language", language, NovelTranslationLanguages.all) { language = it }
+            var advance by org.koitharu.kotatsu.settings.compose.rememberBooleanPref(
+                org.koitharu.kotatsu.core.prefs.AppSettings.KEY_COMIC_TTS_AUTO_ADVANCE, false)
+            QsToggleRow(icon = R.drawable.ic_voice_over, title = "Auto-advance",
+                subtitle = "Off follows your scrolling. On scrolls or turns pages after speech.",
+                checked = advance, onCheckedChange = { advance = it })
             QsBannerCard(
-                icon = if (translate) R.drawable.ic_language else R.drawable.ic_voice_over,
-                title = if (translate) "Start translating" else "Read aloud",
-                subtitle = if (translate) "Use the selected recognition settings" else "Use device speech engine",
+                icon = R.drawable.ic_voice_over,
+                title = "Read aloud",
+                subtitle = "Use device speech engine",
                 onClick = {
-                    val start = {
-                        session.run(script, language, translate, readingLayout, advanced)
-                        dialog = ""
-                        onStarted()
-                    }
-                    if (translate && advanced) pending = session.needsJapanese(script, readingLayout) to start
-                    else start()
+                    session.run(script, language, false, session.savedLayout(false))
+                    dialog = ""
+                    onStarted()
                 },
             )
             Spacer(Modifier.height(12.dp))

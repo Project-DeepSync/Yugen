@@ -78,6 +78,11 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     fun savedScript(t: Boolean) = prefs.getString("script_$t", prefs.getString("script","auto")) ?: "auto"
     fun savedLanguage(t: Boolean) = prefs.getString("language_$t", prefs.getString("language","en")) ?: "en"
     fun savedLayout(t: Boolean) = prefs.getString("layout_$t", prefs.getString("layout","auto")) ?: "auto"
+    val selectedEngine get() = ComicEngine.entries.find { it.name == prefs.getString("comic_engine", null) }
+    val quality get() = ScanQuality.entries.find { it.name == prefs.getString("comic_scan", null) } ?: ScanQuality.BALANCED
+    val localOnly get() = prefs.getBoolean("comic_ml", false)
+    val fontName get() = prefs.getString("comic_font", "Bold") ?: "Bold"
+
     fun needsJapanese(source: String, layout: String) =
         source == "ja" || source == "auto" && !activity.speechWebtoon && layout != "webtoon"
 
@@ -94,6 +99,9 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             prefs.edit().putBoolean("lemon_advanced", advanced).apply()
         }
         val lemon = translate && useAdvanced
+        val engine = if (translate) selectedEngine else null
+        val mlOnly = translate && localOnly
+        val scanQuality = if (translate) quality else ScanQuality.FAST
         translating = translate
         active = true
         status = "Reading text…"
@@ -101,7 +109,10 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             var cleanup: LemonInpaint? = null
             var localPipeline: LemonReader? = null
             try {
-                val provider = ReaderVision.load(activity, translate)
+                val provider = if (engine == null || engine == ComicEngine.AI) ReaderVision.load(activity, translate) else null
+                if (engine == ComicEngine.AI && provider == null) throw VisionFailure("Choose a model in Translate settings")
+                val translator = engine?.let { ComicTranslator.load(activity, it) }
+                val lettering = withContext(Dispatchers.IO) { comicTypeface(activity, fontName) }
                 val vision = if (lemon) null else provider
                 val inpaint = if (lemon) {
                     status = "Preparing LemonMTL cleanup…"
@@ -116,7 +127,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                 cleanup = inpaint
                 val japanese = needsJapanese(source, layout)
                 val detector = if (lemon) try {
-                    LemonReader.prepare(activity.noBackupFilesDir, client, japanese) { status = it }
+                    LemonReader.prepare(activity.noBackupFilesDir, client, japanese && !mlOnly) { status = it }
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) {
                     clear()
@@ -134,11 +145,11 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                 val localOcr = source != "auto" && source.substringBefore('-') in setOf("en", "es", "fr", "de", "it", "pt", "nl", "tr", "id", "ms", "vi", "pl", "ro", "sv", "cs", "da", "fi", "no", "hu", "hr", "sk", "sl", "et", "lv", "lt", "mt", "is", "sq", "sw", "uz", "az", "ca", "eu", "gl", "af", "zu", "cy", "ga", "mi", "sq", "ja", "zh", "ko", "hi")
                 val reader = if (localOcr) recognizer(source.substringBefore('-')) else null
                 val extraReader = when {
-                    lemon && !localOcr -> recognizer(if (japanese) "ja" else if (source == "auto") "ko" else source)
+                    (lemon || mlOnly || translator != null) && !localOcr -> recognizer(if (japanese) "ja" else if (source == "auto") "ko" else source)
                     localOcr -> null
                     !translate -> recognizer((if (source == "auto") target else source).substringBefore('-'))
                     source != "auto" -> null
-                    translate && activity.speechWebtoon -> recognizer("ko")
+                    translate -> recognizer(if (japanese) "ja" else "ko")
                     else -> null
                 }
                 val cache = android.util.LruCache<Band, List<Bubble>>(if (lemon) 5 else 24)
@@ -178,6 +189,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                         val speechJobs = mutableListOf<Job>()
                         val lines = mutableListOf<Triple<Band, Float, Float>>()
                         val preload = mutableListOf<() -> Unit>()
+                        var advancedAhead: Band? = null
                         for ((v, id) in visible) {
                             val area = Rect()
                             val offscreen = !v.getLocalVisibleRect(area)
@@ -193,8 +205,13 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                             val last = if (webScroll && !offscreen) minOf((height - 1) / step, lastVisible + 1) else lastVisible
                             for (row in start.y.toInt().coerceAtLeast(0)/step..last) {
                                 val ahead = offscreen || row > lastVisible
-                                if (ahead && (lemon || preload.size >= 3)) continue
                                 val band = Band(id, row, width, height)
+                                if (ahead && lemon) {
+                                    // Keep one warm band, including when the following panel is another image.
+                                    // Never make speculative calls to a metered translator.
+                                    if (provider != null || translator != null || advancedAhead != null) continue
+                                    advancedAhead = band
+                                } else if (ahead && (translator != null || preload.size >= 3)) continue
                                 seen.add(band)
                                 if (attached[band]?.first === v) continue
                                 if (!translate && !ahead) {
@@ -212,7 +229,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                     try {
                                         var bubbles = cache.get(band) ?: if (translate && !lemon && vision == null) loadPageBand(v, band, source, target) else null
                                         if (bubbles == null) {
-                                            status = "Reading text…"
+                                            if (!ahead) status = "Reading text…"
                                             val image = render(v, slice)
                                             if (pages[v] != id) { image.recycle(); return }
                                             val sx = width.toFloat() / image.width
@@ -231,7 +248,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                                             }
                                                     when {
                                                         vision == null && !translate -> onDevice()
-                                                        vision == null -> recognizePanel(image, reader, extraReader, false, sx, sy, slice, top, step, detector)
+                                                        vision == null -> recognizePanel(image, reader, extraReader, false, sx, sy, slice, top, step, detector, scanQuality, mlOnly || translator != null)
                                                         translate -> fromModel()
                                                         else -> {
                                                             val result = visionSlot.withPermit {
@@ -288,7 +305,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                                             check(intersect(0f, 0f, image.width.toFloat(), image.height.toFloat()))
                                                         }
                                                     }
-                                                    status = "Cleaning and translating…"
+                                                    if (!ahead) status = "Cleaning and translating…"
                                                     val lines = raw.map { it.text }
                                                     val requests = kotlinx.coroutines.sync.Semaphore(2)
                                                     val (patches, translated) = coroutineScope {
@@ -297,7 +314,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                                             provider.translateSegments(lines, source, target)
                                                         } else lines.chunked(12).map { chunk ->
                                                             async {
-                                                                val (text, detectedCode) = requests.withPermit { translateLines(chunk, target, source, retryCjk = true) }
+                                                                val (text, detectedCode) = requests.withPermit { translator?.translate(chunk, target, source) ?: translateLines(chunk, target, source, retryCjk = true) }
                                                                 detectedCode?.let { detectedLanguage = org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages.nameOf(it) }
                                                                 text
                                                             }
@@ -305,15 +322,17 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                                         repair.await() to output
                                                     }
                                                     check(translated.size == raw.size)
-                                                    raw.mapIndexed { i, bubble ->
+                                                    raw.mapIndexedNotNull { i, bubble ->
+                                                        val replacement = translated[i].trim()
+                                                        if (replacement.isBlank() || replacement == bubble.text.trim()) return@mapIndexedNotNull null
                                                         val a = areas[i]
                                                         bubble.copy(area = RectF(a.left*sx, slice.top+a.top*sy, a.right*sx, slice.top+a.bottom*sy),
-                                                            text = translated[i], paper = if (patches[i].width == 1) Color.WHITE else bubble.paper, clean = patches[i])
+                                                            text = replacement, paper = if (patches[i].width == 1) Color.WHITE else interiorPaper(image, a), clean = patches[i])
                                                     }
                                                 } else if (translate && vision == null && raw.isNotEmpty()) {
                                                     status = "Translating…"
                                                     raw.chunked(12).flatMap { group ->
-                                                        val result = translateLines(group.map { it.text }, target, source)
+                                                        val result = translator?.translate(group.map { it.text }, target, source) ?: translateLines(group.map { it.text }, target, source)
                                                         detectedLanguage = result.second?.let(org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages::nameOf)
                                                         group.mapIndexed { i, item -> item.copy(text = result.first[i]) }
                                                     }
@@ -324,25 +343,39 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                         }
                                         cache.put(band, bubbles)
                                         if (translate && pages[v] == id && v.isShown) {
-                                            val layer = Letters(v, id, bubbles)
+                                            val layer = Letters(v, id, bubbles, lettering)
                                             layer.setBounds(0, 0, v.width, v.height)
                                             v.overlay.add(layer)
                                             attached.remove(band)?.let { (old, d) -> old.overlay.remove(d); layers.remove(old to d) }
                                             attached[band] = v to layer
                                             layers.add(v to layer)
-                                            status = if (bubbles.isEmpty()) "No text in this panel" else "Translating as you read"
+                                            if (!ahead) status = if (bubbles.isEmpty()) "No text in this panel" else "Translating as you read"
                                         }
                                     } catch (e: CancellationException) { throw e }
                                     catch (e: Exception) {
-                                        if ((lemon || vision != null) && translate) {
+                                        if (ahead && lemon) {
+                                            // Retry once it is actually visible.
+                                            retryAfter[band] = -1L
+                                            return
+                                        }
+                                        if ((lemon || vision != null || translator != null) && translate) {
                                             // A bad preload must never cancel other pages or loop through paid retries.
                                             retryAfter[band] = Long.MAX_VALUE
-                                            status = (if (lemon && e !is VisionFailure) "Advanced translation failed" else visionFailureReason(e)) + ". Restart Translate to retry."
+                                            status = (when {
+                                                e is VisionFailure -> e.reason
+                                                translator != null -> "${translator.engine.title} translation failed"
+                                                lemon -> "Advanced translation failed"
+                                                else -> visionFailureReason(e)
+                                            }) + ". Restart Translate to retry."
                                             return
                                         }
                                         status = "Could not read this panel. Check the script or connection."
                                         if (translate) retryAfter[band] = android.os.SystemClock.elapsedRealtime() + 1800 else if (!ahead) failed = true
                                     }
+                                }
+                                if (retryAfter[band] == -1L) {
+                                    if (ahead) continue
+                                    retryAfter.remove(band)
                                 }
                                 val prior = running[band]?.takeIf { it.isActive }
                                 if (prior != null) {
@@ -360,7 +393,9 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                 }
                             }
                         }
-                        preload.forEach { it() }
+                        if (!lemon || running.none { (band, task) -> band in seen && task.isActive }) {
+                            preload.forEach { it() }
+                        }
                         for (key in running.keys.toList()) {
                             if (key !in seen) running.remove(key)?.cancel()
                             else if (running[key]?.isCompleted == true) running.remove(key)
@@ -462,9 +497,9 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                 } finally { reader?.close(); extraReader?.close() }
                 if (!translate) clear()
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
+            catch (e: Exception) {
                 clear()
-                status = "Check the selected script, voice or translation connection."
+                status = (e as? VisionFailure)?.reason ?: "Check the selected script, voice or translation connection."
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) {
                     localPipeline?.close()
@@ -493,6 +528,19 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         }
     }
 
+    // Detector bounds often include the frame. Sample the panel behind the letters,
+    // since the surrounding artwork may be the opposite colour.
+    private fun interiorPaper(bitmap: Bitmap, area: RectF): Int {
+        val samples = IntArray(81)
+        for (i in samples.indices) {
+            val x = (area.left + (1 + i % 9) * area.width() / 10).toInt().coerceIn(0, bitmap.width - 1)
+            val y = (area.top + (1 + i / 9) * area.height() / 10).toInt().coerceIn(0, bitmap.height - 1)
+            samples[i] = Color.green(bitmap.getPixel(x, y))
+        }
+        samples.sort()
+        return if (samples[40] >= 128) Color.WHITE else Color.BLACK
+    }
+
     private fun surround(bitmap: Bitmap, r: Rect): Int {
         fun pixel(x: Int, y: Int) = bitmap.getPixel(x.coerceIn(0, bitmap.width-1), y.coerceIn(0, bitmap.height-1))
         val samples = (1..5).flatMap { i ->
@@ -505,7 +553,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun savePageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String, bubbles: List<Bubble>) = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "horizontal4|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "horizontal5|$selectedEngine|$quality|$localOnly|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val folder = java.io.File(activity.cacheDir, "reader-lettering").apply { mkdirs() }
         val file = java.io.File(folder, "$name.json")
@@ -519,7 +567,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private suspend fun loadPageBand(view: SubsamplingScaleImageView, band: Band, source: String, target: String): List<Bubble>? = withContext(Dispatchers.IO) {
         val uri = images[view]?.uri?.toString().orEmpty()
-        val key = "horizontal4|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
+        val key = "horizontal5|$selectedEngine|$quality|$localOnly|$readingLayout|$uri|${band.id}|${band.row}|$source|$target"
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = java.io.File(java.io.File(activity.cacheDir, "reader-lettering"), "$name.json")
         if (!file.isFile) return@withContext null
@@ -533,6 +581,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     }
 
     private fun recognizer(source: String) = when (source) {
+        "hi" -> TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
         "ja" -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
         "ko" -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
         "zh" -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
@@ -628,6 +677,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         image: Bitmap, local: com.google.mlkit.vision.text.TextRecognizer?,
         supplement: com.google.mlkit.vision.text.TextRecognizer?, speech: Boolean,
         sx: Float, sy: Float, slice: Rect, top: Int, step: Int, pipeline: LemonReader? = null,
+        quality: ScanQuality = ScanQuality.FAST, deviceOnly: Boolean = false,
     ): List<Bubble> {
         val results = mutableListOf<Bubble>()
         fun add(rect: RectF, text: String) {
@@ -642,15 +692,16 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             val paper = if (speech) 0 else surround(image, Rect(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt()))
             results.add(Bubble(box, text, paper))
         }
-        suspend fun scan(engine: com.google.mlkit.vision.text.TextRecognizer, angle: Float) {
-            val matrix = Matrix().apply { setRotate(angle) }
+        suspend fun scan(engine: com.google.mlkit.vision.text.TextRecognizer, angle: Float, scale: Float = 1f) {
+            val transform = Matrix().apply { setScale(scale, scale); postRotate(angle) }
+            val matrix = Matrix(transform)
             val bounds = RectF(0f, 0f, image.width.toFloat(), image.height.toFloat())
             matrix.mapRect(bounds)
             matrix.postTranslate(-bounds.left, -bounds.top)
             val inverse = Matrix()
             matrix.invert(inverse)
-            val input = if (angle == 0f) image else withContext(Dispatchers.Default) {
-                Bitmap.createBitmap(image, 0, 0, image.width, image.height, Matrix().apply { setRotate(angle) }, true)
+            val input = if (angle == 0f && scale == 1f) image else withContext(Dispatchers.Default) {
+                Bitmap.createBitmap(image, 0, 0, image.width, image.height, transform, true)
             }
             try {
                 val task = CompletableDeferred<com.google.mlkit.vision.text.Text>()
@@ -673,6 +724,15 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         if (engine != null) {
             try {
                 scan(engine, 0f)
+                if (!speech && quality != ScanQuality.FAST) {
+                    val maxSide = maxOf(image.width, image.height)
+                    val zoom = minOf(if (quality == ScanQuality.CAREFUL) 1.75f else 1.3f, 2800f / maxSide)
+                    if (zoom > 1f) scan(engine, 0f, zoom)
+                    if (quality == ScanQuality.CAREFUL) {
+                        scan(engine, 12f)
+                        scan(engine, -12f)
+                    }
+                }
                 if (speech && results.size <= 3) {
                     scan(engine, 14f)
                     if (results.isEmpty()) scan(engine, -14f)
@@ -689,8 +749,8 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             pipeline.read(image, local).forEach { (box, words) -> add(box, words) }
             return results
         }
-        val confident = if (speech) results.any { it.text.count(Char::isLetter) >= 3 } else results.any { hangul.containsMatchIn(it.text) }
-        if (local == null && !confident) {
+        val confident = if (speech) results.any { it.text.count(Char::isLetter) >= 3 } else results.any { hangul.containsMatchIn(it.text) || it.text.any(::isJapaneseCharacter) }
+        if (!deviceOnly && local == null && !confident) {
             val fallback = try {
                 withTimeoutOrNull(3500L) { PageLens.read(image) }.orEmpty()
             } catch (e: CancellationException) { throw e }
@@ -736,7 +796,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
         }
     }
 
-    private class Letters(val view: SubsamplingScaleImageView, val page: Long, val labels: List<Bubble>) : Drawable() {
+    private class Letters(val view: SubsamplingScaleImageView, val page: Long, val labels: List<Bubble>, val lettering: Typeface) : Drawable() {
         private val paper = Paint().apply { color = Color.WHITE }
         private data class Patch(val area: RectF, val layout: StaticLayout, val color: Int, val clean: Bitmap? = null)
         private var patches = emptyList<Patch>()
@@ -757,11 +817,12 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                 val original = RectF(box.left*scale,box.top*scale,box.right*scale,box.bottom*scale)
                 val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = if (androidx.core.graphics.ColorUtils.calculateLuminance(ground) > .38) Color.BLACK else Color.WHITE
-                    typeface = Typeface.DEFAULT_BOLD
+                    typeface = lettering
                     textSize = 13f*unit
                 }
                 if (clean != null) {
-                    val inner = (original.width() * .96f).toInt().coerceAtLeast(1)
+                    val padding = if (clean.width == 1) .96f else .80f
+                    val inner = (original.width() * padding).toInt().coerceAtLeast(1)
                     val wordWidth = text.split(' ').filter { word -> word.length <= 12 && word.none(::isCjkGlyph) }
                         .maxOfOrNull { ink.measureText(it) } ?: 0f
                     fun fit(size: Float): StaticLayout {
@@ -776,7 +837,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                         .coerceAtLeast(1f) else 17f * unit
                     repeat(8) {
                         val mid = (high + low) / 2
-                        if (fit(mid).height <= original.height() * .96f) low = mid else high = mid
+                        if (fit(mid).height <= original.height() * padding) low = mid else high = mid
                     }
                     occupied.add(Patch(original, fit(low), ground, clean))
                     continue

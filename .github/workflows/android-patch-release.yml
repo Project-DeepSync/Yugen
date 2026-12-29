@@ -118,6 +118,8 @@ jobs:
         echo "versionName ${VERSION_NAME}, versionCode ${NEXT_CODE}"
 
     - name: Build Release APK
+      env:
+        KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY || secrets.KLIPY_PATCH_TEST_KEY }}
       run: |
         ./gradlew assembleRelease --no-daemon --stacktrace \
           -PRELEASE_STORE_FILE=../release.keystore \

@@ -225,8 +225,13 @@ internal fun CommunityHome(
 		load(0).invokeOnCompletion { refreshing = false }
 	}
 	LaunchedEffect(myId, reload, resume) {
-		if (header != null && myId > 0L) api("forum/notifications", "GET", null) {
-			header?.unread = it.optJSONArray("items").objects().count { n -> !n.isNull("seen") && n.optInt("seen") == 0 }
+		if (header != null && myId > 0L) {
+			suspend fun count(path: String, unread: (List<JSONObject>) -> Int) = try {
+				unread(context.communityRequest(path).rows())
+			} catch (e: kotlinx.coroutines.CancellationException) { throw e }
+			catch (_: Exception) { 0 }
+			header.unread = count("forum/notifications") { it.count { n -> n.optInt("seen") == 0 } } +
+				count("forum/profile/inbox") { it.unreadChats().sumOf { n -> n.optInt("unread") } }
 		}
 	}
 	val back = { screen = "feed"; open = null; reload++; Unit }
@@ -624,16 +629,19 @@ internal fun Alerts(api: Api, onBack: () -> Unit, me: Long, header: CommunityHea
 	BackHandler(onBack = onBack)
 	val context = LocalContext.current
 	var filter by remember { mutableStateOf("All") }
+	var messages by remember(me) { mutableStateOf(emptyList<JSONObject>()) }
 	var alerts by remember { mutableStateOf(emptyList<JSONObject>()) }
 	var following by remember { mutableStateOf(emptyList<JSONObject>()) }
 	var suggested by remember { mutableStateOf(emptyList<JSONObject>()) }
 	var refresh by remember { mutableIntStateOf(0) }
 	var loaded by remember { mutableStateOf(false) }
+	androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { refresh++ }
 	LaunchedEffect(refresh) {
+		api("forum/profile/inbox", "GET", null) { messages = it.rows().unreadChats() }
 		api("forum/notifications", "GET", null) {
 			alerts = it.rows()
 			loaded = true
-			header?.unread = alerts.count { n -> n.optInt("seen")==0 }
+			header?.unread = alerts.count { n -> n.optInt("seen")==0 } + messages.sumOf { m -> m.optInt("unread") }
 		}
 	}
 	LaunchedEffect(filter, refresh) {
@@ -653,9 +661,9 @@ internal fun Alerts(api: Api, onBack: () -> Unit, me: Long, header: CommunityHea
 		IconButton(enabled=unread>0,onClick={
 			api("forum/notifications","PUT",null) {
 				alerts=it.rows()
-				header?.unread=0
+				header?.unread=messages.sumOf { m -> m.optInt("unread") }
 			}
-		}) { Icon(painterResource(R.drawable.ic_check),"Mark all as read") }
+		}) { Icon(painterResource(R.drawable.ic_check),"Mark Community alerts as read") }
 	}
 	Box(Modifier.padding(horizontal=16.dp)) {
 		ProfileSections(listOf("All","Unread","Following"),filter,MaterialTheme.colorScheme.primary) {filter=it}
@@ -667,9 +675,19 @@ internal fun Alerts(api: Api, onBack: () -> Unit, me: Long, header: CommunityHea
 			if(suggested.isNotEmpty()) item { Text("Suggested readers",Modifier.padding(vertical=12.dp),fontWeight=FontWeight.Bold) }
 			items(suggested,key={it.getLong("id")}) { ReaderRow(it,me) }
 		} else {
+			item { CommunityAlertSwitch() }
+			items(messages, key = { "dm-${it.optLong("id")}" }) { member ->
+				ListItem(
+					leadingContent = { AvatarBadge(member.str("pseudo"), member.str("avatar_url"), 44) },
+					headlineContent = { Text(member.str("pseudo"), fontWeight = FontWeight.Bold) },
+					supportingContent = { Text(if (member.str("state") == "request") "Message request" else "${member.optInt("unread")} unread in chat") },
+					trailingContent = { Icon(painterResource(R.drawable.ic_novel_comments), null, tint = MaterialTheme.colorScheme.primary) },
+					modifier = Modifier.clickable { openProfile(context, member.optLong("id"), "Chat") }
+				)
+			}
 			val visible=alerts.filter { filter=="All" || it.optInt("seen")==0 }
 			if(!loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-			else if(visible.isEmpty()) item { Text(if(filter=="Unread") "You’re all caught up." else "No notifications yet.",Modifier.padding(24.dp)) }
+			else if(visible.isEmpty() && messages.isEmpty()) item { Text(if(filter=="Unread") "You’re all caught up." else "No notifications yet.",Modifier.padding(24.dp)) }
 			items(visible) { n ->
 				val actor=n.optLong("actor_id")
 				val name=n.str("pseudo")

@@ -24,10 +24,12 @@ internal fun ProfileIcon(icon:Int,label:String,click:()->Unit) {
 }
 
 @Composable
-internal fun ProfileBar(title:String,back:()->Unit,actions:@Composable RowScope.()->Unit={}) {
-	Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal=6.dp),
+internal fun ProfileBar(title:String,back:()->Unit,atTop:Boolean=false,leading:@Composable RowScope.()->Unit={},actions:@Composable RowScope.()->Unit={}) {
+	val inset = if (atTop) Modifier else Modifier.statusBarsPadding()
+	Row(Modifier.fillMaxWidth().then(inset).height(48.dp).padding(horizontal=6.dp),
 		verticalAlignment=Alignment.CenterVertically) {
 		ProfileIcon(R.drawable.ic_arrow_back,"Back",back)
+		leading()
 		Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
 		actions()
 	}

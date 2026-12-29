@@ -246,6 +246,7 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 						}
 					}
 					else -> {
+						item { org.koitharu.kotatsu.community.GifPluginSettings() }
 						item {
 							SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
 								item { pos ->

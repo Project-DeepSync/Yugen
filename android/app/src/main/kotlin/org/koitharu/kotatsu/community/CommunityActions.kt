@@ -1,6 +1,12 @@
 package org.koitharu.kotatsu.community
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -19,13 +25,16 @@ import org.json.JSONObject
 import org.koitharu.kotatsu.R
 
 @Composable
-internal fun AdminBadge() {
+internal fun AdminBadge(open: (() -> Unit)? = null) {
 	val c = MaterialTheme.colorScheme
-	Surface(Modifier.padding(start = 6.dp), shape = RoundedCornerShape(7.dp),
+	Surface(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(9.dp))
+		.then(if (open != null) Modifier.clickable(onClickLabel = "Open admin panel", onClick = open) else Modifier),
+		shape = RoundedCornerShape(9.dp),
 		color = c.primary.copy(alpha = .14f), contentColor = c.primary) {
-		Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+		Row(Modifier.padding(horizontal = 6.dp, vertical = if (open != null) 7.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
 			Icon(painterResource(R.drawable.ic_shield), null, Modifier.size(14.dp))
 			Text(" Admin", style = MaterialTheme.typography.labelSmall)
+			if (open != null) Icon(painterResource(R.drawable.ic_chevron_right), "Admin panel", Modifier.size(16.dp))
 		}
 	}
 }
@@ -109,7 +118,7 @@ internal fun CommunityAdmin(back: () -> Unit) {
 		catch (e: Exception) { error = e.message ?: "Couldn’t load admin panel" }
 	}
 	Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-		ProfileBar("Admin panel", back) { TextButton({ refresh++ }) { Text("Refresh") } }
+		ProfileBar("Admin panel", back) { ProfileIcon(R.drawable.ic_sync, "Refresh") { refresh++ } }
 		if (error.isNotBlank()) Text(error, Modifier.padding(16.dp), color = c.error)
 		val panel = data
 		if (panel == null) {
@@ -120,19 +129,31 @@ internal fun CommunityAdmin(back: () -> Unit) {
 		val bans = panel.rows("bans")
 		LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 			item {
-				Surface(shape = RoundedCornerShape(22.dp), color = c.primary.copy(alpha = .1f)) {
-					Row(Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-						for (key in listOf("members", "posts", "replies")) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-							Text(panel.optInt(key).toString(), style = MaterialTheme.typography.headlineSmall, color = c.primary)
-							Text(key, style = MaterialTheme.typography.labelMedium)
+				Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+					for ((i, key) in listOf("members","posts","replies").withIndex()) {
+						if (i > 0) VerticalDivider(Modifier.height(34.dp), color = c.onSurface.copy(alpha = .12f))
+						Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+							Text(panel.optInt(key).toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+							Text(key.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
 						}
 					}
 				}
 			}
-			item { ProfileTabs(listOf("Reports","Bans","Settings"), tab) { tab = it } }
+			item {
+				Row(Modifier.fillMaxWidth().background(c.onSurface.copy(alpha = .06f), CircleShape).padding(4.dp)) {
+					for (label in listOf("Reports","Bans","Settings")) {
+						val selected = tab == label
+						Surface(onClick = { tab = label }, modifier = Modifier.weight(1f), shape = CircleShape,
+							color = if (selected) c.primary else androidx.compose.ui.graphics.Color.Transparent,
+							contentColor = if (selected) c.onPrimary else c.onSurfaceVariant) {
+							Text(label, Modifier.padding(vertical = 12.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+						}
+					}
+				}
+			}
 			when (tab) {
 				"Reports" -> {
-					if (reports.isEmpty()) item { Text("No open reports", color = c.onSurfaceVariant) }
+					if (reports.isEmpty()) item { EmptyQueue(R.drawable.ic_shield, "No open reports", "Reported posts and comments will appear here for review.") }
 					items(reports) { report ->
 						val kind = report.str("kind")
 						val id = report.optLong("target_id")
@@ -140,7 +161,7 @@ internal fun CommunityAdmin(back: () -> Unit) {
 						val cid = report.optLong("community_id")
 						val uid = report.optLong("authorId")
 						val preview = report.str("preview")
-						Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainer) {
+						Surface(shape = RoundedCornerShape(20.dp), color = c.onSurface.copy(alpha = .06f)) {
 							Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 								Text("${author.ifBlank { "Unavailable" }} · $kind", style = MaterialTheme.typography.titleSmall)
 								Text(report.str("reason"), color = c.primary)
@@ -158,7 +179,7 @@ internal fun CommunityAdmin(back: () -> Unit) {
 					}
 				}
 				"Bans" -> {
-					if (bans.isEmpty()) item { Text("No active bans", color = c.onSurfaceVariant) }
+					if (bans.isEmpty()) item { EmptyQueue(R.drawable.ic_shield_off, "No active bans", "Members banned from a community will appear here.") }
 					items(bans) { ban ->
 						val name = ban.str("pseudo") + " · " + ban.str("slug")
 						Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,12 +191,18 @@ internal fun CommunityAdmin(back: () -> Unit) {
 				}
 				else -> item {
 					val paused = panel.optBoolean("paused")
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						Text("Pause new forum posts and replies", Modifier.weight(1f))
+					Text("Moderation", Modifier.padding(vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
+					Row(Modifier.fillMaxWidth().background(c.onSurface.copy(alpha = .06f), RoundedCornerShape(20.dp)).padding(16.dp),
+						verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+						Icon(painterResource(R.drawable.ic_shield), null, tint = c.primary)
+						Column(Modifier.weight(1f)) {
+							Text("Pause posting", style = MaterialTheme.typography.titleSmall)
+							Text("Stop new forum posts and replies. Messages stay open.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+						}
 						Switch(paused, { value -> action = ModAction(if (value) "Pause posting" else "Resume posting",
 							"Applies to all forums. Reading and direct messages stay available.", "forum/admin/settings", JSONObject().put("paused", value)) })
 					}
-					HorizontalDivider(Modifier.padding(vertical = 16.dp))
+					Text("Community emoji", Modifier.padding(top = 24.dp, bottom = 10.dp), style = MaterialTheme.typography.titleMedium)
 					AdminEmojiButton {}
 				}
 			}
@@ -197,5 +224,16 @@ internal fun CommunityAdmin(back: () -> Unit) {
 					}
 				}) { Text(pending.label) }
 			}, dismissButton = { TextButton({ action = null }, enabled = !busy) { Text("Cancel") } })
+	}
+}
+
+@Composable
+private fun EmptyQueue(icon: Int, title: String, detail: String) {
+	val c = MaterialTheme.colorScheme
+	Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 52.dp),
+		horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+		Icon(painterResource(icon), null, Modifier.background(c.primary.copy(alpha = .09f), CircleShape).padding(20.dp).size(32.dp), tint = c.primary)
+		Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+		Text(detail, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
 	}
 }

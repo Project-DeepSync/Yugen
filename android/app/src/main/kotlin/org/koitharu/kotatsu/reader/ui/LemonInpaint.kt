@@ -173,12 +173,30 @@ internal class LemonInpaint(private val model: File) : AutoCloseable {
             val color = pixels[y * width + x]
             return Color.red(color) >= 244 && Color.green(color) >= 244 && Color.blue(color) >= 244
         }
-        var light = 0
-        for (y in r.top until r.bottom) for (x in r.left until r.right) if (white(x,y)) light++
-        if (light < r.width() * r.height() * .58f) return null
+        val mask = letterMask(pixels, width, r.left, r.top, r.width(), r.height())
+        // A white perimeter alone does not guarantee a blank interior.
+        var framed = false
+        for (y in r.top until r.bottom) for (x in r.left until r.right) {
+            if (!white(x,y) && !mask[(y-r.top)*r.width()+x-r.left]) framed = true
+        }
+        if (framed) {
+            // A framed white caption can skip the model too. Only paint the glyphs
+            // when their entire outer margin is white, leaving the frame transparent.
+            if (!mask.any { it }) return null
+            val w = r.width()
+            for (i in mask.indices) if (mask[i]) {
+                val x = i % w
+                val y = i / w
+                if (x == 0 || x == w-1 || y == 0 || y == r.height()-1) return null
+                for (dy in -1..1) for (dx in -1..1) {
+                    if (!mask[i+dy*w+dx] && !white(r.left+x+dx, r.top+y+dy)) return null
+                }
+            }
+            area.set(r)
+            val overlay = IntArray(mask.size) { if (mask[it]) Color.WHITE else Color.TRANSPARENT }
+            return Bitmap.createBitmap(overlay, w, r.height(), Bitmap.Config.ARGB_8888)
+        }
         fun clearColumn(x: Int) = (r.top until r.bottom).all { white(x,it) }
-        fun clearRow(y: Int) = (r.left until r.right).all { white(it,y) }
-        if (!clearColumn(r.left) || !clearColumn(r.right-1) || !clearRow(r.top) || !clearRow(r.bottom-1)) return null
         fun free(x: Int) = others.none {
             it !== area && it.left <= x && it.right >= x && it.top < r.bottom && it.bottom > r.top
         }
@@ -218,9 +236,15 @@ internal class LemonInpaint(private val model: File) : AutoCloseable {
             rgb[PLANE+i] = Color.green(pixels[i]) / 255f
             rgb[2*PLANE+i] = Color.blue(pixels[i]) / 255f
         }
-        for (r in boxes) for (y in r.top until r.bottom) {
-            hole.fill(1f, y * SIDE + r.left, y * SIDE + r.right)
+        for (r in boxes) {
+            val mask = letterMask(pixels, SIDE, r.left, r.top, r.width(), r.height())
+            for (i in mask.indices) if (mask[i]) {
+                hole[(r.top + i / r.width()) * SIDE + r.left + i % r.width()] = 1f
+            }
         }
+        // Outside lettering leave the original full-resolution page visible, even on scaled tiles.
+        pixels.fill(Color.TRANSPARENT)
+        if (hole.none { it != 0f }) return pixels
         OnnxTensor.createTensor(env, FloatBuffer.wrap(rgb), longArrayOf(1,3,512,512)).use { image ->
             OnnxTensor.createTensor(env, FloatBuffer.wrap(hole), longArrayOf(1,1,512,512)).use { mask ->
                 graph.run(mapOf("img" to image, "hole_mask" to mask)).use { result ->

@@ -182,7 +182,7 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 				ShowcaseEditor(p,settings,favourites,::back)
 				return
 			}
-			"Readers","Followers","Following","Messages","Chat" -> {
+			"Readers","Followers","Following","Messages","Requests","Chat" -> {
 				if (page == "Chat") {
 					// Compose handles IME padding. Do not also pan the entire settings window.
 					androidx.compose.runtime.DisposableEffect(Unit) {
@@ -236,21 +236,14 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 					Column(Modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
 						Row(verticalAlignment=Alignment.CenterVertically) {
 							Text(p.str("pseudo"),Modifier.weight(1f,fill=false),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-							if (p.str("role") == "admin") AdminBadge()
+							if (p.str("role") == "admin") {
+								if (mine) AdminBadge {
+									page = if (p.optBoolean("canAdmin")) "Admin" else "Edit"
+								} else AdminBadge()
+							}
 							if (mine) CompositionLocalProvider(LocalContentColor provides accent) {
 								ProfileIcon(R.drawable.ic_edit,"Edit profile"){page="Edit"}
 							}
-						}
-						if (mine && p.optBoolean("canAdmin")) {
-							Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-								Button({ page = "Admin" }) {
-									Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_shield), null, Modifier.size(18.dp))
-									Text("  Admin panel")
-								}
-								AdminEmojiButton {}
-							}
-						} else if (mine && p.str("role") == "admin") {
-							FilledTonalButton({ page = "Edit" }) { Text("Sign in again with GitHub for admin access") }
 						}
 						Row(horizontalArrangement=Arrangement.spacedBy(18.dp)) {
 							for (key in listOf(if (enhanced) "Posts" else "Quotes","Followers","Following")) {
@@ -345,12 +338,21 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 		val solid = accounts || pinned || p==null
 		Box(Modifier.background(if(solid)c.surface else Color.Transparent)) {
 			CompositionLocalProvider(LocalContentColor provides if(solid || options.str("banner").isBlank())c.onSurface else Color.White) {
-				ProfileBar(if(accounts)"Add or manage accounts" else if(preview)"Preview" else "",::back) {
+				val atTop = settings.isStatusBarHidden && !accounts && !preview
+				val split = atTop && mine && enhanced
+				ProfileBar(if(accounts)"Add or manage accounts" else if(preview)"Preview" else "",::back,
+					atTop = atTop,
+					leading = {
+						if (split) {
+							if (p != null) ProfileIcon(R.drawable.ic_eye,"Preview public profile"){preview=true}
+							ProfileIcon(R.drawable.ic_search,"Search readers"){page="Readers"}
+						}
+					}) {
 					if (preview) TextButton({preview=false}) { Text("Exit preview",color=LocalContentColor.current) }
 					if (!accounts && mine) {
-						if(p!=null) ProfileIcon(R.drawable.ic_eye,"Preview public profile"){preview=true}
+						if(!split && p!=null) ProfileIcon(R.drawable.ic_eye,"Preview public profile"){preview=true}
 						if(enhanced) {
-							ProfileIcon(R.drawable.ic_search,"Search readers"){page="Readers"}
+							if(!split) ProfileIcon(R.drawable.ic_search,"Search readers"){page="Readers"}
 							ProfileIcon(R.drawable.ic_novel_comments,"Messages"){page="Messages"}
 							ProfileIcon(R.drawable.ic_notification,"Notifications"){openProfile(context,page="Notifications")}
 						}

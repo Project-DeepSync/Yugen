@@ -24,6 +24,7 @@ data class StylePlugin(
 	val exploreLayout: String = "INLINE",
 	val joinedActions: Boolean = false,
 	val outlinedFilters: Boolean = false,
+	val hideSourcesHeader: Boolean = false,
 ) {
 	companion object {
 		fun parse(raw: String): StylePlugin {
@@ -98,7 +99,8 @@ data class StylePlugin(
 				o.optString("exploreLayout", if (header == "SEARCH") "SEARCH" else if (editorial != null) "STACKED" else "INLINE")
 					.also { require(it in setOf("INLINE", "SEARCH", "STACKED")) },
 				o.optBoolean("joinedActions", header == "SEARCH"),
-				o.optBoolean("outlinedFilters", header == "SEARCH"))
+				o.optBoolean("outlinedFilters", header == "SEARCH"),
+				header == "SEARCH" && o.optBoolean("hideSourcesHeader", false))
 		}
 	}
 }

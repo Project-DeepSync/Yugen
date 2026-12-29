@@ -15,6 +15,7 @@ import coil3.request.ImageRequest
 import coil3.size.Size
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.combinedClickable
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,16 +43,16 @@ import org.koitharu.kotatsu.R
 
 private val mediaSuffix = Regex("""!\[GIF]\((/api/media/[a-zA-Z0-9_-]+|/api/message-media/dm_[a-zA-Z0-9_-]+|$GIF_LINK)\)$""")
 
-private fun attachmentUrl(context: Context, path: String) =
+internal fun attachmentUrl(context: Context, path: String) =
 	if (path.startsWith("/api/media/")) CommunityPrefs.serverUrl(context) + path else path
 
-/** Only render Community attachments and explicitly allowed GifSnap paths. */
+/** Only render Community attachments and approved remote media paths. */
 @Composable
-internal fun CommunityText(text: String, maxLines: Int = Int.MAX_VALUE, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface, direct: Boolean = false) {
+internal fun CommunityText(text: String, maxLines: Int = Int.MAX_VALUE, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface, direct: Boolean = false, onHold: (() -> Unit)? = null) {
 	val media = mediaSuffix.find(text)?.takeIf { direct || !it.groupValues[1].startsWith("/api/message-media/") }
 	val body = if (media == null) text else text.substring(0, media.range.first).trimEnd()
 	if (body.isNotEmpty()) EmojiText(body, color, maxLines)
-	if (media != null) CommunityImage(attachmentUrl(LocalContext.current, media.groupValues[1]))
+	if (media != null) CommunityImage(attachmentUrl(LocalContext.current, media.groupValues[1]), onHold = onHold)
 }
 
 private class UploadPrompt(val message: String, val canUpload: Boolean) {
@@ -135,13 +136,17 @@ internal class DraftMedia(private val context: Context, private val scope: Corou
 		private set
 	var url by mutableStateOf("")
 		private set
-	fun clear() { url = "" }
-	fun selectGif(link: String) {
-		if (!uploading && Regex(GIF_LINK).matches(link)) url = link
+	private var credit by mutableStateOf("")
+	fun clear() { url = ""; credit = "" }
+	fun selectGif(gif: Gif) {
+		if (!uploading && Regex(GIF_LINK).matches(gif.url)) {
+			url = gif.url
+			credit = gif.credit
+		}
 	}
 
 	// Replies and reviews use plain text bodies. Keep their attachment portable as a relative Markdown image.
-	fun body(text: String) = if (url.isEmpty()) text else (text.trim() + "\n![GIF]($url)").trim()
+	fun body(text: String) = if (url.isEmpty()) text else listOf(text.trim(), credit, "![GIF]($url)").filter { it.isNotEmpty() }.joinToString("\n")
 
 	@OptIn(ExperimentalFoundationApi::class)
 	fun receiver(): Modifier = Modifier.contentReceiver { content ->
@@ -166,6 +171,7 @@ internal class DraftMedia(private val context: Context, private val scope: Corou
 			try {
 				val session = CommunityPrefs.loadSession(context) ?: error("Sign in to attach an image.")
 				url = upload(CommunityClient(session.server, session.token), uri)
+				credit = ""
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -183,18 +189,22 @@ internal class DraftMedia(private val context: Context, private val scope: Corou
 @Composable
 internal fun MediaTools(media: DraftMedia, commentImages: Boolean = false, busy: Boolean = false, append: (String) -> Unit) {
 	var showEmoji by remember { mutableStateOf(false) }
+	var stickerMode by remember { mutableStateOf(false) }
 	var showGifs by remember { mutableStateOf(false) }
 	val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
 		if (uri != null) media.attach(uri)
 	}
 	IconButton(onClick = { showEmoji = true }, enabled = !busy) { Icon(painterResource(R.drawable.ic_emoji_mood), "Emoji") }
-	if (showGifs) CommunityGifPicker(
+	if (showGifs) CommunityGifPicker(initialStickers = stickerMode,
 		close = { showGifs = false },
 		files = { showGifs = false; picker.launch("image/gif") },
 		select = { media.selectGif(it); showGifs = false },
 	)
-	IconButton(onClick = { showGifs = true }, enabled = !busy && !media.uploading) {
+	IconButton(onClick = { stickerMode = false; showGifs = true }, enabled = !busy && !media.uploading) {
 		Text("GIF", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+	}
+	IconButton(onClick = { stickerMode = true; showGifs = true }, enabled = !busy && !media.uploading) {
+		Icon(painterResource(R.drawable.ic_yugen_sticker), "Stickers")
 	}
 	if (commentImages) IconButton(onClick = { picker.launch("image/*") }, enabled = !busy && !media.uploading) {
 		Icon(painterResource(R.drawable.ic_images), "Attach image")
@@ -208,7 +218,7 @@ internal fun MediaTools(media: DraftMedia, commentImages: Boolean = false, busy:
 }
 
 @Composable
-internal fun CommunityImage(url: String, modifier: Modifier? = null) {
+internal fun CommunityImage(url: String, modifier: Modifier? = null, onHold: (() -> Unit)? = null) {
 	val ctx = LocalContext.current
 	val model: Any = if (url.startsWith("/api/message-media/")) {
 		val revision by CommunityPrefs.sessionChanges.collectAsState()
@@ -223,7 +233,7 @@ internal fun CommunityImage(url: String, modifier: Modifier? = null) {
 		if (bytes == null) { CircularProgressIndicator(Modifier.size(24.dp)); return }
 		if (bytes!!.isEmpty()) { Text("Image unavailable"); return }
 		bytes!!
-	} else url
+	} else remember(ctx, url) { communityModel(ctx, url) }
 	var expanded by remember(url) { mutableStateOf(false) }
 	// A small GIF can be only 112 px wide. Give published media a display size
 	// in dp, independent of its encoded pixels. Drafts supply their own fixed size.
@@ -236,7 +246,7 @@ internal fun CommunityImage(url: String, modifier: Modifier? = null) {
 				if (image.width > 0 && image.height > 0) ratio = image.width.toFloat() / image.height
 			},
 			modifier = (if (modifier == null) Modifier.widthIn(max = 420.dp).heightIn(max = 300.dp).aspectRatio(ratio)
-				else Modifier.fillMaxSize()).clickable { expanded = true },
+				else Modifier.fillMaxSize()).combinedClickable(onClick = { expanded = true }, onLongClick = onHold),
 		)
 	}
 	if (!expanded) return
@@ -246,7 +256,7 @@ internal fun CommunityImage(url: String, modifier: Modifier? = null) {
 			var zoom by remember { mutableFloatStateOf(1f) }
 			var pan by remember { mutableStateOf(Offset.Zero) }
 			val context = LocalContext.current
-			val request = remember(context, model) { ImageRequest.Builder(context).data(model).size(Size.ORIGINAL).build() }
+			val request = remember(context, model) { (if (model is ImageRequest) model.newBuilder() else ImageRequest.Builder(context).data(model)).size(Size.ORIGINAL).build() }
 			AsyncImage(
 				model = request, contentDescription = "Full image", contentScale = ContentScale.Fit,
 				modifier = Modifier.fillMaxSize()
@@ -309,3 +319,9 @@ internal fun KeyboardMedia(media: DraftMedia, content: @Composable () -> Unit) {
 	}
 	androidx.compose.ui.platform.InterceptPlatformTextInput(interceptor, content)
 }
+
+internal fun communityModel(context: Context, url: String): Any =
+	if (url.startsWith("https://static.klipy.com/")) ImageRequest.Builder(context).data(url)
+		.memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
+		.diskCachePolicy(coil3.request.CachePolicy.DISABLED).build()
+	else url

@@ -90,6 +90,9 @@ class ExploreFragment :
 	private val communityHeader = org.koitharu.kotatsu.community.CommunityHeader()
 	private var threadOpen = false
 	private var initialCommunityPost: org.json.JSONObject? = null
+	private val sourcesMenu = androidx.compose.runtime.mutableStateOf(false)
+	private val compactSources get() = org.koitharu.kotatsu.core.prefs.UiPackRuntime.exploreLayout == "SEARCH" &&
+		appSettings.activeStyle?.hideSourcesHeader == true
 	private val feedComposerTick = kotlinx.coroutines.flow.MutableStateFlow(0)
 	private var sourceSelectionController: ListSelectionController? = null
 	private var manageBadge: BadgeDrawable? = null
@@ -114,6 +117,7 @@ class ExploreFragment :
 			callback = this,
 		)
 		val header = binding.header
+		if (compactSources) header.textKind.setOnClickListener { sourcesMenu.value = true }
 		header.sourceQuery.apply {
 			background = android.graphics.drawable.GradientDrawable().apply {
 				cornerRadius = resources.displayMetrics.density * 24
@@ -337,6 +341,12 @@ class ExploreFragment :
 				val prefs by metaViewModel.quickPrefs.collectAsState()
 				val sources by sourceEntries.collectAsState(initial = emptyList())
 				val catalogueFilters by catalogueViewModel.filters.collectAsState()
+				if (tab == 0 && compactSources) {
+					if (sourcesMenu.value) org.koitharu.kotatsu.explore.ui.meta.SourcesMenu(
+						state, sources, prefs, headerActions, onDismiss = { sourcesMenu.value = false },
+					)
+					return@DropSauceTheme
+				}
 				ExploreHeader(
 					communityHeader = communityHeader,
 					state = state, tab = tab, sources = sources, prefs = prefs,
@@ -385,6 +395,7 @@ class ExploreFragment :
 	}
 
 	private fun showExploreTab(binding: FragmentExploreBinding, index: Int) {
+		if (index != 0) sourcesMenu.value = false
 		metaViewModel.selectedTab.value = index
 		appSettings.isExploreCommunityFeedSelected = index == 3
 		val isMetadata = index == 1
@@ -538,6 +549,10 @@ class ExploreFragment :
 	}
 
 	internal fun handleExploreReselectedForFeed(): Boolean {
+		if (metaViewModel.selectedTab.value == 0 && compactSources) {
+			sourcesMenu.value = true
+			return true
+		}
 		if (metaViewModel.selectedTab.value == 3) {
 			feedComposerTick.value++
 			return true
@@ -622,7 +637,7 @@ class ExploreFragment :
 		viewBinding?.layoutContent?.setPadding(
 			/* left = */ barsInsets.left + basePadding,
 			// The app bar that used to carry the status bar inset is collapsed on this tab, so the inset is ours
-			/* top = */ barsInsets.top,
+			/* top = */ if (compactSources) 0 else barsInsets.top,
 			/* right = */ barsInsets.right + basePadding,
 			/* bottom = */ if (viewBinding?.catalogueHost?.isVisible == true) 0 else barsInsets.bottom + basePadding,
 		)

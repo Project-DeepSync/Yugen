@@ -25,6 +25,8 @@ CLAUDE.md
 *.log
 *.txt
 !app/src/main/assets/twemoji/*.txt
+!app/src/main/assets/emoji-packs.txt
+!app/src/main/assets/blob-license.txt
 
 # Signing keystores
 *.jks
@@ -39,3 +41,6 @@ CLAUDE.md
 /*.json
 /*.html
 /AGENTS.md
+
+# Keep misplaced editor position suffixes private too.
+/local.properties:*

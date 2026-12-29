@@ -49,16 +49,10 @@ abstract class BaseFragment<B : ViewBinding> :
 		super.onViewCreated(view, savedInstanceState)
 		ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
 			val modifiedInsets = if (entryPoint.settings.isStatusBarHidden) {
-				val statusBarInsets = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())
-				val systemBarsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-				val newSystemBars = androidx.core.graphics.Insets.of(
-					systemBarsInsets.left,
-					maxOf(systemBarsInsets.top, statusBarInsets.top),
-					systemBarsInsets.right,
-					systemBarsInsets.bottom
-				)
+				// Keep top controls clear without adding the status height to navigation padding.
+				val statusBars = WindowInsetsCompat.Type.statusBars()
 				WindowInsetsCompat.Builder(insets)
-					.setInsets(WindowInsetsCompat.Type.systemBars(), newSystemBars)
+					.setInsets(statusBars, insets.getInsetsIgnoringVisibility(statusBars))
 					.build()
 			} else {
 				insets

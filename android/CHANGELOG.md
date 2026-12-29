@@ -7,7 +7,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
-## [0.2.0] - Unreleased
+## [0.2.0-patch.1] - 2026-12-30
+
+### Fixed
+
+- Fixed release crashes when opening the emoji picker or starting Advanced manga translation.
+- Advanced translation now preserves speech bubble outlines and narration boxes, chooses lettering contrast inside the box and leaves untranslated text intact.
+- Tracker controls now show all linked services and save manually entered progress. Choose **Unlink** to disconnect locally or **Remove from tracker** to confirm deletion on the service.
+- Fixed top control spacing when hiding the status bar.
+
+### Community
+
+- Reply to direct messages, edit your own posts and messages, and hold a message to open its actions.
+- Community and DM notifications now use periodic background checks. Delivery may be delayed by Android battery settings.
+- Browse animated emoji, search GIFs and open stickers from the new sticker button. KLIPY is in testing with a shared request limit.
+- Install [GifSnap](https://project-deepsync.github.io/android-plugins/GifSnap.json) from **Settings → Plugins → System → Install GIF plugin** to switch GIF providers. Stickers still use KLIPY.
+- Added the admin badge, moderation panel and emoji pack management.
+
+### Reader and plugins
+
+- Choose OCR quality, import custom lettering fonts and use Microsoft Translator, Caiyun or DeepL with your own credentials.
+- Advanced Google translation prepares the next webtoon section while you read.
+- Reimport [DropSausage](https://project-deepsync.github.io/android-plugins/dropsausage.json) to remove the duplicate Sources toolbar. Tap Explore again or tap the Extensions heading to access feeds and quick preferences.
+
+## [0.2.0] - 2026-12-29
 
 ### Community
 
