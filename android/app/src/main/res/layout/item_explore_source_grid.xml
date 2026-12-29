@@ -14,8 +14,8 @@
 
 	<org.koitharu.kotatsu.core.ui.image.FaviconView
 		android:id="@+id/imageView_icon"
-		android:layout_width="80dp"
-		android:layout_height="80dp"
+		android:layout_width="56dp"
+		android:layout_height="56dp"
 		android:background="?colorControlHighlight"
 		android:labelFor="@id/textView_title"
 		android:padding="1dp"

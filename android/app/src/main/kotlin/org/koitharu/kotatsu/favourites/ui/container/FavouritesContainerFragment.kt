@@ -1,19 +1,23 @@
 package org.koitharu.kotatsu.favourites.ui.container
 
-import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import android.os.Bundle
+import android.graphics.drawable.GradientDrawable
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import org.koitharu.kotatsu.list.ui.adapter.configureFilters
+import org.koitharu.kotatsu.list.ui.model.QuickFilter
+import org.koitharu.kotatsu.favourites.ui.list.FavouritesListFragment
+import com.google.android.material.R as materialR
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStub
-import android.widget.TextView
 import androidx.appcompat.view.ActionMode
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.children
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
+import androidx.core.view.children
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -68,21 +72,37 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			FavouritesTabConfigurationStrategy(pagerAdapter, viewModel, router),
 		).attach()
 		binding.tabs.apply {
-			val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-			val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
-			val d = resources.displayMetrics.density
 			setBackgroundColor(android.graphics.Color.TRANSPARENT)
-			setSelectedTabIndicator(android.graphics.drawable.GradientDrawable().apply {
-				setColor(accent)
-				cornerRadius = if (getsu) 0f else 2 * d
-				setSize(-1, (3 * d).toInt())
-			})
-			setSelectedTabIndicatorColor(accent)
-			isTabIndicatorFullWidth = false
-			setTabTextColors(context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant), accent)
+			setSelectedTabIndicator(null)
+			setSelectedTabIndicatorColor(android.graphics.Color.TRANSPARENT)
+			val inset = (10 * resources.displayMetrics.density).toInt()
+			val strip = getChildAt(0) as? ViewGroup ?: return@apply
+			strip.updatePadding(left = inset, right = inset)
+			// Don't leave the rounded tip of a clipped category next to the filter button.
+			// Fade only the portion entering/leaving the viewport, never a whole selected pill.
+			val density = resources.displayMetrics.density
+			setFadingEdgeLength((16 * density).toInt())
+			isHorizontalFadingEdgeEnabled = true
+			fun updateEdges() {
+				val start = scrollX - strip.left
+				val end = start + width
+				for (tab in strip.children) {
+					val visible = minOf(tab.right, end) - maxOf(tab.left, start)
+					tab.alpha = ((visible / density - 14f) / 18f).coerceIn(0f, 1f)
+				}
+			}
+			strip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateEdges() }
+			addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateEdges() }
+			setOnScrollChangeListener { _, _, _, _, _ -> updateEdges() }
 		}
-        binding.tabs.addOnLayoutChangeListener(alignTabsToCovers)
-		binding.pager.addOnLayoutChangeListener(alignTabsToCovers)
+		filtersExpanded = savedInstanceState?.getBoolean("filtersExpanded") ?: false
+		binding.filterToggle.setOnClickListener {
+			filtersExpanded = !filtersExpanded
+			android.transition.TransitionManager.beginDelayedTransition(
+				binding.categoryHeader, android.transition.AutoTransition().apply { duration = 100L },
+			)
+			updateFilters(binding)
+		}
 		binding.stubEmpty.setOnInflateListener(this)
 		if (!isHidden) {
 			attachTabsToAppBar()
@@ -94,6 +114,38 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.pager))
 	}
 
+	private var filtersExpanded = false
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		outState.putBoolean("filtersExpanded", filtersExpanded)
+	}
+
+	internal fun bindFilters(page: FavouritesListFragment, row: QuickFilter?) {
+		val binding = viewBinding ?: return
+		binding.filterToggle.isVisible = row != null
+		binding.filterActive.isVisible = row?.items?.any { it.isChecked } == true
+		binding.quickFilters.configureFilters(page, libraryFilters = true)
+		binding.quickFilters.chipsTags.setChips(row?.items.orEmpty())
+		updateFilters(binding)
+	}
+
+	private fun updateFilters(binding: FragmentFavouritesContainerBinding) = with(binding) {
+		val expanded = filtersExpanded && filterToggle.isVisible && filterToggle.isEnabled
+		quickFilters.root.isVisible = expanded
+		val ctx = filterToggle.context
+		val primary = ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+		val ink = ctx.getThemeColor(materialR.attr.colorOnSurface)
+		filterToggle.isSelected = expanded
+		filterIcon.background = null
+		filterIcon.setColorFilter(if (expanded) primary else ink)
+		filterActive.background = GradientDrawable().apply {
+			shape = GradientDrawable.OVAL
+			setColor(primary)
+			setStroke(resources.displayMetrics.density.toInt(), ctx.getThemeColor(materialR.attr.colorSurface))
+		}
+	}
+
 	private var entryAnimation: android.animation.ValueAnimator? = null
 
 	// The category strip lives in the activity app bar, outside the pager. Move them as one unit.
@@ -102,8 +154,8 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		finishLibraryEntry()
 		val distance = direction * 20f * resources.displayMetrics.density
 		fun render(t: Float) {
-			binding.tabs.alpha = t
-			binding.tabs.translationX = distance * (1f - t)
+			binding.categoryHeader.alpha = t
+			binding.categoryHeader.translationX = distance * (1f - t)
 			binding.root.alpha = t
 			binding.root.translationX = distance * (1f - t)
 		}
@@ -173,6 +225,8 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		viewBinding?.run {
 			pager.isUserInputEnabled = false
 			tabs.setTabsEnabled(false)
+			filterToggle.isEnabled = false
+			quickFilters.root.isGone = true
 		}
 	}
 
@@ -180,6 +234,8 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		viewBinding?.run {
 			pager.isUserInputEnabled = true
 			tabs.setTabsEnabled(true)
+			filterToggle.isEnabled = true
+			updateFilters(this)
 		}
 	}
 
@@ -202,36 +258,10 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	private fun onEmptyStateChanged(isEmpty: Boolean) {
 		viewBinding?.run {
 			pager.isGone = isEmpty
-			tabs.isGone = isEmpty
+			categoryHeader.isGone = isEmpty
 			stubEmpty.isVisible = isEmpty
 		}
 	}
-
-	// Shifts the tab strip so the first tab's indicator starts where the leftmost grid cover's
-	// rounded corner ends. Screen coordinates, so insets/nav rail/app-bar reparenting are all covered.
-	// The inset goes on the inner tab strip, not the TabLayout: TabLayout stretches the strip to its own
-	// full width, so TabLayout padding would add a phantom scroll range and the selected-tab centring
-	// would slide the strip left on every swipe even when all categories fit.
-	private val alignTabsToCovers = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-		val binding = viewBinding ?: return@OnLayoutChangeListener
-		val tabs = binding.tabs
-		val list = recyclerView ?: return@OnLayoutChangeListener
-		val strip = tabs.getChildAt(0) as? ViewGroup ?: return@OnLayoutChangeListener
-		val firstTab = strip.getChildAt(0) as? ViewGroup ?: return@OnLayoutChangeListener
-		// The content-width indicator spans the label, which the tab view centres.
-		val label = firstTab.children.firstOrNull { it is TextView && it.isVisible } ?: return@OnLayoutChangeListener
-		val res = tabs.resources
-		// The pager, not the page: pages slide sideways mid-swipe, the pager doesn't.
-		val coverStraightX = binding.pager.locationOnScreenX() + list.paddingLeft +
-			res.getDimensionPixelOffset(R.dimen.grid_spacing_outer) +
-			(8 * res.displayMetrics.density).toInt()
-		// ponytail: clamped at 0; a label narrower than the tab's min width can't reach further left.
-		val padding = (coverStraightX - tabs.locationOnScreenX() - tabs.paddingLeft -
-			(firstTab.left - strip.paddingLeft) - label.left).coerceAtLeast(0)
-		if (padding != strip.paddingLeft) strip.updatePadding(left = padding)
-	}
-
-	private fun View.locationOnScreenX() = IntArray(2).also(::getLocationOnScreen)[0]
 
 	private fun findCurrentFragment(): Fragment? {
 		return childFragmentManager.findCurrentPagerFragment(
@@ -245,7 +275,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	// delivered after the tab-switch animation finishes, so the app bar would grow by the tab strip's
 	// height a frame after the crossfade ended and visibly shove the list down.
 	fun attachTabsToAppBar() {
-		val tabs = viewBinding?.tabs ?: return
+		val tabs = viewBinding?.categoryHeader ?: return
 		val appBar = (activity as? AppBarOwner)?.appBar ?: return
 		if (tabs.parent === appBar) {
 			return
@@ -265,7 +295,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	}
 
 	fun detachTabsFromAppBar() {
-		val tabs = viewBinding?.tabs ?: return
+		val tabs = viewBinding?.categoryHeader ?: return
 		val parent = tabs.parent as? ViewGroup ?: return
 		if (parent !== viewBinding?.root) {
 			parent.removeView(tabs)

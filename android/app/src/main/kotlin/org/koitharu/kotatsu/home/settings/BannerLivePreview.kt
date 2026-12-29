@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -293,7 +292,7 @@ private fun CardPreview(items: List<HeroSnap>, index: Int) {
 			.clip(RoundedCornerShape(28.dp))
 			.background(Color.Black),
 	) {
-		// Wide art when there is some, otherwise the cover zoomed and blurred, as Home does
+		// Wide art when there is some, otherwise the cover cropped, as Home does
 		if (org.koitharu.kotatsu.home.ui.model.hasDistinctArt(main.coverUrl, main.bannerUrl)) {
 			Cover(main, Modifier.fillMaxSize(), useBanner = true)
 		} else {
@@ -387,8 +386,7 @@ private fun LandscapePreview(items: List<HeroSnap>, index: Int) {
 					modifier = Modifier
 						.fillMaxWidth()
 						.aspectRatio(16f / 9f)
-						.clip(RoundedCornerShape(32.dp))
-						.then(if (hasBanner) Modifier else Modifier.blur(12.dp)),
+						.clip(RoundedCornerShape(32.dp)),
 					useBanner = hasBanner,
 				)
 			}

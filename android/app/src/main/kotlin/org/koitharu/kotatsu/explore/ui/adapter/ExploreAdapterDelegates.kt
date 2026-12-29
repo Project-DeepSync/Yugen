@@ -88,7 +88,8 @@ fun exploreRecommendationItemAD(
 	{ layoutInflater, parent -> ItemRecommendationBinding.inflate(layoutInflater, parent, false) },
 ) {
 
-	val adapter = binding.recyclerView.setUpMangaCarousel(itemClickListener)
+	binding.root.layoutParams.height = (182 * context.resources.displayMetrics.density).toInt()
+	val adapter = binding.recyclerView.setUpMangaCarousel(compact = true, itemClickListener = itemClickListener)
 
 	bind {
 		// Still loading: fill the real carousel with blank tiles, so the skeleton has exactly the
@@ -99,11 +100,12 @@ fun exploreRecommendationItemAD(
 
 /** Shared by Explore's suggestions and the details page's related titles, so both look the same. */
 fun CarouselRecyclerView.setUpMangaCarousel(
+	compact: Boolean = false,
 	itemClickListener: OnListItemClickListener<Manga>,
 ): BaseListAdapter<ListModel> {
 	val adapter = BaseListAdapter<ListModel>()
-		.addDelegate(ListItemType.MANGA_CAROUSEL, recommendationCarouselItemAD(itemClickListener))
-		.addDelegate(ListItemType.STATE_LOADING, carouselSkeletonItemAD())
+		.addDelegate(ListItemType.MANGA_CAROUSEL, recommendationCarouselItemAD(itemClickListener, compact))
+		.addDelegate(ListItemType.STATE_LOADING, carouselSkeletonItemAD(compact))
 	this.adapter = adapter
 	layoutManager = SafeCarouselLayoutManager(MultiBrowseCarouselStrategy())
 	return adapter
@@ -111,6 +113,7 @@ fun CarouselRecyclerView.setUpMangaCarousel(
 
 private fun recommendationCarouselItemAD(
 	itemClickListener: OnListItemClickListener<Manga>,
+	compact: Boolean,
 ) = adapterDelegateViewBinding<MangaListModel, ListModel, ItemMangaCarouselBinding>(
 	{ layoutInflater, parent -> ItemMangaCarouselBinding.inflate(layoutInflater, parent, false) },
 ) {
@@ -120,7 +123,7 @@ private fun recommendationCarouselItemAD(
 	}
 	binding.progressView.isVisible = false
 	binding.badge.isVisible = false
-	binding.clipCoverToMask()
+	binding.clipCoverToMask(compact)
 
 	bind {
 		binding.textViewTitle.text = item.title
@@ -130,13 +133,13 @@ private fun recommendationCarouselItemAD(
 }
 
 /** A blank suggestions tile shown while the carousel loads: the empty cover is the grey skeleton block. */
-private fun carouselSkeletonItemAD() =
+private fun carouselSkeletonItemAD(compact: Boolean) =
 	adapterDelegateViewBinding<CarouselSkeletonItem, ListModel, ItemMangaCarouselBinding>(
 		{ layoutInflater, parent -> ItemMangaCarouselBinding.inflate(layoutInflater, parent, false) },
 	) {
 		binding.progressView.isVisible = false
 		binding.badge.isVisible = false
-		binding.clipCoverToMask()
+		binding.clipCoverToMask(compact)
 	}
 
 private data class CarouselSkeletonItem(val index: Int) : ListModel {
@@ -148,7 +151,12 @@ private val carouselSkeleton = List(ExploreViewModel.SUGGESTIONS_COUNT, ::Carous
 // The carousel mask spans cover + title, so its bottom corners sit under the title and are square:
 // once a tile narrows, the mask's straight sides cut the cover's rounded bottom corners off. Clip the
 // cover to a rounded rect at the mask's current edges so all four of its corners stay rounded.
-private fun ItemMangaCarouselBinding.clipCoverToMask() {
+private fun ItemMangaCarouselBinding.clipCoverToMask(compact: Boolean) {
+	if (compact) {
+		val density = root.resources.displayMetrics.density
+		root.layoutParams.width = (104 * density).toInt()
+		(imageViewCover.parent as View).layoutParams.height = (136 * density).toInt()
+	}
 	val cover = imageViewCover
 	val coverRadius = cover.shapeAppearanceModel.bottomLeftCornerSize.getCornerSize(RectF())
 	var maskLeft = 0f
@@ -242,7 +250,9 @@ fun exploreSourceGridItemAD(
 	AdapterDelegateClickListenerAdapter(this, listener).attach(itemView)
 	val iconPinned = ContextCompat.getDrawable(context, R.drawable.ic_pin_small)
 
+	var updateBadge: BadgeDrawable? = null
 	bind {
+		updateBadge = binding.imageViewIcon.bindBadge(updateBadge, if (item.hasUpdate) "" else null)
 		val title = item.source.getTitle(context)
 		itemView.setTooltipCompat(
 			buildSpannedString {
@@ -276,7 +286,7 @@ private fun com.google.android.material.button.MaterialButton.styleSourceControl
 	val tint = if (androidx.core.graphics.ColorUtils.calculateContrast(accent, surface) >= 3.0) accent else ink
 	val fill = androidx.core.graphics.ColorUtils.blendARGB(surface, tint, if (getsu) .13f else .09f)
 	backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
-	strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+	strokeWidth = 0
 	strokeColor = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, if (getsu) 76 else 38))
 	iconTint = android.content.res.ColorStateList.valueOf(tint)
 	setTextColor(ink)

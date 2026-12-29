@@ -62,8 +62,6 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
     }
 
     suspend fun read(image: Bitmap, source: String, target: String?, order: String): List<Pair<RectF, String>> = withContext(Dispatchers.IO) {
-        val gemini = config.getBoolean("gemini")
-        val model = config.getString("model").trim().removePrefix("models/")
         val task = if (target == null) "Transcribe the original words exactly, without translating." else
             "Translate each passage naturally into language code $target, using the surrounding context."
         val prompt = """
@@ -74,45 +72,7 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
             Return only JSON {"blocks":[{"box":[yMin,xMin,yMax,xMax],"text":"..."}]}.
             Coordinates are integers normalized to 0..1000 relative to this image. Use an empty array if there is no text.
         """.trimIndent()
-        val encoded = ByteArrayOutputStream().use {
-            image.compress(Bitmap.CompressFormat.JPEG, 88, it)
-            Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP)
-        }
-        val request = Request.Builder()
-        val key = config.getString("key")
-        val body = if (gemini) {
-            request.url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
-                .header("x-goog-api-key", key)
-            val parts = JSONArray().put(JSONObject().put("text", prompt))
-                .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", encoded)))
-            JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-                .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-        } else {
-            request.url(config.getString("base") + "/chat/completions").header("Authorization", "Bearer $key")
-            val parts = JSONArray().put(JSONObject().put("type", "text").put("text", prompt))
-                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$encoded")))
-            JSONObject().put("model", model).put("messages", JSONArray().put(JSONObject().put("role","user").put("content",parts)))
-        }
-        val response = visionClient.newCall(request.post(body.toString().toRequestBody("application/json".toMediaType())).build()).await().use {
-            if (!it.isSuccessful) throw VisionFailure(when (it.code) {
-                400 -> "AI rejected the request (400)"
-                401, 403 -> "AI key or model access denied"
-                404 -> "AI model or endpoint not found"
-                429 -> "AI rate or quota limit reached"
-                else -> "AI service error (${it.code})"
-            })
-            JSONObject(it.body.string())
-        }
-        val text = if (gemini) {
-            val candidate = response.optJSONArray("candidates")?.optJSONObject(0)
-                ?: throw VisionFailure("AI returned no result")
-            val parts = candidate.optJSONObject("content")?.optJSONArray("parts")
-                ?: throw VisionFailure("AI returned no content")
-            (0 until parts.length()).mapNotNull { i ->
-                parts.optJSONObject(i)?.takeUnless { it.optBoolean("thought") }?.optString("text")
-            }.joinToString("")
-        } else response.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
-        val payload = text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val payload = complete(prompt, image)
         val blocks = if (payload.startsWith("[")) JSONArray(payload) else {
             val first = payload.indexOf('{')
             val last = payload.lastIndexOf('}')
@@ -135,6 +95,57 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
         if (valid.isEmpty() && blocks.length() > 0) throw VisionFailure("AI returned invalid text positions")
         valid
     }
+    suspend fun translateSegments(lines: List<String>, source: String, target: String): List<String> = withContext(Dispatchers.IO) {
+        val prompt = LemonPrompt.build(lines, if (source == "auto") "the detected language" else source, target, "")
+        val answer = complete(prompt, null)
+        try { LemonPrompt.parse(answer, lines.size) }
+        catch (_: IllegalArgumentException) { throw VisionFailure("AI returned mismatched dialogue") }
+    }
+
+    private suspend fun complete(prompt: String, image: Bitmap?): String {
+        val gemini = config.getBoolean("gemini")
+        val model = config.getString("model").trim().removePrefix("models/")
+        val encoded = image?.let { bitmap -> ByteArrayOutputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it)
+            Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP)
+        } }
+        val request = Request.Builder()
+        val key = config.getString("key")
+        val body = if (gemini) {
+            request.url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                .header("x-goog-api-key", key)
+            val parts = JSONArray().put(JSONObject().put("text", prompt))
+            if (encoded != null) parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", encoded)))
+            JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+                .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+        } else {
+            request.url(config.getString("base") + "/chat/completions").header("Authorization", "Bearer $key")
+            val parts = JSONArray().put(JSONObject().put("type", "text").put("text", prompt))
+            if (encoded != null) parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$encoded")))
+            JSONObject().put("model", model).put("messages", JSONArray().put(JSONObject().put("role","user").put("content", if (encoded == null) prompt else parts)))
+        }
+        val response = visionClient.newCall(request.post(body.toString().toRequestBody("application/json".toMediaType())).build()).await().use {
+            if (!it.isSuccessful) throw VisionFailure(when (it.code) {
+                400 -> "AI rejected the request (400)"
+                401, 403 -> "AI key or model access denied"
+                404 -> "AI model or endpoint not found"
+                429 -> "AI rate or quota limit reached"
+                else -> "AI service error (${it.code})"
+            })
+            JSONObject(it.body.string())
+        }
+        val text = if (gemini) {
+            val candidate = response.optJSONArray("candidates")?.optJSONObject(0)
+                ?: throw VisionFailure("AI returned no result")
+            val parts = candidate.optJSONObject("content")?.optJSONArray("parts")
+                ?: throw VisionFailure("AI returned no content")
+            (0 until parts.length()).mapNotNull { i ->
+                parts.optJSONObject(i)?.takeUnless { it.optBoolean("thought") }?.optString("text")
+            }.joinToString("")
+        } else response.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+        return text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    }
+
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,7 +177,7 @@ internal fun VisionSettings(shape: Shape, direct: Boolean = false, onClose: () -
     ModalBottomSheet(onDismissRequest = { open = false; onClose() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("AI text recognition", style = MaterialTheme.typography.headlineSmall)
-            Text("The selected service receives page images, including upcoming Webtoon panels. API charges may apply. Android still provides the voice.",
+            Text("Advanced sends extracted dialogue only. Simple and AI narration send page images, including upcoming Webtoon panels. API charges may apply.",
                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Gemini", "OpenAI-compatible").forEachIndexed { index, name ->
@@ -250,7 +261,7 @@ private val geminiModels = linkedMapOf(
 )
 
 @Composable
-internal fun RecognitionPicker(translate: Boolean, live: Boolean = false) {
+internal fun RecognitionPicker(translate: Boolean, live: Boolean = false, advanced: Boolean = false) {
     val context = LocalContext.current
     val tool = if (translate) "translate" else "speech"
     val scope = rememberCoroutineScope()
@@ -264,7 +275,7 @@ internal fun RecognitionPicker(translate: Boolean, live: Boolean = false) {
     var custom by remember { mutableStateOf(false) }
     var customId by remember { mutableStateOf("") }
     var compatible by remember { mutableStateOf(false) }
-    val off = if (translate) "Standard · Google Translate" else "On device · No AI provider"
+    val off = if (advanced) "Google Translate" else if (translate) "Standard · Google Translate" else "On device · No AI provider"
     LaunchedEffect(revision) {
         val config = withContext(Dispatchers.IO) { SecretStore(context.applicationContext).get(VISION_KEY)?.let { JSONObject(it) } }
         val choices = linkedMapOf("" to off)
@@ -336,6 +347,8 @@ internal fun RecognitionPicker(translate: Boolean, live: Boolean = false) {
         }
         Text(when {
             failure -> "Could not save the model selection."
+            advanced -> "Page images stay on your device. " +
+                if (selection.isEmpty()) "Google Translate receives extracted text." else "Only extracted dialogue goes to the AI provider. API charges may apply."
             selection.isNotEmpty() -> "Upcoming panels are sent to this provider. API charges may apply."
             translate -> "Automatic detection may send images to Google Lens. Google Translate receives the text."
             else -> "Recognition stays on this device. Choose the page language for best results."

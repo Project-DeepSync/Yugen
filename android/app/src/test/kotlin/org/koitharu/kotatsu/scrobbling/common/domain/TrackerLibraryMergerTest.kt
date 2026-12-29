@@ -25,6 +25,35 @@ class TrackerLibraryMergerTest {
 	private val mb = ScrobblerService.MANGABAKA
 
 	@Test
+	fun progressLeaderCanBorrowRatingAndReleaseStatusWithoutLosingProgress() {
+		val result = TrackerLibraryMerger.merge(mapOf(
+			al to listOf(entry(al, 1, "Example", 2, 12).copy(rating = 7.8f, releaseStatus = "RELEASING")),
+			mal to listOf(entry(mal, 8, "Example", 5, 12)),
+		)).single().asReadingEntry()
+		assertEquals(mal, result.service)
+		assertEquals(5, result.chapter)
+		assertEquals(12, result.totalChapters)
+		assertEquals("RELEASING", result.releaseStatus)
+		assertEquals(7.8f, result.rating)
+	}
+
+	@Test
+	fun mangaAndNovelWithSameNameKeepIndependentProgress() {
+		val merged = TrackerLibraryMerger.merge(
+			mapOf(
+				al to listOf(entry(al, 1, "Shared title", 4), entry(al, 2, "Shared title", 80).copy(isNovel = true)),
+				mal to listOf(entry(mal, 3, "Shared title", 75).copy(isNovel = true)),
+				mb to listOf(entry(mb, 4, "Shared title", 3)),
+			),
+		)
+		assertEquals(2, merged.size)
+		assertEquals(4, merged.single { !it.isNovel }.progress)
+		assertEquals(80, merged.single { it.isNovel }.progress)
+		assertEquals(listOf(4), merged.single { !it.isNovel }.pendingPushes().map { it.chapter })
+		assertEquals(listOf(80), merged.single { it.isNovel }.pendingPushes().map { it.chapter })
+	}
+
+	@Test
 	fun sameTitleOnThreeTrackersIsOneEntry() {
 		val merged = TrackerLibraryMerger.merge(
 			mapOf(

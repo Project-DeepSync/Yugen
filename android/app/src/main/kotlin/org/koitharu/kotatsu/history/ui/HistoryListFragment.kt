@@ -35,6 +35,10 @@ class HistoryListFragment : MangaListFragment() {
 
 	override fun onScrolledToEnd() = viewModel.requestMoreItems()
 
+	override fun onFilterClick(view: android.view.View?) {
+		router.showListSortSheet(org.koitharu.kotatsu.list.ui.config.ListConfigSection.History)
+	}
+
 	override fun onEmptyActionClick() = viewModel.clearFilter()
 
 	override fun onCreateActionMode(

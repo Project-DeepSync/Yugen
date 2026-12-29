@@ -108,13 +108,19 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_MAIN_FAB, R.string.main_screen_fab, R.string.main_screen_fab_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_NAV_LABELS, R.string.show_labels_in_navbar, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_NAV_LEGACY, R.string.use_legacy_navigation_bar, R.string.use_legacy_navigation_bar_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_HOME_COVER_GRADIENT, R.string.home_cover_gradient, R.string.home_cover_gradient_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_SCREEN_GRADIENT, R.string.screen_gradient, R.string.screen_gradient_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_CONTINUE_STRIP_STYLE, R.string.continue_style, R.string.flat_continue_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_SHOW_CONTINUE_STRIP, R.string.show_continue_strip, R.string.show_continue_strip_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_AUTO_HIDE_CONTINUE, R.string.auto_hide_continue, R.string.auto_hide_continue_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_TOP_FROST, R.string.ds_top_glass, R.string.ds_top_glass_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_DOCK_BLUR, R.string.dock_blur, R.string.dock_blur_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_BAR_BLUR, R.string.bar_blur, R.string.bar_blur_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_NAV_PINNED, R.string.pin_navigation_ui, R.string.pin_navigation_ui_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_EXIT_CONFIRM, R.string.exit_confirmation, R.string.exit_confirmation_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SHORTCUTS, R.string.history_shortcuts, R.string.history_shortcuts_summary, crumbs, AppearanceSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, ctx.getString(R.string.privacy)) { crumbs ->
-				addItem(AppSettings.KEY_PRIVATE_SPACE, R.string.private_space_title, R.string.private_space_summary, crumbs, org.koitharu.kotatsu.settings.UnlockSettingsFragment::class.java)
 				addItem(AppSettings.KEY_ADULT_TIMEOUT, R.string.adult_timeout_title, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_PROTECT_APP, R.string.require_unlock, R.string.require_unlock_summary, crumbs, org.koitharu.kotatsu.settings.UnlockSettingsFragment::class.java)
 				addItem(AppSettings.KEY_PROTECT_APP_TIMEOUT, R.string.require_unlock_after, breadcrumbs = crumbs, fragmentClass = org.koitharu.kotatsu.settings.UnlockSettingsFragment::class.java)
@@ -317,8 +323,6 @@ class SettingsSearchHelper @Inject constructor(
 			}
 			group(sectionCrumbs, "External") { crumbs ->
 				addItem("discord_rpc", R.string.discord_rpc, R.string.discord_rpc_summary, crumbs, DiscordSettingsFragment::class.java)
-				addItem("discord_token", R.string.discord_token, breadcrumbs = crumbs + ctx.getString(R.string.discord), fragmentClass = DiscordSettingsFragment::class.java, keywordText = listOf("token", "sign in", "browser"))
-				addItem("discord_skip_nsfw", R.string.disable_nsfw, R.string.rpc_skip_nsfw_summary, crumbs + ctx.getString(R.string.discord), DiscordSettingsFragment::class.java)
 			}
 		}
 

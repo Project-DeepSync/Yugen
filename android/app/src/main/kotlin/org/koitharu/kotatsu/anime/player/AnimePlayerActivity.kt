@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.anime.player
 
 import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularPlayer
+import androidx.activity.viewModels
+import org.koitharu.kotatsu.scrobbling.discord.ui.PlayerPresenceViewModel
 import android.app.PictureInPictureParams
 import android.media.AudioManager
 import android.os.Handler
@@ -179,7 +181,9 @@ class AnimePlayerActivity : AppCompatActivity() {
 	@Inject lateinit var coil: ImageLoader
 	@Inject lateinit var injektBridge: dagger.Lazy<KotoInjektBridge>
 
+	private val presence by viewModels<PlayerPresenceViewModel>()
 	private var player: ExoPlayer? = null
+	private var bufferingTimeout: Job? = null
 	private lateinit var playerView: PlayerView
 
 	// ui state read by the Compose overlay
@@ -891,6 +895,25 @@ class AnimePlayerActivity : AppCompatActivity() {
 		exo.addListener(object : Player.Listener {
 			override fun onAudioSessionIdChanged(audioSessionId: Int) = applyGain(audioSessionId)
 
+			override fun onEvents(player: Player, events: Player.Events) {
+				if (!events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+						Player.EVENT_PLAYBACK_STATE_CHANGED)) return
+				bufferingTimeout?.cancel()
+				val title = AnimePlaybackSession.manga
+				when {
+					player.isPlaying && title != null && episodeChip.isNotBlank() ->
+						presence.rpc.watch(title, episodeChip, AnimePlaybackSession.incognito, AnimePlaybackSession.chapters.size)
+					player.playWhenReady && player.playbackState == Player.STATE_BUFFERING -> {
+						// Keep an existing activity through a short stall. Never publish before playback.
+						bufferingTimeout = lifecycleScope.launch {
+							delay(15_000)
+							if (player === this@AnimePlayerActivity.player && !player.isPlaying) presence.rpc.clearRpc()
+						}
+					}
+					else -> presence.rpc.clearRpc()
+				}
+			}
+
 			override fun onIsPlayingChanged(playing: Boolean) {
 				val now = android.os.SystemClock.elapsedRealtime()
 				if (playing) {
@@ -1113,6 +1136,8 @@ class AnimePlayerActivity : AppCompatActivity() {
 	}
 
 	private fun releasePlayer() {
+		bufferingTimeout?.cancel()
+		if (player != null) presence.rpc.clearRpc()
 		endHold()
 		presetApplied = false
 		enhancer?.release()
@@ -2082,9 +2107,9 @@ class AnimePlayerActivity : AppCompatActivity() {
 	}
 
 	override fun onDestroy() {
-		super.onDestroy()
 		handler.removeCallbacksAndMessages(null)
 		releasePlayer()
+		super.onDestroy()
 	}
 
 	companion object {

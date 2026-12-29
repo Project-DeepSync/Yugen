@@ -127,7 +127,7 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 			val full = runCatching { repository.titleById(ref.provider, ref.id) }.getOrNull() ?: seed
 			details.value = full.asDetails()
 			// The cards and the source search run side by side; neither waits for the other.
-			val cards = async { info.value = TrackerInfoState.Loaded(repository.info(ref.provider, full)) }
+			val cards = async { info.value = TrackerInfoState.Loaded(repository.info(ref.provider, full), ref.provider, ref.mode) }
 			val result = runCatching { opener.resolve(ref, full.names, full.title) }.getOrNull()
 			when (result) {
 				is MetaOpenResult.Open -> {
@@ -165,7 +165,13 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 			onIncognitoClick = {},
 			onForgetHistoryClick = {},
 			onChaptersClick = {},
-			onInfoGenreClick = { name -> AppRouter(this).openSearch(name, org.koitharu.kotatsu.search.domain.SearchKind.TAG) },
+			onInfoGenreClick = { name, tag ->
+				(info.value as? TrackerInfoState.Loaded)?.let { loaded ->
+					startActivity(org.koitharu.kotatsu.metadata.MetadataSearchActivity.filterIntent(
+						this, loaded.provider, loaded.mode, name, tag,
+					))
+				}
+			},
 			onInfoMediaClick = { media -> AppRouter(this).openTrackerTitle(media, null) },
 		)
 		viewBinding.composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)

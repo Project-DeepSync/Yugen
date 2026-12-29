@@ -117,6 +117,10 @@ import kotlin.math.roundToInt
  */
 @Stable
 class NovelChromeState {
+    internal var showableChapter by mutableStateOf(false)
+    internal var jumpToParagraph: (Int) -> Boolean = { false }
+    internal var paragraphText: (Int) -> String = { "" }
+    internal var setParagraphCounts: (String, Map<Int, Int>) -> Unit = { _, _ -> }
     internal var communityBook by mutableStateOf("")
     internal var communityChapter by mutableStateOf("")
     internal var communitySource by mutableStateOf("")
@@ -283,6 +287,7 @@ fun NovelReaderChrome(state: NovelChromeState, settings: AppSettings, tts: Reade
 		}
 		return
 	}
+	ParagraphIndicators(state, settings)
 	if (state.discussion.isNotEmpty()) NovelDiscussion(state)
 	state.passageSheet?.let { hold ->
 		PassageFloatingToolbar(
@@ -1315,6 +1320,8 @@ private fun MorePage(
 	}
 	var paragraphComments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_paragraph_comments", true)
 	ToggleRow("Paragraph comment", paragraphComments, "Hold a paragraph to react, quote, highlight, or comment") { paragraphComments = it }
+	var indicators by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_paragraph_indicators", false)
+	ToggleRow("Paragraph comment indicators", indicators, "Show tappable counts beside paragraphs. Checks this chapter with Community.") { indicators = it }
 	var comments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_comments_button", true)
     ToggleRow("Comments floating icon", comments, "Show chapter comments on the left when Listen is visible") { comments = it }
     ToggleRow("TTS floating icon", settings.isEpubTtsEnabled, "Show the round Listen button above the bar") {

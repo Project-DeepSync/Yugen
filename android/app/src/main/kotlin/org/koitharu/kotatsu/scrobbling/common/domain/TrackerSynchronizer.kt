@@ -77,6 +77,16 @@ class TrackerSynchronizer @Inject constructor(
 	/** Signed-in trackers, best first. */
 	fun signedIn(): List<Scrobbler> = scrobblers.filter { it.isEnabled }.sortedBy { it.scrobblerService.priority() }
 
+	/** Only services with an implemented library endpoint can report a successful fetch. */
+	fun libraryTrackers(anime: Boolean): List<Scrobbler> = signedIn().filter {
+		when (it.scrobblerService) {
+			ScrobblerService.ANILIST, ScrobblerService.MAL -> true
+			ScrobblerService.MANGABAKA -> !anime
+			ScrobblerService.SIMKL -> anime
+			else -> false
+		}
+	}
+
 	/** Synchronising needs two trackers to compare. */
 	val canSync: Boolean
 		get() = scrobblers.count { it.isEnabled } >= 2
@@ -85,7 +95,7 @@ class TrackerSynchronizer @Inject constructor(
 
 	/** Every signed-in tracker's whole library, merged. Trackers without anime are left out of the anime library. */
 	suspend fun loadLibrary(anime: Boolean): MergedLibrary = coroutineScope {
-		val active = signedIn().filter { !anime || it.supportsAnime }
+		val active = libraryTrackers(anime)
 		val fetched = active.map { scrobbler ->
 			async(Dispatchers.Default) { scrobbler to scrobbler.fetchLibrary(anime) }
 		}.awaitAll()
@@ -108,7 +118,7 @@ class TrackerSynchronizer @Inject constructor(
 	 * for reading lists, so [SyncLibraryEntry.missingOn] is not filled in.
 	 */
 	suspend fun loadReading(anime: Boolean, novel: Boolean, limit: Int): MergedLibrary = coroutineScope {
-		val active = signedIn().filter { !anime || it.supportsAnime }
+		val active = libraryTrackers(anime)
 		val lists = LinkedHashMap<ScrobblerService, List<TrackerReadingEntry>>()
 		active.map { scrobbler ->
 			async(Dispatchers.Default) { scrobbler.scrobblerService to scrobbler.getReadingList(limit * 2, anime) }
@@ -140,7 +150,7 @@ class TrackerSynchronizer @Inject constructor(
 	 *
 	 * @param anime `null` does both manga and anime.
 	 */
-	suspend fun synchronize(anime: Boolean? = null): SyncReport = mutex.withLock {
+	suspend fun synchronize(anime: Boolean? = null, novel: Boolean? = null): SyncReport = mutex.withLock {
 		if (!canSync) return@withLock SyncReport(notEnoughTrackers = true)
 		running.value = true
 		try {
@@ -152,6 +162,7 @@ class TrackerSynchronizer @Inject constructor(
 				val library = loadLibrary(mode)
 				unreachable += library.unreachable
 				for (title in library.entries) {
+					if (!mode && novel != null && title.isNovel != novel) continue
 					if (title.entries.size < 2) continue
 					checked++
 					for (push in title.pendingPushes()) {

@@ -13,6 +13,7 @@ open class MangaListAdapter(
 	titleTapToRead: Boolean = false,
 	/** Required for a tip to show its close button at all — see [tipAD]. */
 	onTipClose: ((TipModel) -> Unit)? = null,
+	libraryFilters: Boolean = false,
 ) : BaseListAdapter<ListModel>() {
 
 	init {
@@ -32,7 +33,7 @@ open class MangaListAdapter(
 		addDelegate(ListItemType.FOOTER_ERROR, errorFooterAD(listener))
 		addDelegate(ListItemType.STATE_EMPTY, emptyStateListAD(listener))
 		addDelegate(ListItemType.HEADER, listHeaderAD(listener))
-		addDelegate(ListItemType.QUICK_FILTER, quickFilterAD(listener))
+		addDelegate(ListItemType.QUICK_FILTER, quickFilterAD(listener, libraryFilters))
 		addDelegate(ListItemType.TIP, tipAD(listener, onTipClose))
 		addDelegate(ListItemType.FOOTER_BUTTON, buttonFooterAD(listener))
 	}

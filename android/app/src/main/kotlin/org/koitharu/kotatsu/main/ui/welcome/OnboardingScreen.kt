@@ -196,7 +196,7 @@ fun OnboardingScreen(
             val heading = when (pageIndex) {
                 0 -> "Choose an interface"
                 1 -> "Choose a theme"
-                2 -> "Navigation dock"
+                2 -> "Dock & Continue strip"
                 3 -> "Storage and access"
                 4 -> "Sync or restore"
                 else -> "Ready to explore"

@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.core.prefs
 
 import android.app.Activity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.koitharu.kotatsu.R
 
 /**
@@ -30,7 +32,12 @@ object UiPackRuntime {
 	@Volatile var coverRadius: Int? = null; private set
 	@Volatile var exploreLayout = "INLINE"; private set
 	@Volatile var custom = false; private set
+	@Volatile var homeCoverGradient = true; private set
+	@Volatile var screenGradient = true; private set
 	@Volatile var grounded = false; private set
+	@Volatile var dockStyle: DockStyle? = null; private set
+	var dockBlurEnabled by androidx.compose.runtime.mutableStateOf(true); private set
+	var liveDockGlass by androidx.compose.runtime.mutableStateOf(false); private set
 	@Volatile var dock = DockFinish.GLASS; private set
 	@Volatile var radius = 24; private set
 	@Volatile var tint = .16f; private set
@@ -44,9 +51,11 @@ object UiPackRuntime {
 	val angularLibrary get() = "library" in angularAreas
 
 	/** True when the top controls should be drawn as blurred glass, exactly like the floating dock. */
-	val topFrostActive get() = topFrost && dock == DockFinish.GLASS && !grounded && !angularNavigation
+	val topFrostActive get() = topFrost && !grounded && !angularNavigation && !performance && android.os.Build.VERSION.SDK_INT >= 31
 
 	fun refresh(settings: AppSettings) {
+		homeCoverGradient = settings.homeCoverGradientEnabled
+		screenGradient = settings.screenGradientEnabled
 		val style = settings.activeStyle
 		joinedActions = style?.joinedActions == true
 		outlinedFilters = style?.outlinedFilters == true
@@ -59,6 +68,9 @@ object UiPackRuntime {
 		custom = settings.activeStyle?.let { !settings.isBundled(it) } == true
 		grounded = settings.activeStyle?.grounded ?: angularNavigation
 		dock = settings.dockFinish
+		dockStyle = if (style?.id == "builtin.yugen") settings.dockStyle else null
+		dockBlurEnabled = settings.isDockBlurEnabled
+		liveDockGlass = dockStyle != null && dock == DockFinish.GLASS && dockBlurEnabled
 		radius = settings.activeStyle?.radius ?: if (angularNavigation) 4 else 24
 		tint = settings.activeStyle?.tint ?: .16f
 		font = settings.uiFont

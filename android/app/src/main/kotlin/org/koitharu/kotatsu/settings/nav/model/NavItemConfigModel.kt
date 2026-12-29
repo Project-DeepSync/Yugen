@@ -7,6 +7,7 @@ import org.koitharu.kotatsu.list.ui.model.ListModel
 data class NavItemConfigModel(
 	val item: NavItem,
 	@StringRes val disabledHintResId: Int,
+	val modern: Boolean = false,
 ) : ListModel {
 
 	override fun areItemsTheSame(other: ListModel): Boolean {

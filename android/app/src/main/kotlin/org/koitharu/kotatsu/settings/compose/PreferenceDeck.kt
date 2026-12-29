@@ -21,7 +21,7 @@ internal fun PreferenceDeck(options: List<Pair<Int, String>>, active: Int, selec
     val colors = MaterialTheme.colorScheme
     val angular = UiPackRuntime.angularSettings
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (angular) 4.dp else 26.dp))
-        .background(Brush.linearGradient(listOf(colors.primary.copy(alpha = .14f), settingsCardColor())))
+        .then(if (UiPackRuntime.screenGradient) Modifier.background(Brush.linearGradient(listOf(colors.primary.copy(alpha = .14f), settingsCardColor()))) else Modifier.background(settingsCardColor()))
         .padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.indices.chunked(3).forEach { group ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

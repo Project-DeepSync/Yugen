@@ -2,7 +2,6 @@ package org.koitharu.kotatsu.core.ui.widgets
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RenderEffect
@@ -26,22 +25,24 @@ import org.koitharu.kotatsu.core.util.ext.getThemeColor
 internal class TopFrostDrawable(
 	private val host: View,
 	val circle: Boolean,
+	val outlined: Boolean,
 	private val radiusPx: Float,
 ) : Drawable() {
 
 	private val node = if (Build.VERSION.SDK_INT >= 31) RenderNode("topFrost") else null
-	private val tint = themedGlass(host.context, FROST_TOP_ALPHA, FROST_BOTTOM_ALPHA, circle)
+	private val tint = topControlTint(host.context, circle, outlined)
 	private val clip = Path()
 	private val hostPosition = IntArray(2)
 	private val pagePosition = IntArray(2)
 	private val density = host.resources.displayMetrics.density
+	private val blurEffect = if (Build.VERSION.SDK_INT >= 31) RenderEffect.createBlurEffect(11f * density, 11f * density, Shader.TileMode.CLAMP) else null
 	private var lastX = Int.MIN_VALUE
 	private var lastY = Int.MIN_VALUE
 
 	init {
 		// Headers slide and scroll by moving their layer only, so the blur is redrawn when the position changes.
 		val follow = ViewTreeObserver.OnPreDrawListener follow@{
-			if (disabled || !host.isAttachedToWindow) return@follow true
+			if (disabled || !host.isAttachedToWindow || host.background !== this || !host.isShown) return@follow true
 			// While pages swap the blurred copy has to follow every frame, or it lags behind the new page
 			if (android.os.SystemClock.uptimeMillis() < pumpUntil) invalidateSelf()
 			host.getLocationInWindow(hostPosition)
@@ -106,7 +107,20 @@ internal class TopFrostDrawable(
 		val root = host.rootView
 		val page = root.findViewById<View>(R.id.container)
 		if (page != null && !contains(page)) return page
-		return root.findViewById<View>(R.id.ambient_window)?.takeIf { it.isShown && !contains(it) }
+		// Only draw a sibling of this header. Never re-enter a parent display list.
+		var parent = host.parent
+		while (parent is View && parent !== page) {
+			if (parent.id == R.id.layout_content) {
+				for (id in intArrayOf(R.id.edge_root, R.id.catalogueHost, R.id.metadataCompose, R.id.pager)) {
+					val source = parent.findViewById<View>(id)
+					if (source != null && source.isShown && source.height > 0 && !contains(source)) return source
+				}
+				return (parent.parent?.parent?.parent as? View)?.findViewById<View>(R.id.ambient_window)
+					?.takeIf { it.isShown && !contains(it) }
+			}
+			parent = parent.parent
+		}
+		return null
 	}
 
 	private fun contains(view: View): Boolean {
@@ -119,9 +133,6 @@ internal class TopFrostDrawable(
 	}
 
 	private fun drawPage(canvas: Canvas, x: Float, y: Float, w: Float, h: Float) {
-		// A tint that is always there beats a blur that trails the page: the copy lagged behind tab switches and
-		// showed the previous page's colours in the buttons. The glass is now a fixed accent tint.
-		if (!LIVE_BLUR) return
 		if (Build.VERSION.SDK_INT < 31 || UiPackRuntime.performance || !canvas.isHardwareAccelerated) return
 		val node = node ?: return
 		val page = source() ?: return
@@ -129,18 +140,24 @@ internal class TopFrostDrawable(
 		if (!page.isLaidOut || page.width <= 0 || page.height <= 0 || !host.isAttachedToWindow) return
 		host.getLocationInWindow(hostPosition)
 		page.getLocationInWindow(pagePosition)
-		// Library tabs keep their list below this bar, so nothing sits behind it. Blur the first rows of the page
-		// instead (they follow the scroll) rather than an empty strip, which is why the glass looked flat there.
-		if (pagePosition[1] >= hostPosition[1] + (y + h).toInt()) pagePosition[1] = hostPosition[1]
-		val blur = 11f * density // the same radius as the dock
+		// Never pull a filter or list item up into the header when it sits below the controls.
+		if (pagePosition[1] >= hostPosition[1] + y + h || pagePosition[1] + page.height <= hostPosition[1] + y) return
 		node.setPosition(0, 0, w.toInt(), h.toInt())
-		node.setRenderEffect(RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP))
+		node.setRenderEffect(blurEffect)
 		val recordingCanvas = node.beginRecording()
 		recording = true
 		var drawn = false
 		try {
 			recordingCanvas.translate(pagePosition[0] - hostPosition[0] - x, pagePosition[1] - hostPosition[1] - y)
-			page.draw(recordingCanvas)
+			if (page.id == R.id.edge_root) {
+				// Sample only the full-bleed art, outgoing cover and shade. Replaying
+				// the entire hierarchy can reuse stale child display lists.
+				drawLayer(recordingCanvas, page.findViewById(R.id.image_edge))
+				drawLayer(recordingCanvas, page.findViewById(R.id.edge_previous))
+				drawLayer(recordingCanvas, page.findViewById(R.id.edge_shade))
+			} else {
+				page.draw(recordingCanvas)
+			}
 			drawn = true
 		} catch (e: RuntimeException) {
 			// A view that is mid-draw cannot be copied; show the plain glass this frame rather than crash.
@@ -157,6 +174,17 @@ internal class TopFrostDrawable(
 		canvas.translate(x, y)
 		canvas.drawRenderNode(node)
 		canvas.translate(-x, -y)
+	}
+
+	private fun drawLayer(canvas: Canvas, layer: View) {
+		if (layer.visibility != View.VISIBLE || layer.alpha <= 0f) return
+		if (layer is android.widget.ImageView && layer.drawable == null) return
+		val save = canvas.save()
+		canvas.translate(layer.left.toFloat(), layer.top.toFloat())
+		canvas.concat(layer.matrix)
+		if (layer.alpha < 1f) canvas.saveLayerAlpha(null, (layer.alpha * 255f).toInt())
+		layer.draw(canvas)
+		canvas.restoreToCount(save)
 	}
 
 	/** Blur is cosmetic: after repeated failures fall back to plain glass for the rest of the session instead of crashing. */
@@ -191,8 +219,6 @@ internal class TopFrostDrawable(
 		var failures = 0
 		const val MAX_FAILURES = 3
 
-		/** Off: the top controls use the fixed dark accent tint instead of a live blur of the page behind them. */
-		const val LIVE_BLUR = false
 	}
 }
 
@@ -200,11 +226,11 @@ internal class TopFrostDrawable(
  * Background for a top control when the dock is frosted glass and the user wants the controls to match it,
  * otherwise null so the caller keeps its normal background.
  */
-internal fun topControlGlass(host: View, circle: Boolean = false): Drawable? {
-	if (!UiPackRuntime.topFrostActive) return null
+internal fun topControlGlass(host: View, circle: Boolean = false, outlined: Boolean = false): Drawable? {
+	if (!UiPackRuntime.topFrostActive) return topControlTint(host.context, circle, outlined)
 	// The blur is a nicety: if it kept failing this session, the caller falls back to plain accent glass
-	if (TopFrostDrawable.disabled) return null
+	if (TopFrostDrawable.disabled) return topControlTint(host.context, circle, outlined)
 	// Re-applying a header (theme or config change) reuses the drawable instead of stacking listeners on the view
-	(host.background as? TopFrostDrawable)?.let { if (it.circle == circle) return it }
-	return TopFrostDrawable(host, circle, UiPackRuntime.radius * host.resources.displayMetrics.density)
+	(host.background as? TopFrostDrawable)?.let { if (it.circle == circle && it.outlined == outlined) return it }
+	return TopFrostDrawable(host, circle, outlined, UiPackRuntime.radius * host.resources.displayMetrics.density)
 }

@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.community
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,11 +43,22 @@ fun CommunityDiscussionSheet(
 	currentTimestampSec: Int? = null,
 	passageBlockIndex: Int? = null,
 	passageExcerpt: String = "",
+	sectionImage: android.graphics.Bitmap? = null,
 	feedMediaType: CommunityMediaType? = null,
+	embedded: Boolean = false,
+	paragraphText: ((Int) -> String)? = null,
+	jumpToParagraph: ((Int) -> Boolean)? = null,
 ) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val c = MaterialTheme.colorScheme
+	fun jumpAction(block: Int?): (() -> Unit)? {
+		if (block == null || jumpToParagraph == null) return null
+		return {
+			if (jumpToParagraph(block)) onDismiss()
+			else android.widget.Toast.makeText(context, "Passage unavailable", android.widget.Toast.LENGTH_SHORT).show()
+		}
+	}
 	val activeTab = if (target == null && initialTab in listOf("Feed", "Community")) "Feed" else "Comments"
 	var showReview by remember(target) { mutableStateOf(false) }
 	var session by remember { mutableStateOf<CommunitySession?>(null) }
@@ -61,11 +76,11 @@ fun CommunityDiscussionSheet(
 	var threadId by remember(target) { mutableLongStateOf(0L) }
 	var workId by remember(target) { mutableLongStateOf(0L) }
 	var total by remember(target) { mutableIntStateOf(0) }
-	var page by remember(target, activeTab) { mutableIntStateOf(0) }
+	var page by remember(target, activeTab, passageBlockIndex) { mutableIntStateOf(0) }
 	var cursor by remember(target, activeTab) { mutableStateOf("") }
 	var more by remember { mutableStateOf(false) }
 	val collapsed = remember(target, activeTab, passageBlockIndex) { mutableStateListOf<Long>() }
-	val entries = remember(target, activeTab) { mutableStateListOf<JSONObject>() }
+	val entries = remember(target, activeTab, passageBlockIndex) { mutableStateListOf<JSONObject>() }
 
 	var draft by remember { mutableStateOf("") }
 	var poll by remember(target, activeTab) { mutableStateOf(emptyList<String>()) }
@@ -78,6 +93,10 @@ fun CommunityDiscussionSheet(
 	var replyTo by remember { mutableStateOf<JSONObject?>(null) }
 	var quoteForgeOpen by remember { mutableStateOf(false) }
 	val media = rememberDraftMedia(activeTab)
+	val pageNumber = passageBlockIndex?.takeIf { target?.mediaType == CommunityMediaType.MANGA }?.plus(1)
+	var crop by remember(sectionImage) { mutableStateOf(sectionImage) }
+	val uploadCrop = rememberPreparedUpload(sectionImage)
+	var uploadedCrop by remember(crop) { mutableStateOf<String?>(null) }
 	val postKey = remember(draft, replyTo, activeTab) { java.util.UUID.randomUUID().toString() }
 
 	suspend fun attempt(block: suspend () -> Unit) {
@@ -114,7 +133,7 @@ fun CommunityDiscussionSheet(
 	}
 	val reload: () -> Unit = { page = 0; cursor = ""; replyTo = null; refresh++ }
 
-	LaunchedEffect(sessionLoaded, session, target, activeTab, refresh) {
+	LaunchedEffect(sessionLoaded, session, target, activeTab, passageBlockIndex, refresh) {
 		if (!sessionLoaded) return@LaunchedEffect
 		val server = CommunityPrefs.serverUrl(context)
 		val api = CommunityClient(server, session?.token.orEmpty())
@@ -168,7 +187,7 @@ fun CommunityDiscussionSheet(
 	if (quoteForgeOpen && target != null) {
 		QuoteCardForgeSheet(
 			initialDraft = QuoteCardDraft(
-				quotedText = "",
+				quotedText = passageExcerpt,
 				workTitle = target.workTitle,
 				chapterTitle = target.chapterTitle,
 				coverUrl = target.coverUrl,
@@ -181,15 +200,13 @@ fun CommunityDiscussionSheet(
 		)
 	}
 
-	ModalBottomSheet(
-		onDismissRequest = onDismiss,
-		sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-	) {
+	DiscussionContainer(embedded, onDismiss) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.fillMaxHeight(0.88f)
+				.fillMaxHeight(if (embedded) 1f else .88f)
 				.imePadding()
+				.then(if (embedded) Modifier.navigationBarsPadding().padding(top = 8.dp) else Modifier)
 				.padding(horizontal = 18.dp),
 			verticalArrangement = Arrangement.spacedBy(8.dp),
 		) {
@@ -202,7 +219,8 @@ fun CommunityDiscussionSheet(
 				Column(Modifier.weight(1f)) {
 					val title = when {
 						activeTab == "Feed" -> "Community Feed"
-						passageBlockIndex != null -> if (total > 0) "Paragraph · $total" else "Paragraph Comments"
+						pageNumber != null -> "Page $pageNumber"
+						passageBlockIndex != null -> "Comments"
 						total > 0 -> "$commentTitle · $total"
 						else -> commentTitle
 					}
@@ -211,7 +229,13 @@ fun CommunityDiscussionSheet(
 						Text("${target.mediaType.name.lowercase().replaceFirstChar { it.uppercase() }} · ${target.chapterTitle}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1)
 					}
 				}
-				if (target != null && passageBlockIndex == null) {
+				if (passageBlockIndex != null) {
+					Surface(shape = CircleShape, color = c.primaryContainer) {
+						Text(total.toString(), Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+							color = c.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
+					}
+				}
+				if (target != null && (passageBlockIndex == null || passageExcerpt.isNotBlank())) {
 					FilledTonalIconButton(onClick = { quoteForgeOpen = true }) {
 						Icon(painterResource(R.drawable.ic_edit), "Create quote card")
 					}
@@ -222,18 +246,15 @@ fun CommunityDiscussionSheet(
 			}
 
 			if (passageExcerpt.isNotBlank() && activeTab == "Comments") {
-				Surface(
-					shape = RoundedCornerShape(14.dp),
-					color = c.surfaceContainerHigh,
-					modifier = Modifier.fillMaxWidth(),
-				) {
-					Text(
-						"“$passageExcerpt”",
-						style = MaterialTheme.typography.bodySmall,
-						color = c.onSurfaceVariant,
-						maxLines = 3,
-						modifier = Modifier.padding(12.dp),
-					)
+				PassageExcerpt(passageExcerpt, jumpAction(passageBlockIndex))
+			}
+			crop?.let { image ->
+				Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+					androidx.compose.foundation.Image(image.asImageBitmap(), "Selected section",
+						Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+					Text("Section attached", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+					IconButton({ crop = null }, enabled = !busy) { Icon(painterResource(R.drawable.ic_close), "Remove section") }
 				}
 			}
 
@@ -275,6 +296,16 @@ fun CommunityDiscussionSheet(
 						when (activeTab) {
 							"Comments" -> {
 								if (depth == 0) HorizontalDivider(color = c.outlineVariant.copy(alpha = .5f))
+								if (depth == 0 && passageBlockIndex == null && !entry.isNull("blockIndex")) {
+									val block = entry.optInt("blockIndex")
+									if (target?.mediaType == CommunityMediaType.MANGA) {
+										Text("Page ${block + 1}", Modifier.padding(start = 12.dp, top = 8.dp),
+											style = MaterialTheme.typography.labelMedium, color = c.primary)
+									} else {
+										val excerpt = remember(target, block) { paragraphText?.invoke(block).orEmpty() }
+										if (excerpt.isNotBlank()) PassageExcerpt(excerpt, jumpAction(block))
+									}
+								}
 								CommunityReply(entry, depth, "chapter", myId, actions, collapsed, opId, reload) { replyTo = it }
 							}
 							"Feed" -> {
@@ -338,7 +369,12 @@ fun CommunityDiscussionSheet(
 							}
 						}
 						Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-							MediaTools(media, commentImages = true, busy = busy) { draft += it }
+							if (crop == null) MediaTools(media, commentImages = true, busy = busy) { draft += it }
+							else {
+								var emoji by remember { mutableStateOf(false) }
+								IconButton({ emoji = true }) { Icon(painterResource(R.drawable.ic_emoji_mood), "Emoji") }
+								if (emoji) EmojiPicker(close = { emoji = false }) { draft += it; emoji = false }
+							}
 							if (target != null) {
 								IconButton(onClick = { showReview = true }, enabled = workId > 0L) {
 									Icon(painterResource(R.drawable.ic_star_rate), "Rate and review")
@@ -349,7 +385,7 @@ fun CommunityDiscussionSheet(
 						}
 						Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
 							KeyboardMedia(media) {
-								OutlinedTextField(
+								MentionField(outlined = true,
 									value = draft,
 									onValueChange = { draft = it },
 									modifier = Modifier.weight(1f).then(media.receiver()),
@@ -360,14 +396,20 @@ fun CommunityDiscussionSheet(
 								)
 							}
 							IconButton(
-								enabled = (draft.isNotBlank() || media.url.isNotEmpty()) && (poll.isEmpty() || draft.isNotBlank()) && !busy && !media.uploading && (activeTab == "Feed" || threadId > 0L),
+								enabled = (draft.isNotBlank() || media.url.isNotEmpty() || crop != null) && (poll.isEmpty() || draft.isNotBlank()) && !busy && !media.uploading && (activeTab == "Feed" || threadId > 0L),
 								onClick = {
 									scope.launch {
 										val s = session ?: return@launch
 										attempt {
+											val api = CommunityClient(s.server, s.token)
+											val uploadedUrl = crop?.let { image ->
+												uploadedCrop ?: uploadCrop(api) {
+													val bytes = java.io.ByteArrayOutputStream()
+													check(image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, bytes))
+													prepareCommunityImage(bytes.toByteArray().inputStream())
+												}.also { uploadedCrop = it }
+											} ?: media.url.takeIf { it.isNotEmpty() }
 											withContext(Dispatchers.IO) {
-												val api = CommunityClient(s.server, s.token)
-												val uploadedUrl = media.url.takeIf { it.isNotEmpty() }
 												if (activeTab == "Feed") {
 													api.postSocial(
 														draft,
@@ -376,7 +418,7 @@ fun CommunityDiscussionSheet(
 														postKey = postKey,
 														mediaType = feedMediaType ?: target?.mediaType ?: CommunityMediaType.NOVEL,
 													)
-												} else if (passageBlockIndex != null && uploadedUrl == null && replyTo == null && poll.isEmpty()) {
+												} else if (passageBlockIndex != null && pageNumber == null && uploadedUrl == null && replyTo == null && poll.isEmpty()) {
 													api.postPassageComment(threadId, passageBlockIndex, draft, spoiler = spoiler)
 												} else {
 													api.postComment(
@@ -384,6 +426,7 @@ fun CommunityDiscussionSheet(
 														body = draft,
 														parentId = replyTo?.optLong("id"),
 														blockIndex = passageBlockIndex,
+														pageNumber = pageNumber,
 														poll = poll,
 														spoiler = spoiler,
 														timestampSec = currentTimestampSec,
@@ -394,6 +437,7 @@ fun CommunityDiscussionSheet(
 											}
 											draft = ""
 											poll = emptyList()
+											crop = null
 											media.clear()
 											replyTo = null
 											page = 0
@@ -408,6 +452,20 @@ fun CommunityDiscussionSheet(
 				}
 			}
 		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DiscussionContainer(embedded: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+	if (embedded) {
+		androidx.activity.compose.BackHandler(onBack = onDismiss)
+		Surface(Modifier.fillMaxSize(), content = content)
+	} else {
+		ModalBottomSheet(
+			onDismissRequest = onDismiss,
+			sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+		) { content() }
 	}
 }
 
@@ -433,8 +491,11 @@ internal fun SocialPostCard(
 	Surface(shape = RoundedCornerShape(20.dp), color = c.surfaceContainerHigh) {
 		Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				AvatarBadge(name = author, avatarUrl = authorAvatar, sizeDp = 30)
-				Text(author, color = c.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+				val profileContext = LocalContext.current
+				val memberId = post.optJSONObject("author")?.optLong("id") ?: 0L
+				val profileLink = Modifier.clickable(enabled = memberId > 0) { openProfile(profileContext,memberId) }
+				Box(profileLink) { AvatarBadge(name = author, avatarUrl = authorAvatar, sizeDp = 30) }
+				Text(author, color = c.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).then(profileLink))
 				Text(post.optString("createdAt").take(10), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
 				menu()
 			}
@@ -617,7 +678,7 @@ internal fun SocialPostRepliesSheet(
 				Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { MediaTools(media, commentImages = true, busy = busy) { draft += it } }
 				Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
 					KeyboardMedia(media) {
-						TextField(
+						MentionField(
 							value = draft,
 							onValueChange = { draft = it },
 							modifier = Modifier.weight(1f).then(media.receiver()),
@@ -683,3 +744,22 @@ private fun communitySheetFieldColors() = TextFieldDefaults.colors(
 	unfocusedIndicatorColor = Color.Transparent,
 	disabledIndicatorColor = Color.Transparent,
 )
+
+
+@Composable
+private fun PassageExcerpt(passageExcerpt: String, onJump: (() -> Unit)?) {
+	val c = MaterialTheme.colorScheme
+	var expanded by remember(passageExcerpt) { mutableStateOf(false) }
+	Surface(shape = RoundedCornerShape(18.dp), color = c.primary.copy(alpha = .08f),
+		modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(
+			onClick = { expanded = !expanded }, onLongClickLabel = "Jump to passage", onLongClick = onJump,
+		)) {
+		Row(Modifier.height(IntrinsicSize.Min).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+			Spacer(Modifier.width(3.dp).fillMaxHeight().background(c.primary, CircleShape))
+			Text("“$passageExcerpt”", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+				fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+				color = c.onSurface, maxLines = if (expanded) 7 else 3,
+				overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+		}
+	}
+}

@@ -216,6 +216,21 @@ class MainNavigationDelegate(
 		listeners.remove(listener)
 	}
 
+	private var pendingCommunity: Boolean? = null
+
+	// Both buttons use the existing Explore host, including its toolbar and search scope.
+	fun openExploreDestination(community: Boolean) {
+		if (fragmentManager.isStateSaved) return
+		val current = primaryFragment as? ExploreFragment
+		if (current != null) {
+			current.showDockDestination(community)
+			return
+		}
+		pendingCommunity = community
+		if (navBar.menu.findItem(R.id.nav_explore) != null) navBar.selectedItemId = R.id.nav_explore
+		else onNavigationItemSelected(R.id.nav_explore)
+	}
+
 	fun showHistory() {
         if (navBar.menu.findItem(R.id.nav_history) != null) navBar.selectedItemId = R.id.nav_history
         else onNavigationItemSelected(R.id.nav_history)
@@ -312,6 +327,10 @@ class MainNavigationDelegate(
 		transaction.setMaxLifecycle(shownFragment, Lifecycle.State.RESUMED)
 		transaction.runOnCommit {
 			val shown = primaryFragment ?: shownFragment
+			if (shown is ExploreFragment) {
+				pendingCommunity?.let { shown.showDockDestination(it) }
+				pendingCommunity = null
+			}
 			// Tabs are kept alive, so the list would otherwise retain its previous scroll position.
 			// Reset it to the top so every tab always opens at the top. Done here, before the first
 			// frame is drawn (and while the fade-in is still near-transparent), so there's no visible jump.

@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.main.ui
 
 import android.animation.ValueAnimator
+import org.koitharu.kotatsu.settings.splashIdentity
+import org.koitharu.kotatsu.settings.SplashIdentity
 import android.app.Activity
 import android.content.Context
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
@@ -16,7 +18,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.res.ResourcesCompat
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -35,16 +36,16 @@ object UiPackSplash {
 
 	fun show(activity: Activity, settings: AppSettings) {
 		if (settings.isPerformanceMode || !settings.isStartupAnimation) return
-		val style = settings.startupStyle
-		if (style == StartupStyle.DEFAULT) {
-			when (settings.activeStyle?.startup) {
-				"MARK" -> { YugenSplashOverlay.show(activity); return }
-				"LUNAR" -> Unit
-				else -> return
-			}
+		val identity = activity.splashIdentity()
+		val getsu = identity.logo == R.mipmap.yugen_getsu ||
+			settings.homeVisualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
+		val style = if (getsu) StartupStyle.DEFAULT else settings.startupStyle
+		if (identity.custom != null || (!getsu && style == StartupStyle.DEFAULT)) {
+			YugenSplashOverlay.show(activity, identity)
+			return
 		}
 		val decor = activity.window.decorView as? ViewGroup ?: return
-		val view = PackSplashView(activity, style)
+		val view = PackSplashView(activity, style, identity)
 		decor.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 		view.start { (view.parent as? ViewGroup)?.removeView(view) }
 	}
@@ -53,7 +54,7 @@ object UiPackSplash {
 private fun ease(t: Float) = 1f - (1f - t).pow(3)
 private fun seg(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)
 
-private class PackSplashView(context: Context, private val style: StartupStyle) : View(context) {
+private class PackSplashView(context: Context, private val style: StartupStyle, private val identity: SplashIdentity) : View(context) {
 
 	private val totalMs = when (style) { StartupStyle.TERMINAL -> 2700L; StartupStyle.RING -> 2300L; StartupStyle.DEFAULT -> 1650L }
 	private var tMs = 0f
@@ -63,7 +64,7 @@ private class PackSplashView(context: Context, private val style: StartupStyle) 
 	private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val mono: Typeface? = ResourcesCompat.getFont(context, R.font.pack_dejavu_sans_mono)
 	private val sans: Typeface? = ResourcesCompat.getFont(context, R.font.pack_opensans_body)
-	private val logo = checkNotNull(AppCompatResources.getDrawable(context, R.drawable.ic_yugen_logo))
+	private val logo = identity.drawable(context)
 
 	init {
 		isClickable = true
@@ -119,11 +120,11 @@ private class PackSplashView(context: Context, private val style: StartupStyle) 
 		logo.draw(c)
 		c.restore()
 		// wordmark typed one letter at a time
-		val size = 34 * d
+		val size = min(34 * d, width * .82f / identity.name.length.coerceAtLeast(1))
 		p.typeface = mono; p.textSize = size; p.color = Color.WHITE
 		val ls = size * 0.42f
 		val cell = p.measureText("M") + ls
-		val word = "YUGEN"
+		val word = identity.name.uppercase()
 		val letters = word.length
 		val typed = (seg(t, 1.1f, 2.0f) * letters).toInt()
 		val total = cell * letters - ls
@@ -143,7 +144,7 @@ private class PackSplashView(context: Context, private val style: StartupStyle) 
 		}
 		// boot log
 		p.textSize = 12 * d; p.color = Color.argb(107, 255, 255, 255)
-		val lines = arrayOf(0.15f to "Started Yugen", 0.5f to "Mounted library folders", 0.85f to "Reached target Browse")
+		val lines = arrayOf(0.15f to "Started ${identity.name}", 0.5f to "Mounted library folders", 0.85f to "Reached target Browse")
 		var y = h - 24 * d - (lines.size - 1) * 21 * d
 		for ((at, text) in lines) {
 			if (t >= at) {
@@ -175,10 +176,10 @@ private class PackSplashView(context: Context, private val style: StartupStyle) 
 		logo.draw(c)
 		c.restore()
 		// wordmark rises letter by letter, the spinner turns under it
-		val size = 38 * d
+		val size = min(38 * d, width * .82f / identity.name.length.coerceAtLeast(1))
 		p.typeface = sans; p.textSize = size; p.color = Color.WHITE
 		val gap = size * .3f
-		val word = "YUGEN"
+		val word = identity.name.uppercase()
 		val widths = word.map { p.measureText(it.toString()) }
 		var x = cx - (widths.sum() + gap * (word.length - 1)) / 2f
 		val base = cy + lh / 2 + 24 * d
@@ -208,7 +209,7 @@ private class PackSplashView(context: Context, private val style: StartupStyle) 
     private val moonAccent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
     private fun drawGetsu(c: Canvas) {
         val t = (tMs / totalMs).coerceIn(0f, 1f)
-        val ink = Color.rgb(7, 7, 9)
+        val ink = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.amoled) Color.BLACK else Color.rgb(7, 7, 9)
         val cx = width * .5f
         val cy = height * .46f
         val r = min(52f * d, min(width, height) * .16f)

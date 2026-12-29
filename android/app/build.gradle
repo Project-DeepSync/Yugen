@@ -32,6 +32,10 @@ android {
 		}
 		// Public identifier (the OAuth device flow needs no secret). Pass -PGITHUB_CLIENT_ID=... or set
 		// the GITHUB_CLIENT_ID env var; empty hides GitHub sync.
+		// Public Discord application ID. Do not publish presence under the upstream app.
+		def discordId = project.findProperty('YUGEN_DISCORD_APP_ID') ?: System.getenv('YUGEN_DISCORD_APP_ID') ?: '1358012935875858432'
+		if (discordId && !(discordId ==~ /[0-9]{17,20}/)) throw new GradleException('Invalid Yugen Discord application ID')
+		buildConfigField 'String', 'DISCORD_APP_ID', '"' + discordId + '"'
 		def githubClientId = project.findProperty('GITHUB_CLIENT_ID') ?: System.getenv('GITHUB_CLIENT_ID') ?: ''
 		buildConfigField 'boolean', 'LOCAL_COMMUNITY', 'false'
 		buildConfigField 'String', 'GITHUB_CLIENT_ID', '"' + githubClientId + '"'
@@ -275,6 +279,7 @@ configurations.configureEach {
 }
 
 dependencies {
+	implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
 	implementation "com.google.mlkit:text-recognition:16.0.1"
 	implementation "com.google.mlkit:text-recognition-japanese:16.0.1"
 	implementation "com.google.mlkit:text-recognition-chinese:16.0.1"
@@ -388,7 +393,6 @@ dependencies {
 	implementation libs.ssiv
 	implementation libs.disk.lru.cache
 	implementation libs.markwon
-	implementation libs.kizzyrpc
 
 	implementation libs.acra.dialog
 

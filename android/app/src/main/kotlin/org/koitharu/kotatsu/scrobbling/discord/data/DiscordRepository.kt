@@ -31,7 +31,7 @@ class DiscordRepository @Inject constructor(
 	@BaseHttpClient private val httpClient: OkHttpClient,
 ) {
 
-	private val appId = context.getString(R.string.discord_app_id)
+	private val appId = org.koitharu.kotatsu.BuildConfig.DISCORD_APP_ID
 
 	suspend fun getMediaProxyUrl(url: String): String? {
 		if (isMediaProxyUrl(url)) {

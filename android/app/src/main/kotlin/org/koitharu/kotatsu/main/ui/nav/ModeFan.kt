@@ -1,9 +1,5 @@
 package org.koitharu.kotatsu.main.ui.nav
 
-import android.view.View
-import android.app.Activity
-import android.content.ContextWrapper
-import android.view.Window
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -32,6 +28,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +56,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -94,9 +92,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -119,7 +114,7 @@ import kotlin.math.sin
  *
  *  - **Tap**: continue reading / watching (with nothing to resume, it opens the fan to pick from).
  *  - **Pull** (drag past 14dp): a quarter-circle fan blooms from the button, the nav bar slides away and the page
- *    dims. The mode under the thumb is highlighted with a glowing spoke and a tick; releasing switches to it.
+ *    dims. The mode under the thumb is highlighted with a soft halo and a tick; releasing switches to it.
  *  - **Hold** for 0.85 s without pulling: opens the details of the last title, with a ring charging around the
  *    button and two soft ticks on the way.
  *
@@ -135,7 +130,11 @@ import kotlin.math.sin
 private const val HOLD_MS = 850
 
 /** Node angles measured from "straight left" (0) to "straight up" (90), as in the prototype. */
-private fun HomeMode.fanAngle(): Float = when (this) {
+private fun HomeMode.fanAngle(centered: Boolean): Float = if (centered) when (this) {
+	HomeMode.ANIME -> 150f
+	HomeMode.MANGA -> 90f
+	HomeMode.NOVEL -> 30f
+} else when (this) {
 	HomeMode.ANIME -> 72f
 	HomeMode.MANGA -> 45f
 	HomeMode.NOVEL -> 18f
@@ -144,18 +143,7 @@ private fun HomeMode.fanAngle(): Float = when (this) {
 /** Room kept free above the fan for the status bar and the "Switch mode" pill. */
 private val FAN_TOP_ROOM = 150.dp
 private val FAN_MIN_RADIUS = 230.dp
-private val FAN_MIN_NODE_RADIUS = 150.dp
 private val FAN_EDGE_MARGIN = 16.dp
-
-/** The small gap between the button and the panel's right and bottom edges, the same on both sides. */
-private val FAN_CORNER_GAP = 6.dp
-
-/** Corner rounding of the panel: at the button's corner, and at the two outer ends of the arc. */
-private val FAN_TIP_CORNER = 32.dp
-private val FAN_END_CORNER = 26.dp
-
-/** The gap between the panel's corner and the screen's right and bottom edges: barely a millimetre, as in the prototype. */
-private val FAN_SCREEN_GAP = 6.dp
 private val PILL_MAX_WIDTH = 270.dp
 private val NODE_W = 72.dp
 
@@ -163,19 +151,10 @@ private val NODE_W = 72.dp
 private val SPLIT_GAP = 6.dp
 private val SPLIT_INNER_CORNER = 6.dp
 private val NODE_CORNER = 21.dp
-private const val SELECTED_SCALE = 1.16f
+private const val SELECTED_SCALE = 1.09f
 private val PILL_SLOP = 6.dp
 private val NODE_H = 68.dp
 private val FAB_SIZE = 52.dp
-
-/** The fan always floats over a black scrim, so it keeps the prototype's dark glass palette in light and dark themes. */
-private val GlassTop = Color(0xFF2E2E36)
-private val GlassBottom = Color(0xFF18181D)
-private val NodeFill = Color(0xFF2C2C30)
-private val PillFill = Color(0xFF18181C)
-private val MutedText = Color(0xFFA1A1AA)
-private val Emerald = Color(0xFF34C759)
-private val EmeraldOnWhite = Color(0xFF059669)
 
 private enum class FanEnd { TAP, PULL, HOLD }
 
@@ -199,65 +178,61 @@ private fun modeTitleRes(mode: HomeMode): Int = when (mode) {
 	HomeMode.MANGA -> R.string.ds_mode_manga
 }
 
-/**
- * Where the fan sits: a true quarter-circle whose corner [center] is the bottom-right corner of the screen (a hair
- * indented), exactly like the prototype. The button copy [fabCenter] is tucked into that corner, and the three modes are
- * on a ring of [nodeRadius] around [center]. None of it depends on where the real button is on the page.
- */
+/** Both hit testing and rendering use the button bounds captured at the start of a hold. */
 private class FanGeometry(val center: Offset, val fabCenter: Offset, val radius: Float, val nodeRadius: Float)
 
-/** The activity window behind [this] view, if any. */
-private fun View.hostWindow(): Window? {
-	var ctx = context
-	while (ctx is ContextWrapper) {
-		if (ctx is Activity) return ctx.window
-		ctx = ctx.baseContext
+private fun Density.fanGeometry(window: Size, anchor: Offset, diameter: Dp, centered: Boolean): FanGeometry {
+	if (centered) {
+		val origin = Offset(window.width / 2, window.height)
+		val radius = min(min(origin.x, 240.dp.toPx()), (window.height - FAN_TOP_ROOM.toPx()).coerceAtLeast(1f))
+		val fab = Offset(origin.x, max(anchor.y, window.height - 53.dp.toPx()))
+		return FanGeometry(origin, fab, radius, radius * .76f)
 	}
-	return null
+	val origin = Offset(window.width, window.height)
+	val inset = (diameter / 2 + 18.dp).toPx()
+	val fab = if (anchor == Offset.Zero) {
+		Offset(window.width - inset, window.height - max(inset, 56.dp.toPx()))
+	} else anchor
+	val available = min(origin.y - FAN_TOP_ROOM.toPx(), origin.x - FAN_EDGE_MARGIN.toPx())
+	val radius = min(max(window.width * .74f, FAN_MIN_RADIUS.toPx()), available.coerceAtLeast(1f))
+	return FanGeometry(origin, fab, radius, radius * .81f)
 }
 
-private fun Density.fanGeometry(window: Size): FanGeometry {
-	val half = (FAB_SIZE / 2).toPx()
-	val gap = FAN_CORNER_GAP.toPx()
-	val edge = FAN_SCREEN_GAP.toPx()
-	// Anchored to the screen corner, not to the real button: the system navigation is hidden while the fan is open,
-	// so the panel can sit right at the edge with gesture navigation and with three buttons alike.
-	val origin = Offset(window.width - edge, window.height - edge)
-	val fab = Offset(origin.x - gap - half, origin.y - gap - half)
-	val radius = min(window.width * 0.7f, min(origin.y - FAN_TOP_ROOM.toPx(), origin.x - FAN_EDGE_MARGIN.toPx()))
-		.coerceAtLeast(FAN_MIN_RADIUS.toPx())
-	return FanGeometry(origin, fab, radius, radius * 0.84f)
-}
-
-/** The quarter-circle with soft corners: [tip] at the button's corner, [end] at the two outer ends of the arc. */
-private fun fanPath(origin: Offset, r: Float, tip: Float, end: Float): Path {
-	val tTop = Math.toRadians(Math.toDegrees((end / r).toDouble()))
-	val tDeg = Math.toDegrees((end / r).toDouble()).toFloat()
-	val rect = Rect(origin.x - r, origin.y - r, origin.x + r, origin.y + r)
-	val tipRect = Rect(origin.x - tip * 2, origin.y - tip * 2, origin.x, origin.y)
-	return Path().apply {
-		moveTo(origin.x - tip, origin.y)
-		arcTo(tipRect, 90f, -90f, false)
-		lineTo(origin.x, origin.y - r + end)
-		quadraticBezierTo(origin.x, origin.y - r, origin.x - r * sin(tTop).toFloat(), origin.y - r * cos(tTop).toFloat())
-		arcTo(rect, 270f - tDeg, -(90f - 2f * tDeg), false)
-		quadraticBezierTo(origin.x - r, origin.y, origin.x - r + end, origin.y)
+private fun fanPath(origin: Offset, r: Float, centered: Boolean, rimOnly: Boolean = false): Path = Path().apply {
+	val x = origin.x
+	val y = origin.y
+	val inset = r * .105f
+	val along = r * cos(.105f)
+	val rise = r * sin(.105f)
+	val trim = Math.toDegrees(.105).toFloat()
+	moveTo(x - r + inset, y)
+	quadraticBezierTo(x - r, y, x - along, y - rise)
+	arcTo(Rect(x - r, y - r, x + r, y + r), 180f + trim, (if (centered) 180f else 90f) - 2 * trim, false)
+	if (centered) quadraticBezierTo(x + r, y, x + r - inset, y)
+	else quadraticBezierTo(x, y - r, x, y - r + inset)
+	if (!rimOnly) {
+		lineTo(x, y)
 		close()
 	}
 }
 
 /** Picks the mode for a thumb [dx]/[dy] away from the button (both positive towards left/up), or null near the button. */
-private fun pickMode(dx: Float, dy: Float, radiusPx: Float, nearPx: Float, deadPx: Float): HomeMode? {
+private fun pickMode(dx: Float, dy: Float, radiusPx: Float, nearPx: Float, deadPx: Float, centered: Boolean): HomeMode? {
 	if (hypot(dx, dy) < deadPx) return null
 	// Magnetic: close to a node wins over the angle zones.
 	HomeMode.entries.minByOrNull { m ->
-		val a = Math.toRadians(m.fanAngle().toDouble())
+		val a = Math.toRadians(m.fanAngle(centered).toDouble())
 		hypot(dx - radiusPx * cos(a).toFloat(), dy - radiusPx * sin(a).toFloat())
 	}?.let { m ->
-		val a = Math.toRadians(m.fanAngle().toDouble())
+		val a = Math.toRadians(m.fanAngle(centered).toDouble())
 		if (hypot(dx - radiusPx * cos(a).toFloat(), dy - radiusPx * sin(a).toFloat()) < nearPx) return m
 	}
-	val angle = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+	val angle = Math.toDegrees(atan2(max(0f, dy), dx).toDouble()).toFloat()
+	if (centered) return when {
+		angle >= 120f -> HomeMode.ANIME
+		angle >= 60f -> HomeMode.MANGA
+		else -> HomeMode.NOVEL
+	}
 	return when {
 		angle >= 58.5f -> HomeMode.ANIME
 		angle >= 31.5f -> HomeMode.MANGA
@@ -266,8 +241,8 @@ private fun pickMode(dx: Float, dy: Float, radiusPx: Float, nearPx: Float, deadP
 }
 
 /** The half (Anime above, TV & Movies below) under a thumb at [x]/[y] in the window, or null when it is on neither. */
-private fun Density.streamingPillAt(x: Float, y: Float, g: FanGeometry): StreamingKind? {
-	val a = Math.toRadians(HomeMode.ANIME.fanAngle().toDouble())
+private fun Density.streamingPillAt(x: Float, y: Float, g: FanGeometry, centered: Boolean): StreamingKind? {
+	val a = Math.toRadians(HomeMode.ANIME.fanAngle(centered).toDouble())
 	val cx = g.center.x - g.nodeRadius * cos(a).toFloat()
 	val cy = g.center.y - g.nodeRadius * sin(a).toFloat()
 	val halfW = NODE_W.toPx() * SELECTED_SCALE / 2f + PILL_SLOP.toPx()
@@ -280,8 +255,13 @@ private fun Density.streamingPillAt(x: Float, y: Float, g: FanGeometry): Streami
 internal fun ModeFanButton(
 	postMode: Boolean,
 	onNewPost: () -> Unit,
+	onCommunity: (() -> Unit)? = null,
+	embedded: Boolean = false,
 	dockColors: FloatingNavBarColors,
-    dockUrl: String? = null,
+    liveGlass: Boolean = false,
+	fanGlass: Boolean = liveGlass,
+	centered: Boolean = false,
+	tabContent: (@Composable (Float) -> Unit)? = null,
 	mode: HomeMode,
 	streamingKind: StreamingKind,
 	/** The kind Streaming shows directly, or null when the fan splits it into Anime and TV & Movies. */
@@ -303,9 +283,13 @@ internal fun ModeFanButton(
 	// Which Streaming pill is lit while Streaming is highlighted
 	var highlightedKind by remember { mutableStateOf(streamingDefault ?: streamingKind) }
 	var locked by remember { mutableStateOf(false) }
-	// Where the real button is in the window right now, for the thumb maths. The fan itself is anchored to the
-	// screen corner and ignores it.
+	val diameter = when {
+		embedded -> 44.dp
+		onCommunity != null -> 70.dp
+		else -> FAB_SIZE
+	}
 	var liveCenter by remember { mutableStateOf(Offset.Zero) }
+	var anchor by remember { mutableStateOf(Offset.Zero) }
 	val currentMode by rememberUpdatedState(mode)
 	val canContinue by rememberUpdatedState(continueEnabled)
 	val setOpen by rememberUpdatedState(onFanOpenChange)
@@ -314,11 +298,11 @@ internal fun ModeFanButton(
 	val defaultKind by rememberUpdatedState(streamingDefault)
 	val selectStreaming by rememberUpdatedState(onStreamingSelected)
 	val doContinue by rememberUpdatedState(onContinue)
+	val openCommunity by rememberUpdatedState(if (postMode) onNewPost else onCommunity)
 	val doDetails by rememberUpdatedState(onDetails)
 
 	fun closeFan() {
-		highlighted = null
-		locked = false
+		// Keep the final selection and hint stable through the exit animation.
 		setOpen(false)
 	}
 
@@ -337,53 +321,35 @@ internal fun ModeFanButton(
 		setOpen(true)
 	}
 
-	// The system navigation (the gesture line or the three buttons) is tucked away while the fan is open, so the
-	// corner stays clean like in the prototype. A swipe from the edge still brings it back for a moment.
-	DisposableEffect(fanOpen) {
-		val controller = view.hostWindow()?.let { WindowCompat.getInsetsController(it, view) }
-		val previous = controller?.systemBarsBehavior
-		val hide = fanOpen && controller != null
-		if (hide && controller != null) {
-			controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-			controller.hide(WindowInsetsCompat.Type.navigationBars())
-		}
-		onDispose {
-			if (hide && controller != null) {
-				controller.show(WindowInsetsCompat.Type.navigationBars())
-				if (previous != null) controller.systemBarsBehavior = previous
-			}
-		}
-	}
-
 	val fanProgress by animateFloatAsState(
 		targetValue = if (fanOpen) 1f else 0f,
-		animationSpec = spring(dampingRatio = 0.62f, stiffness = 380f),
+		animationSpec = spring(dampingRatio = 1f, stiffness = if (fanOpen) 340f else 480f),
 		label = "fanProgress",
 	)
 	val pressScale by animateFloatAsState(
-		targetValue = if (holding) 0.92f else 1f,
-		animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+		targetValue = if (holding) (if (embedded) .96f else .93f) else 1f,
+		animationSpec = spring(dampingRatio = 0.94f, stiffness = 480f),
 		label = "fabPress",
 	)
 	val cs = MaterialTheme.colorScheme
 	val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation
 	val container by animateColorAsState(
 		targetValue = when {
-			fanOpen -> cs.surfaceContainerHighest
-			getsu -> Color(0xFF0D0E13)
+			fanOpen -> cs.surface
+			getsu -> cs.surface
 			else -> Color(dockColors.container)
 		},
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "fabContainer",
 	)
 	val content by animateColorAsState(
-		targetValue = if (getsu) Color.White else Color(dockColors.selectedContainer),
+		targetValue = if (getsu) cs.onSurface else Color(dockColors.selectedContainer),
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "fabContent",
 	)
 	val ringColor = cs.primary
 	val ringTrack = cs.onSurface.copy(alpha = 0.12f)
-	val label = stringResource(if (postMode) R.string.post else R.string.ds_mode_switch)
+	val label = stringResource(if (postMode) R.string.post else if (onCommunity != null) R.string.nav_community_tab else R.string.ds_mode_switch)
 	val actionDetails = stringResource(R.string.ds_mode_open_details)
 	val actionContinue = stringResource(R.string._continue)
 	val labelAnime = stringResource(R.string.ds_mode_anime)
@@ -391,49 +357,55 @@ internal fun ModeFanButton(
 	val labelManga = stringResource(R.string.ds_mode_manga)
 	val labelNovel = stringResource(R.string.ds_mode_novel)
 
-	Box(modifier = Modifier.padding(horizontal = 2.dp)) {
+	Box(modifier = Modifier.padding(horizontal = if (embedded) 0.dp else 2.dp)) {
 		Surface(
-			shape = if (getsu) RoundedCornerShape(4.dp) else RoundedCornerShape(18.dp),
+			shape = if (embedded && tabContent != null) androidx.compose.ui.graphics.RectangleShape else if (onCommunity != null) RoundedCornerShape(50) else if (getsu) RoundedCornerShape(4.dp) else RoundedCornerShape(18.dp),
 			color = container,
 			contentColor = content,
-			border = androidx.compose.foundation.BorderStroke(
+			border = if (embedded) null else androidx.compose.foundation.BorderStroke(
 				1.dp,
 				if (getsu) cs.outline.copy(alpha = 0.35f) else cs.primary.copy(alpha = 0.28f),
 			),
 			modifier = Modifier
-				.size(FAB_SIZE)
+				.then(if (embedded && tabContent != null) Modifier.fillMaxSize() else Modifier.size(if (embedded) 60.dp else if (onCommunity != null) 70.dp else FAB_SIZE))
 				.onGloballyPositioned { liveCenter = it.boundsInWindow().center }
-				// The real button steps aside while the fan is open (its copy sits in the screen corner), but it stays
+				// The real button steps aside while the fan is open (its copy stays over the button), but it stays
 				// in the layout, so it keeps receiving the gesture and can never ghost through the scrim.
 				.graphicsLayer {
 					scaleX = pressScale
 					scaleY = pressScale
 					alpha = 1f - fanProgress.coerceIn(0f, 1f)
 				}
-				.drawBehind {
-					// Charge ring for the one-second hold, drawn just outside the button
-					if (ring.value > 0.001f) {
-						val pad = 6.dp.toPx()
-						val topLeft = Offset(-pad, -pad)
-						val ringSize = Size(size.width + pad * 2, size.height + pad * 2)
-						drawArc(ringTrack, 0f, 360f, false, topLeft, ringSize, style = Stroke(3.dp.toPx()))
-						drawArc(
-							ringColor, -90f, 360f * ring.value, false, topLeft, ringSize,
-							style = Stroke(3.dp.toPx(), cap = StrokeCap.Round),
-						)
+				.drawWithContent {
+					drawContent()
+					if (tabContent == null && ring.value > .001f) {
+						val stroke = if (embedded) 2.dp.toPx() else 2.5.dp.toPx()
+						val radius = when {
+							embedded -> diameter.toPx() / 2 + 2.dp.toPx()
+							onCommunity != null -> size.minDimension / 2 - 3.dp.toPx()
+							else -> size.minDimension / 2 - 2.dp.toPx()
+						}
+						val bounds = Size(radius * 2, radius * 2)
+						val corner = center - Offset(radius, radius)
+						drawArc(ringTrack, 0f, 360f, false, corner, bounds, style = Stroke(stroke))
+						drawArc(ringColor, -90f, 360f * ring.value, false, corner, bounds,
+							style = Stroke(stroke, cap = StrokeCap.Round))
 					}
 				}
-				.then(if (postMode) {
+				.then(if (postMode && onCommunity == null) {
 					Modifier.clickable(onClickLabel = label, onClick = onNewPost)
 						.semantics { contentDescription = label }
 				} else Modifier.semantics {
 					contentDescription = label
+					if (onCommunity != null) androidx.compose.ui.semantics.SemanticsActions.OnClick.let { action ->
+						this[action] = androidx.compose.ui.semantics.AccessibilityAction(label) { openCommunity?.invoke(); true }
+					}
 					customActions = listOf(
 						CustomAccessibilityAction(labelAnime) { selectStreaming(StreamingKind.ANIME); true },
 						CustomAccessibilityAction(labelTvMovies) { selectStreaming(StreamingKind.TV_MOVIES); true },
 						CustomAccessibilityAction(labelManga) { select(HomeMode.MANGA); true },
 						CustomAccessibilityAction(labelNovel) { select(HomeMode.NOVEL); true },
-					) + if (continueEnabled) {
+					) + if (continueEnabled && onCommunity == null) {
 						listOf(
 							CustomAccessibilityAction(actionContinue) { doContinue(); true },
 							CustomAccessibilityAction(actionDetails) { doDetails(); true },
@@ -442,13 +414,14 @@ internal fun ModeFanButton(
 						emptyList()
 					}
 				}
-				.pointerInput(Unit) {
-					val pullPx = 14.dp.toPx()
+				.pointerInput(diameter, embedded, centered) {
+					val pullPx = if (embedded) 11.dp.toPx() else 14.dp.toPx()
 					val nearPx = 54.dp.toPx()
 					val deadPx = 24.dp.toPx()
 					awaitEachGesture {
 						val down = awaitFirstDown(requireUnconsumed = false)
 						down.consume()
+						anchor = liveCenter
 						holding = true
 						val start = down.position
 						val charge = scope.launch {
@@ -488,7 +461,10 @@ internal fun ModeFanButton(
 							when (outcome) {
 								FanEnd.TAP -> {
 									holding = false
-									if (canContinue) {
+									if (openCommunity != null) {
+										haptic(HapticEffect.CLICK)
+										openCommunity?.invoke()
+									} else if (canContinue) {
 										haptic(HapticEffect.CLICK)
 										doContinue()
 									} else {
@@ -498,7 +474,10 @@ internal fun ModeFanButton(
 								}
 
 								FanEnd.HOLD -> {
-									if (canContinue) {
+									if (openCommunity != null) {
+										holding = false
+										openFan(isLocked = true)
+									} else if (canContinue) {
 										haptic(HapticEffect.LONG_PRESS)
 										doDetails()
 									} else {
@@ -521,23 +500,24 @@ internal fun ModeFanButton(
 										val change = event.changes.firstOrNull { it.id == down.id } ?: break
 										change.consume()
 										if (!change.pressed) break
-										// Thumb position in the window, measured from the screen corner the fan grows out of
-										val g = fanGeometry(Size(view.rootView.width.toFloat(), view.rootView.height.toFloat()))
+										// Thumb position in the window, relative to this dock’s fan
+										val g = fanGeometry(Size(view.rootView.width.toFloat(), view.rootView.height.toFloat()), anchor, diameter, centered)
 										val winX = liveCenter.x + (change.position.x - size.width / 2f)
 										val winY = liveCenter.y + (change.position.y - size.height / 2f)
 										val dx = g.center.x - winX
 										val dy = g.center.y - winY
 										// Ignore the stretch between the corner and the button, so a small pull never flips the highlight
+										if (hypot(winX - anchor.x, winY - anchor.y) < deadPx) continue
 										val dead = hypot(g.center.x - g.fabCenter.x, g.center.y - g.fabCenter.y) + 12.dp.toPx()
 										// With Streaming split, a thumb on one of its halves wins over the angle zones
-										val pill = if (defaultKind == null && highlighted == HomeMode.ANIME) streamingPillAt(winX, winY, g) else null
+										val pill = if (defaultKind == null && highlighted == HomeMode.ANIME) streamingPillAt(winX, winY, g, centered) else null
 										if (pill != null) {
 											if (pill != highlightedKind) {
 												highlightedKind = pill
 												haptic(HapticEffect.TICK)
 											}
 										} else {
-											val picked = pickMode(dx, dy, g.nodeRadius, nearPx, dead)
+											val picked = pickMode(dx, dy, g.nodeRadius, nearPx, dead, centered)
 											if (picked != null && picked != highlighted) {
 												highlighted = picked
 												highlightedKind = restingKind()
@@ -569,33 +549,52 @@ internal fun ModeFanButton(
 				}),
 		) {
 			Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-				DockGlass(dockUrl, RoundedCornerShape(18.dp), Modifier.matchParentSize())
-                if (dockUrl != null && android.os.Build.VERSION.SDK_INT >= 31) {
-                    Spacer(Modifier.matchParentSize().background(container))
-                }
-                // The icon swaps with a little spring and turn when the mode changes
-				AnimatedContent(
-					targetState = if (postMode) R.drawable.ic_add_circle else modeIconRes(mode, currentKind),
-					transitionSpec = {
-						(scaleIn(spring(0.55f, 500f), initialScale = 0.5f) + fadeIn(tween(140))) togetherWith
-							(scaleOut(tween(120), targetScale = 1.35f) + fadeOut(tween(100)))
-					},
-					label = "fabIcon",
-				) { m ->
-					Icon(
-						painter = painterResource(m),
-						contentDescription = null,
-						tint = content,
-						modifier = Modifier.size(24.dp),
+				if (tabContent != null) {
+					tabContent(ring.value)
+				} else {
+					DockGlass(liveGlass, if (onCommunity != null) RoundedCornerShape(50) else RoundedCornerShape(18.dp), Modifier.matchParentSize())
+	                if (liveGlass && android.os.Build.VERSION.SDK_INT >= 31) {
+	                    Spacer(Modifier.matchParentSize().background(container))
+	                }
+					val postHighlight by animateColorAsState(
+						targetValue = if (postMode && !fanOpen) Color(dockColors.unselectedContent).copy(alpha = .23f) else if (embedded) cs.onSurface.copy(alpha = .09f) else Color.Transparent,
+						animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+						label = "Community selection",
 					)
+					Spacer(Modifier.matchParentSize().padding(if (centered) 6.dp else if (embedded) 8.dp else if (onCommunity != null) 7.dp else 5.dp)
+						.background(postHighlight, if (onCommunity != null) RoundedCornerShape(50) else RoundedCornerShape(14.dp)))
+					// The icon swaps with a little spring and turn when the mode changes
+					AnimatedContent(
+						targetState = if (postMode) R.drawable.ic_add else if (onCommunity != null) R.drawable.ic_yugen_community else modeIconRes(mode, currentKind),
+						transitionSpec = {
+							(scaleIn(spring(0.55f, 500f), initialScale = 0.5f) + fadeIn(tween(140))) togetherWith
+								(scaleOut(tween(120), targetScale = 1.35f) + fadeOut(tween(100)))
+						},
+						label = "fabIcon",
+					) { m ->
+						Icon(
+							painter = painterResource(m),
+							contentDescription = null,
+							tint = content,
+							modifier = Modifier.size(if (onCommunity != null) 27.dp else 24.dp).graphicsLayer {
+								if (m == R.drawable.ic_add) { scaleX = 1.42f; scaleY = 1.42f }
+							},
+						)
+					}
 				}
 			}
 		}
 	}
 
-	if (!postMode && (fanOpen || fanProgress > 0.01f)) {
+	if ((!postMode || onCommunity != null) && (fanOpen || fanProgress > 0.01f)) {
 		ModeFanPopup(
 			progress = fanProgress,
+			centered = centered,
+			glass = fanGlass && android.os.Build.VERSION.SDK_INT >= 31,
+			anchor = anchor,
+			diameter = diameter,
+			communityButton = onCommunity != null,
+			locked = locked,
 			current = mode,
 			currentKind = streamingKind,
 			defaultKind = streamingDefault,
@@ -633,6 +632,12 @@ private object ZeroPosition : PopupPositionProvider {
 /** The dimmed page, the frosted quarter-circle with its three modes and a gliding spotlight, the preview pill and a copy of the button on top. */
 @Composable
 private fun ModeFanPopup(
+	centered: Boolean,
+	glass: Boolean,
+	anchor: Offset,
+	diameter: Dp,
+	communityButton: Boolean,
+	locked: Boolean,
 	progress: Float,
 	current: HomeMode,
 	currentKind: StreamingKind,
@@ -644,21 +649,23 @@ private fun ModeFanPopup(
 	onDismiss: () -> Unit,
 ) {
 	val density = LocalDensity.current
-	val fabHalf = with(density) { (FAB_SIZE / 2).toPx() }
+	val host = LocalView.current.rootView
+	val fabHalf = with(density) { (diameter / 2).toPx() }
 	val nodeHalfW = with(density) { (NODE_W / 2).toPx() }
 	val nodeHalfH = with(density) { (NODE_H / 2).toPx() }
 	val alpha = progress.coerceIn(0f, 1f)
-	val scale = progress.coerceAtLeast(0f)
-	val spoke by animateFloatAsState(
-		targetValue = highlighted.fanAngle(),
-		animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f),
-		label = "spoke",
+	val scale = .72f + .28f * alpha
+	val palette = MaterialTheme.colorScheme
+	val haloAngle by animateFloatAsState(
+		targetValue = highlighted.fanAngle(centered),
+		animationSpec = spring(dampingRatio = 0.92f, stiffness = 460f),
+		label = "haloAngle",
 	)
 	// Streaming splits into its two halves while it is the highlighted mode (only with no Streaming default)
 	val split = defaultKind == null
 	val unfold by animateFloatAsState(
 		targetValue = if (split && highlighted == HomeMode.ANIME) 1f else 0f,
-		animationSpec = spring(dampingRatio = 0.68f, stiffness = 520f),
+		animationSpec = spring(dampingRatio = 0.94f, stiffness = 460f),
 		label = "streamingUnfold",
 	)
 	val glow by rememberInfiniteTransition(label = "fanGlow").animateFloat(
@@ -672,23 +679,24 @@ private fun ModeFanPopup(
 		popupPositionProvider = ZeroPosition,
 		properties = PopupProperties(focusable = false, clippingEnabled = false),
 	) {
-		BoxWithConstraints(Modifier.fillMaxSize()) {
+		BoxWithConstraints(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+			.requiredSize(with(density) { host.width.toDp() }, with(density) { host.height.toDp() })) {
 			val windowW = constraints.maxWidth.toFloat()
 			val windowH = constraints.maxHeight.toFloat()
-			val g = with(density) { fanGeometry(Size(windowW, windowH)) }
+			val g = with(density) { fanGeometry(Size(windowW, windowH), anchor, diameter, centered) }
 			val pillWidth: Dp = min(PILL_MAX_WIDTH.value, maxWidth.value - FAN_EDGE_MARGIN.value * 2).dp
 			// The pill sits clear above the top of the fan, at the left like in the prototype
-			val pillX = with(density) { (FAN_EDGE_MARGIN + 2.dp).toPx() }
+			val pillX = with(density) { if (centered) (windowW - pillWidth.toPx()) / 2 else (FAN_EDGE_MARGIN + 2.dp).toPx() }
 			val pillBottom = g.center.y - g.radius - with(density) { 14.dp.toPx() }
 
 			Box(
 				Modifier
 					.fillMaxSize()
 					.graphicsLayer { this.alpha = alpha }
-					.background(Color.Black.copy(alpha = 0.74f))
+					.background(palette.scrim.copy(alpha = if (glass) .32f else .48f))
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
 			)
-			// The fan blooms out of the screen corner
+			// Expand around the active dock button
 			Box(
 				Modifier
 					.fillMaxSize()
@@ -696,61 +704,61 @@ private fun ModeFanPopup(
 						scaleX = scale
 						scaleY = scale
 						this.alpha = alpha
-						transformOrigin = TransformOrigin(g.center.x / windowW, g.center.y / windowH)
+						transformOrigin = TransformOrigin(if (centered) .5f else 1f, 1f)
 					},
 			) {
+				val sector = remember(centered) {
+					GenericShape { size, _ -> addPath(fanPath(Offset(if (centered) size.width / 2 else size.width, size.height), size.height, centered)) }
+				}
+				val radius = with(density) { g.radius.toDp() }
+				DockGlass(glass, sector, Modifier.align(if (centered) Alignment.BottomCenter else Alignment.BottomEnd)
+					.size(if (centered) radius * 2 else radius, radius), host)
 				Canvas(Modifier.fillMaxSize()) {
 					val c = g.center
-					val path = fanPath(c, g.radius, FAN_TIP_CORNER.toPx(), FAN_END_CORNER.toPx())
+					val path = fanPath(c, g.radius, centered)
 					val reach = g.radius
-					// Frosted glass body: a bright corner fading into smoky glass, as in the prototype
-					drawPath(
-						path = path,
-						brush = Brush.radialGradient(
-							0f to Color.White.copy(alpha = 0.14f),
-							0.44f to GlassTop.copy(alpha = 0.68f),
-							1f to GlassBottom.copy(alpha = 0.78f),
-							center = c,
-							radius = reach,
-						),
-					)
+					// Match the dock's single tint layer over the sampled backdrop.
+					drawPath(path, palette.surface.copy(alpha = if (glass) .60f else 1f))
 					clipPath(path) {
 						// Ambient glow breathing out of the button corner
 						drawRect(
 							brush = Brush.radialGradient(
-								0f to Color.White.copy(alpha = 0.18f * glow),
-								0.42f to Color(0xFFA78BFA).copy(alpha = 0.08f * glow),
+								0f to palette.primary.copy(alpha = .05f * glow),
+								0.42f to palette.primary.copy(alpha = .025f * glow),
 								1f to Color.Transparent,
 								center = c,
 								radius = reach,
 							),
 						)
-						// Spotlight beam that glides (with a little spring) to the mode under the thumb
-						val f = (180f + spoke) / 360f
-						drawRect(
-							brush = Brush.sweepGradient(
-								(f - 0.075f) to Color.Transparent,
-								(f - 0.04f) to Color.White.copy(alpha = 0.06f),
-								f to Color.White.copy(alpha = 0.34f),
-								(f + 0.04f) to Color.White.copy(alpha = 0.06f),
-								(f + 0.075f) to Color.Transparent,
-								center = c,
+						// Follow the same arc as the mode tiles, keeping the glow local to the selection.
+						val angle = Math.toRadians(haloAngle.toDouble())
+						val haloCenter = c - Offset(cos(angle).toFloat(), sin(angle).toFloat()) * g.nodeRadius
+						val haloRadius = 88.dp.toPx()
+						drawCircle(
+							brush = Brush.radialGradient(
+								0f to palette.primary.copy(alpha = .30f),
+								.42f to palette.primary.copy(alpha = .19f),
+								1f to palette.primary.copy(alpha = 0f),
+								center = haloCenter,
+								radius = haloRadius,
 							),
+							center = haloCenter,
+							radius = haloRadius,
 						)
 					}
 					// Glass rim, brighter on the upper-left edge
 					drawPath(
-						path = path,
+						path = fanPath(c, reach, centered, rimOnly = true),
 						brush = Brush.linearGradient(
-							listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f)),
+							listOf(palette.outlineVariant, palette.outlineVariant.copy(alpha = .3f)),
 							start = Offset(c.x - reach, c.y - reach),
 							end = c,
 						),
-						style = Stroke(1.5.dp.toPx()),
+						style = Stroke(1.dp.toPx()),
 					)
 				}
 				HomeMode.entries.forEach { m ->
-					val a = Math.toRadians(m.fanAngle().toDouble())
+					val a = Math.toRadians(m.fanAngle(centered).toDouble())
 					val cx = g.center.x - g.nodeRadius * cos(a).toFloat()
 					val cy = g.center.y - g.nodeRadius * sin(a).toFloat()
 					if (m == HomeMode.ANIME && defaultKind != null) {
@@ -808,8 +816,8 @@ private fun ModeFanPopup(
 			// Preview pill above the fan: what the thumb is on right now. It lives outside the fan so it can never overlap a node.
 			Surface(
 				shape = RoundedCornerShape(20.dp),
-				color = PillFill.copy(alpha = 0.96f),
-				border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+				color = palette.surfaceContainerHigh,
+				border = androidx.compose.foundation.BorderStroke(1.dp, palette.outlineVariant),
 				shadowElevation = 12.dp,
 				modifier = Modifier
 					.align(Alignment.BottomStart)
@@ -826,14 +834,14 @@ private fun ModeFanPopup(
 						fontSize = 10.sp,
 						fontWeight = FontWeight.Bold,
 						letterSpacing = 1.sp,
-						color = MutedText,
+						color = palette.onSurfaceVariant,
 					)
 					// "Streaming · TV & Movies" while split; with a Streaming default the kind's own name
 					AnimatedContent(
 						targetState = highlighted to (if (highlighted == HomeMode.ANIME) highlightedKind else null),
 						transitionSpec = {
-							(slideInVertically(spring(0.7f, 600f)) { it / 2 } + fadeIn(tween(120))) togetherWith
-								(slideOutVertically(tween(120)) { -it / 2 } + fadeOut(tween(90)))
+							(slideInVertically(tween(190)) { it / 3 } + fadeIn(tween(120))) togetherWith
+								(slideOutVertically(tween(120)) { -it / 3 } + fadeOut(tween(90)))
 						},
 						label = "previewTitle",
 						modifier = Modifier.padding(top = 4.dp),
@@ -842,8 +850,8 @@ private fun ModeFanPopup(
 							Icon(
 								painterResource(modeIconRes(m, kind ?: StreamingKind.ANIME)),
 								null,
-								tint = Color.White,
-								modifier = Modifier.size(20.dp),
+								tint = palette.primary,
+								modifier = Modifier.size(22.dp),
 							)
 							Text(
 								text = if (kind != null && split) {
@@ -854,17 +862,21 @@ private fun ModeFanPopup(
 									stringResource(modeTitleRes(m))
 								},
 								fontSize = 18.sp,
-								fontWeight = FontWeight.ExtraBold,
-								color = Color.White,
+								fontWeight = FontWeight.SemiBold,
+								color = palette.onSurface,
 								modifier = Modifier.padding(start = 8.dp),
 							)
 						}
 					}
 					Text(
-						text = stringResource(R.string.ds_mode_fan_hint, (HOLD_MS / 1000f).toString()),
+						text = when {
+							locked -> stringResource(R.string.dock_pick_mode)
+							communityButton -> stringResource(R.string.dock_release_mode)
+							else -> stringResource(R.string.ds_mode_fan_hint, (HOLD_MS / 1000f).toString())
+						},
 						fontSize = 11.sp,
 						lineHeight = 15.sp,
-						color = MutedText,
+						color = palette.onSurfaceVariant,
 						modifier = Modifier.padding(top = 6.dp),
 					)
 				}
@@ -874,25 +886,25 @@ private fun ModeFanPopup(
 			Box(
 				Modifier
 					.offset { IntOffset((g.fabCenter.x - fabHalf - haloPad).roundToInt(), (g.fabCenter.y - fabHalf - haloPad).roundToInt()) }
-					.size(FAB_SIZE + 12.dp)
+					.size(diameter + 12.dp)
 					.graphicsLayer { this.alpha = alpha }
-					.background(Color(0xFFE5E5EA).copy(alpha = 0.08f), RoundedCornerShape(22.dp)),
+					.background(palette.primary.copy(alpha = .09f), if (communityButton) RoundedCornerShape(50) else RoundedCornerShape(22.dp)),
 			)
 			// A copy of the button on top of the dimmed page, previewing the mode under the thumb
 			Surface(
-				shape = RoundedCornerShape(16.dp),
-				color = Color(0xFF1C1C20),
-				border = androidx.compose.foundation.BorderStroke(1.5.dp, Color.White.copy(alpha = 0.22f)),
+				shape = if (communityButton) RoundedCornerShape(50) else RoundedCornerShape(16.dp),
+				color = palette.surface,
+				border = androidx.compose.foundation.BorderStroke(1.5.dp, palette.outlineVariant),
 				modifier = Modifier
 					.offset { IntOffset((g.fabCenter.x - fabHalf).roundToInt(), (g.fabCenter.y - fabHalf).roundToInt()) }
-					.size(FAB_SIZE)
+					.size(diameter)
 					.graphicsLayer { this.alpha = alpha },
 			) {
 				Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
 					Icon(
 						painterResource(modeIconRes(highlighted, if (highlighted == HomeMode.ANIME) highlightedKind else currentKind)),
 						null,
-						tint = Color(0xFFE5E5EA),
+						tint = palette.primary,
 						modifier = Modifier.size(24.dp),
 					)
 				}
@@ -912,16 +924,16 @@ private fun FanNode(
 ) {
 	val scale by animateFloatAsState(
 		targetValue = if (selected) SELECTED_SCALE else 1f,
-		animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+		animationSpec = spring(dampingRatio = 0.94f, stiffness = 480f),
 		label = "nodeScale",
 	)
 	val container by animateColorAsState(
-		targetValue = if (selected) MaterialTheme.colorScheme.primary else NodeFill.copy(alpha = 0.82f),
+		targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = .84f),
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "nodeContainer",
 	)
 	val content by animateColorAsState(
-		targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFF5F5F7),
+		targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "nodeContent",
 	)
@@ -932,7 +944,7 @@ private fun FanNode(
 		shadowElevation = if (selected) 10.dp else 4.dp,
 		border = androidx.compose.foundation.BorderStroke(
 			1.5.dp,
-			if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.24f),
+			if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
 		),
 		modifier = modifier
 			.size(NODE_W, NODE_H)
@@ -965,7 +977,7 @@ private fun FanNode(
 						.align(Alignment.TopEnd)
 						.padding(7.dp)
 						.size(6.dp)
-						.background(if (selected) EmeraldOnWhite else Emerald, RoundedCornerShape(50)),
+						.background(content, RoundedCornerShape(50)),
 				)
 			}
 		}
@@ -1032,9 +1044,9 @@ private fun StreamingHalf(
 		label = "halfLit",
 	)
 	// Folded, both halves are the selected node; unfolded, only the active one keeps the accent
-	val darkFill = lerp(MaterialTheme.colorScheme.primary, NodeFill.copy(alpha = 0.92f), unfold)
-	val darkText = lerp(MaterialTheme.colorScheme.onPrimary, Color(0xFFF5F5F7), unfold)
-	val darkBorder = lerp(MaterialTheme.colorScheme.primary, Color.White.copy(alpha = 0.24f), unfold)
+	val darkFill = lerp(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surface, unfold)
+	val darkText = lerp(MaterialTheme.colorScheme.onPrimary, MaterialTheme.colorScheme.onSurface, unfold)
+	val darkBorder = lerp(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.outlineVariant, unfold)
 	val fill = lerp(darkFill, MaterialTheme.colorScheme.primary, litAmount)
 	val text = lerp(darkText, MaterialTheme.colorScheme.onPrimary, litAmount)
 	val border = lerp(darkBorder, MaterialTheme.colorScheme.primary, litAmount)
@@ -1070,7 +1082,7 @@ private fun StreamingHalf(
 						.align(if (top) Alignment.TopEnd else Alignment.BottomEnd)
 						.padding(horizontal = 9.dp, vertical = 6.dp)
 						.size(6.dp)
-						.background(if (lit) EmeraldOnWhite else Emerald, RoundedCornerShape(50)),
+						.background(text, RoundedCornerShape(50)),
 				)
 			}
 		}

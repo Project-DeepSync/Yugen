@@ -46,7 +46,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape, onClick
 		value = CommunityPrefs.loadSession(context)
 	}
 	SettingsItem(
-		title = "Community profile",
+		title = "My profile",
 		subtitle = session?.let { "${it.name} · ${it.provider.ifBlank { "email" }}" } ?: "Sign in with GitHub or email",
 		icon = R.drawable.ic_novel_comments, shape = shape, onClick = onClick,
 	)
@@ -54,7 +54,7 @@ internal fun CommunityProfile(shape: androidx.compose.ui.graphics.Shape, onClick
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CommunityAccountPage() {
+internal fun CommunityAccountPage(profileOptions: org.json.JSONObject? = null) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	var server by remember { mutableStateOf(CommunityPrefs.serverUrl(context)) }
@@ -136,7 +136,7 @@ internal fun CommunityAccountPage() {
 
 	if (account.isNotBlank()) {
 		org.koitharu.kotatsu.community.ProfilePreferences(
-			account, avatarUrl, provider, accountStatus, busy, error,
+			account, avatarUrl, provider, accountStatus, busy, error, profileOptions,
 			onPhoto = { avatarPicker.launch("image/*") },
 			onQuotes = { openQuotes = true },
 			onSignOut = {
@@ -392,12 +392,12 @@ internal fun PassageFloatingToolbar(
 	val scope = rememberCoroutineScope()
 	val c = MaterialTheme.colorScheme
 	val density = androidx.compose.ui.platform.LocalDensity.current
-	var reactedEmoji by remember { mutableStateOf("") }
+	var reactedEmoji by remember(hold) { mutableStateOf("") }
 	var shown by remember { mutableStateOf(false) }
 	LaunchedEffect(hold) { shown = true }
 
 	val topDp = with(density) {
-		(hold.anchorTopPx - (108 * density.density).toInt()).coerceAtLeast((56 * density.density).toInt()).toDp()
+		(hold.anchorTopPx - (132 * density.density).toInt()).coerceAtLeast((56 * density.density).toInt()).toDp()
 	}
 
 	Box(
@@ -421,13 +421,13 @@ internal fun PassageFloatingToolbar(
 				.padding(top = topDp, start = 16.dp, end = 16.dp),
 		) {
 			Surface(
-				shape = RoundedCornerShape(22.dp),
-				color = c.surfaceContainerHigh,
-				shadowElevation = 10.dp,
-				border = androidx.compose.foundation.BorderStroke(1.dp, c.primary.copy(alpha = 0.35f)),
+				shape = RoundedCornerShape(26.dp),
+				color = c.surfaceContainer,
+				shadowElevation = 5.dp,
+				border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface.copy(alpha = .10f)),
 			) {
 				Column(
-					modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+					modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
 					verticalArrangement = Arrangement.spacedBy(6.dp),
 					horizontalAlignment = Alignment.CenterHorizontally,
 				) {
@@ -435,7 +435,7 @@ internal fun PassageFloatingToolbar(
 						verticalAlignment = Alignment.CenterVertically,
 						horizontalArrangement = Arrangement.spacedBy(4.dp),
 					) {
-						TextButton(
+						FilledTonalButton(
 							onClick = {
 								onDismiss()
 								state.quoteDraft = org.koitharu.kotatsu.community.QuoteCardDraft(
@@ -450,9 +450,9 @@ internal fun PassageFloatingToolbar(
 							},
 							contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
 						) {
-							Text("❞", color = c.primary, fontWeight = FontWeight.Bold)
+							Icon(painterResource(R.drawable.ic_edit), null, modifier = Modifier.size(17.dp))
 							Spacer(Modifier.width(6.dp))
-							Text("Quote", color = c.primary, fontWeight = FontWeight.SemiBold)
+							Text("Quote", fontWeight = FontWeight.SemiBold)
 						}
 						IconButton(
 							onClick = {
@@ -461,7 +461,7 @@ internal fun PassageFloatingToolbar(
 								android.widget.Toast.makeText(context, "Copied paragraph", android.widget.Toast.LENGTH_SHORT).show()
 								onDismiss()
 							},
-							modifier = Modifier.size(38.dp),
+							modifier = Modifier.size(44.dp),
 						) {
 							Icon(painterResource(R.drawable.ic_content_copy), "Copy", tint = c.onSurface, modifier = Modifier.size(20.dp))
 						}
@@ -472,7 +472,7 @@ internal fun PassageFloatingToolbar(
 								state.passageExcerpt = hold.paragraphText
 								state.discussion = "Comments"
 							},
-							modifier = Modifier.size(38.dp),
+							modifier = Modifier.size(44.dp),
 						) {
 							Icon(painterResource(R.drawable.ic_novel_comments), "Comments", tint = c.primary, modifier = Modifier.size(20.dp))
 						}
@@ -481,13 +481,13 @@ internal fun PassageFloatingToolbar(
 								hold.onHighlight()
 								onDismiss()
 							},
-							modifier = Modifier.size(38.dp),
+							modifier = Modifier.size(44.dp),
 						) {
 							Icon(painterResource(R.drawable.ic_ink_highlighter), "Highlight", tint = c.onSurface, modifier = Modifier.size(20.dp))
 						}
 					}
 					Row(
-						horizontalArrangement = Arrangement.spacedBy(6.dp),
+						horizontalArrangement = Arrangement.spacedBy(4.dp),
 						verticalAlignment = Alignment.CenterVertically,
 					) {
 						listOf("❤️", "🔥", "😂", "🤯", "😭").forEach { emoji ->
@@ -520,9 +520,9 @@ internal fun PassageFloatingToolbar(
 									}
 								},
 								shape = CircleShape,
-								color = if (selected) c.primaryContainer else c.surfaceContainerHighest,
+								color = if (selected) c.primaryContainer else Color.Transparent,
 							) {
-								Text(emoji, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+								Text(emoji, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
 							}
 						}
 					}
@@ -560,6 +560,8 @@ internal fun NovelDiscussion(state: NovelChromeState) {
 		},
 		passageBlockIndex = state.passageBlockIndex,
 		passageExcerpt = state.passageExcerpt,
+		paragraphText = state.paragraphText,
+		jumpToParagraph = state.jumpToParagraph,
 	)
 }
 
@@ -572,3 +574,40 @@ private fun communityFieldColors() = TextFieldDefaults.colors(
 	disabledIndicatorColor = Color.Transparent,
 	focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
 )
+
+@Composable
+internal fun ParagraphIndicators(state: NovelChromeState, settings: org.koitharu.kotatsu.core.prefs.AppSettings) {
+	val enabled by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("novel_paragraph_indicators", false)
+	val context = LocalContext.current
+	val revision by CommunityPrefs.sessionChanges.collectAsState()
+	val chapter = state.communityChapter
+	val book = state.communityBook
+	val source = state.communitySource.ifBlank { "novel" }
+	val open = state.discussion.isNotEmpty()
+	LaunchedEffect(enabled, book, chapter, source, revision, open, state.showableChapter) {
+		state.setParagraphCounts(chapter, emptyMap())
+		if (!enabled || open || !state.showableChapter || chapter.isBlank() || book.isBlank() ||
+			settings.inPrivateSpace || settings.isIncognitoModeEnabled || book.startsWith("file:", true) ||
+			book.startsWith("content:", true) || chapter.startsWith("file:", true) || chapter.startsWith("content:", true)) return@LaunchedEffect
+		kotlinx.coroutines.delay(350)
+		try {
+			val counts = withContext(Dispatchers.IO) {
+				val session = CommunityPrefs.loadSession(context)
+				val api = CommunityClient(CommunityPrefs.serverUrl(context), session?.token.orEmpty())
+				val body = org.json.JSONObject().put("source", source).put("workKey", book).put("chapterKey", chapter)
+				val rows = org.json.JSONObject(api.request("threads/paragraph-counts", "POST", body)).getJSONArray("items")
+				buildMap<Int, Int> {
+					for (i in 0 until rows.length()) {
+						val row = rows.getJSONObject(i)
+						put(row.getInt("blockIndex"), row.getInt("count"))
+					}
+				}
+			}
+			state.setParagraphCounts(chapter, counts)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (_: Exception) {
+			// Reading remains available offline and on servers without paragraph indicators.
+		}
+	}
+}

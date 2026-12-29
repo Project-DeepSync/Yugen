@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.core.ui.widgets
 import org.koitharu.kotatsu.core.prefs.DockFinish
+import org.koitharu.kotatsu.main.ui.nav.DockFrost
 
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
@@ -43,10 +44,46 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 ) : SlidingBottomNavigationView(context, attrs) {
 
 	private val composeItemsState = MutableStateFlow<List<FloatingNavBarItem>>(emptyList())
+	internal val continueStyle = MutableStateFlow(org.koitharu.kotatsu.core.prefs.ContinueStyle.STANDARD)
+	internal var openResume: ((org.koitharu.kotatsu.parsers.model.Manga, Long?) -> Unit)? = null
+	internal var showResumeDetails: ((org.koitharu.kotatsu.parsers.model.Manga) -> Unit)? = null
+	private val stripHidden = MutableStateFlow(false)
+	private val revealStrip = Runnable { stripHidden.value = false }
+	private var autoHide = false
+	internal val tracksContinueScroll: Boolean
+		get() = autoHide && isFloating && resumeTitle.value != null && isShown
+
+	internal fun setContinueAutoHide(enabled: Boolean) {
+		autoHide = enabled
+		resetContinueStrip()
+	}
+
+	internal fun continueScrolling() {
+		if (!tracksContinueScroll) return
+		removeCallbacks(revealStrip)
+		stripHidden.value = true
+	}
+
+	internal fun continueIdle() {
+		if (!stripHidden.value) return
+		removeCallbacks(revealStrip)
+		postDelayed(revealStrip, 1500L)
+	}
+
+	private fun resetContinueStrip() {
+		removeCallbacks(revealStrip)
+		stripHidden.value = false
+	}
+
+	override fun onDetachedFromWindow() {
+		resetContinueStrip()
+		super.onDetachedFromWindow()
+	}
+
 	private val selectedIdState = MutableStateFlow(0)
 	private val labeledState = MutableStateFlow(true)
 	val dockBottomPixels = MutableStateFlow(0)
-    val resumeTitle = MutableStateFlow<String?>(null)
+    internal val resumeTitle = MutableStateFlow<org.koitharu.kotatsu.main.ui.nav.DockResume?>(null)
     val dockCover = MutableStateFlow<String?>(null)
 	private val navColorsState = MutableStateFlow(readNavColors())
 	private val continueVisibleState = MutableStateFlow(false)
@@ -61,6 +98,21 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private val sourceItems = mutableListOf<NavItem>()
 	private val hiddenIds = mutableSetOf<Int>()
 	private val exploreAsPost = MutableStateFlow(false)
+	internal val blurCommunityContent: Boolean
+		get() {
+			val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+			if (android.os.Build.VERSION.SDK_INT < 33 || !exploreAsPost.value || !pack.liveDockGlass) return false
+			if (continueStyle.value.custom && !continueStyle.value.integrated && pack.dockStyle == org.koitharu.kotatsu.core.prefs.DockStyle.EDGE) return true
+			if (continueStyle.value.custom && pack.dockStyle != org.koitharu.kotatsu.core.prefs.DockStyle.CLASSIC && resumeTitle.value != null && continueVisibleState.value && continueEnabledState.value) return false
+			return when (pack.dockStyle) {
+				// Sharp clips its own live backdrop. The Community shader fades into the feed.
+				org.koitharu.kotatsu.core.prefs.DockStyle.EDGE_SHARP -> false
+				org.koitharu.kotatsu.core.prefs.DockStyle.CLASSIC,
+				org.koitharu.kotatsu.core.prefs.DockStyle.EDGE -> true
+				else -> !stripHidden.value && continueEnabledState.value && continueVisibleState.value && resumeTitle.value != null
+			}
+		}
+	var onExploreDestination: ((Boolean) -> Unit)? = null
 	var onNewPost: (() -> Unit)? = null
 	private val badgeCounts = mutableMapOf<Int, Int>()
 	private val legacyBackground: Drawable = ColorDrawable(context.getThemeColor(materialR.attr.colorSurfaceContainer))
@@ -88,34 +140,60 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 				val homeMode by homeModeState.collectAsState()
 				val streamingKind by streamingKindState.collectAsState()
 				val streamingDefault by streamingDefaultState.collectAsState()
-                if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded) {
+				val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+				val style = pack.dockStyle
+				val inCommunity = exploreAsPost.collectAsState().value
+				if (style != null && style != org.koitharu.kotatsu.core.prefs.DockStyle.CLASSIC) {
+					org.koitharu.kotatsu.main.ui.nav.YugenDock(
+						style, items, selectedId, inCommunity, navColors, pack.liveDockGlass,
+						resumeTitle.collectAsState().value.takeIf { continueEnabled && showContinue },
+						homeMode, streamingKind, streamingDefault,
+						stripStyle = continueStyle.collectAsState().value,
+						openItem = { item, chapter -> item.manga?.let { openResume?.invoke(it, chapter) } },
+						itemDetails = { item -> item.manga?.let { showResumeDetails?.invoke(it) } },
+						hideStrip = stripHidden.collectAsState().value,
+						bottomPixels = dockBottomPixels.collectAsState().value,
+						onSelect = { id ->
+							when (id) {
+								org.koitharu.kotatsu.R.id.nav_community -> if (inCommunity) onNewPost?.invoke() else onExploreDestination?.invoke(true)
+								org.koitharu.kotatsu.R.id.nav_explore -> onExploreDestination?.invoke(false)
+								else -> this@FloatingBottomNavigationView.selectedItemId = id
+							}
+						},
+						onMode = { modeSelectedListener?.invoke(it) },
+						onStreaming = { streamingKindListener?.invoke(it) },
+						onContinue = { continueClickListener?.invoke() },
+						onDetails = { continueLongClickListener?.invoke() },
+					)
+					return@DropSauceTheme
+				}
+                if (pack.grounded) {
                     org.koitharu.kotatsu.main.ui.nav.GetsuDock(items, selectedId,
-                        resumeTitle.collectAsState().value, dockBottomPixels.collectAsState().value,
+                        resumeTitle.collectAsState().value?.title, dockBottomPixels.collectAsState().value,
+                        hideStrip = stripHidden.collectAsState().value,
                         onSelect = { id -> this@FloatingBottomNavigationView.selectedItemId = id },
                         onResume = { continueClickListener?.invoke() },
                         onDetails = { continueLongClickListener?.invoke() })
                     return@DropSauceTheme
                 }
-				Box(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(horizontal = 12.dp, vertical = 8.dp),
-					contentAlignment = Alignment.Center,
-				) {
+				val inset = dockBottomPixels.collectAsState().value
+				val bottom = with(androidx.compose.ui.platform.LocalDensity.current) { inset.toDp() }
+				Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+					if (pack.liveDockGlass && !blurCommunityContent) DockFrost(.36f)
 					FloatingNavBar(
 						items = items,
 						selectedId = selectedId,
 						showLabels = labeled,
 						colors = navColors,
-                        dockUrl = dockCover.collectAsState().value,
+                        liveGlass = pack.dockBlurEnabled && style == null && dockCover.collectAsState().value != null,
 						onItemSelected = { id -> this@FloatingBottomNavigationView.selectedItemId = id },
 						onItemReselected = { id ->
 							val menuItem = menu.findItem(id) ?: return@FloatingNavBar
 							reselectedListener?.invoke(menuItem)
 						},
-						modifier = Modifier.wrapContentWidth(),
+						modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp + bottom).wrapContentWidth(),
 						showContinue = showContinue,
-						postMode = exploreAsPost.collectAsState().value,
+						postMode = inCommunity,
 						onNewPost = { onNewPost?.invoke() },
 						continueEnabled = continueEnabled,
 						mode = homeMode,
@@ -160,6 +238,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		get() = MAX_RENDERED_ITEMS
 
 	override fun setSelectedItemId(@IdRes itemId: Int) {
+		resetContinueStrip()
 		super.setSelectedItemId(itemId)
 		selectedIdState.value = selectedItemId
 	}
@@ -182,6 +261,8 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	/** Re-read theme-dependent glass/editorial colours after the user switches Yugen or Getsu. */
 	fun refreshVisualTheme() {
 		navColorsState.value = readNavColors()
+		org.koitharu.kotatsu.main.ui.nav.refreshDockGlass(this)
+		requestApplyInsets()
 	}
 
 	fun setComposeItems(items: List<NavItem>) {
@@ -206,10 +287,12 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 
 	/** The Manga | Novel mode shown selected in the book menu. */
 	fun setHomeMode(mode: HomeMode) {
+		if (homeModeState.value != mode) resetContinueStrip()
 		homeModeState.value = mode
 	}
 
 	fun setStreamingKind(kind: StreamingKind) {
+		if (streamingKindState.value != kind) resetContinueStrip()
 		streamingKindState.value = kind
 	}
 
@@ -251,6 +334,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	}
 
 	fun setExploreAsPost(value: Boolean) {
+		if (exploreAsPost.value != value) resetContinueStrip()
 		exploreAsPost.value = value
 	}
 
@@ -296,7 +380,10 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		elevation = if (useLegacyNavigation) legacyElevation else 0f
 	}
 
-	private fun readNavColors() = dockColors(context, org.koitharu.kotatsu.core.prefs.UiPackRuntime.dock)
+	private fun readNavColors(): FloatingNavBarColors {
+		val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+		return dockColors(context, if (pack.dockBlurEnabled) pack.dock else DockFinish.SOLID)
+	}
 
 	companion object {
 		const val MAX_RENDERED_ITEMS = 5
@@ -316,19 +403,14 @@ internal fun dockColors(context: android.content.Context, finish: DockFinish): F
 			unselectedContent = context.getThemeColor(materialR.attr.colorOnSurfaceVariant),
 		)
 	}
+	val night = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+		android.content.res.Configuration.UI_MODE_NIGHT_YES
+	val surface = if (night && pack.amoled) android.graphics.Color.BLACK else context.getThemeColor(materialR.attr.colorSurface)
 	val base = when (finish) {
-		DockFinish.SOLID -> when {
-			(context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES -> android.graphics.Color.WHITE
-			pack.amoled -> android.graphics.Color.BLACK
-			else -> context.getThemeColor(materialR.attr.colorSurface)
-		}
-		DockFinish.GLASS -> {
-			// Let the blurred artwork supply the colour. A heavy primary wash turns white schemes grey.
-			val dark = androidx.core.graphics.ColorUtils.calculateLuminance(fallbackContainer) < .5
-			val neutral = if (dark) android.graphics.Color.rgb(16, 20, 31) else android.graphics.Color.rgb(248, 250, 255)
-			val wash = androidx.core.graphics.ColorUtils.blendARGB(neutral, primary, pack.tint * .30f)
-			androidx.core.graphics.ColorUtils.setAlphaComponent(wash, if (android.os.Build.VERSION.SDK_INT >= 31) 147 else 206)
-		}
+		DockFinish.SOLID -> surface
+		DockFinish.GLASS -> androidx.core.graphics.ColorUtils.setAlphaComponent(
+			surface, if (android.os.Build.VERSION.SDK_INT >= 31) 147 else 206,
+		)
 	}
 	val opaque = androidx.core.graphics.ColorUtils.setAlphaComponent(base, 255)
 	val ink = if (androidx.core.graphics.ColorUtils.calculateLuminance(opaque) > .4) android.graphics.Color.BLACK else android.graphics.Color.WHITE
@@ -338,4 +420,22 @@ internal fun dockColors(context: android.content.Context, finish: DockFinish): F
 		selectedContent = if (low) opaque else context.getThemeColor(materialR.attr.colorOnPrimary),
 		unselectedContent = androidx.core.graphics.ColorUtils.blendARGB(ink, primary, .19f),
 	)
+}
+
+
+// Compose feeds do not always participate in CoordinatorLayout nested scrolling.
+@androidx.compose.runtime.Composable
+internal fun ObserveContinueScroll(state: androidx.compose.foundation.lazy.LazyListState) {
+	val root = androidx.compose.ui.platform.LocalView.current
+	androidx.compose.runtime.DisposableEffect(root,state) {
+		val dock = root.rootView.findViewById<FloatingBottomNavigationView>(org.koitharu.kotatsu.R.id.bottomNav)
+		onDispose { dock?.continueIdle() }
+	}
+	androidx.compose.runtime.LaunchedEffect(root,state) {
+		val dock = root.rootView.findViewById<FloatingBottomNavigationView>(org.koitharu.kotatsu.R.id.bottomNav)
+			?: return@LaunchedEffect
+		androidx.compose.runtime.snapshotFlow { state.isScrollInProgress }.collect { moving ->
+			if (moving && root.isShown) dock.continueScrolling() else dock.continueIdle()
+		}
+	}
 }

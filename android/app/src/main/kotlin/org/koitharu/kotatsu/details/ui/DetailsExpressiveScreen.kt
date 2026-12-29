@@ -76,7 +76,7 @@ class DetailsExpressiveActions(
 	/** A genre or tag chip of the tracker info cards. */
 	/** The tracker status button; the index of the tracked entry, or -1 when the title is not tracked yet. */
 	val onTrackerClick: (Int) -> Unit = {},
-	val onInfoGenreClick: (String) -> Unit = {},
+	val onInfoGenreClick: (String, Boolean) -> Unit = { _, _ -> },
 	/** A relation or recommendation of the tracker info cards. */
 	val onInfoMediaClick: (org.koitharu.kotatsu.scrobbling.anilist.data.InfoMedia) -> Unit = {},
 )

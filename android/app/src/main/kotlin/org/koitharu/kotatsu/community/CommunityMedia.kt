@@ -40,18 +40,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 
-private val mediaSuffix = Regex("""!\[GIF]\((/api/media/[a-zA-Z0-9_-]+|$GIF_LINK)\)$""")
+private val mediaSuffix = Regex("""!\[GIF]\((/api/media/[a-zA-Z0-9_-]+|/api/message-media/dm_[a-zA-Z0-9_-]+|$GIF_LINK)\)$""")
 
 private fun attachmentUrl(context: Context, path: String) =
 	if (path.startsWith("/api/media/")) CommunityPrefs.serverUrl(context) + path else path
 
 /** Only render Community attachments and explicitly allowed GifSnap paths. */
 @Composable
-internal fun CommunityText(text: String, maxLines: Int = Int.MAX_VALUE) {
-	val media = mediaSuffix.find(text)
+internal fun CommunityText(text: String, maxLines: Int = Int.MAX_VALUE, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface, direct: Boolean = false) {
+	val media = mediaSuffix.find(text)?.takeIf { direct || !it.groupValues[1].startsWith("/api/message-media/") }
 	val body = if (media == null) text else text.substring(0, media.range.first).trimEnd()
-	if (body.isNotEmpty()) Text(body, color = MaterialTheme.colorScheme.onSurface, maxLines = maxLines,
-		overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+	if (body.isNotEmpty()) EmojiText(body, color, maxLines)
 	if (media != null) CommunityImage(attachmentUrl(LocalContext.current, media.groupValues[1]))
 }
 
@@ -60,7 +59,17 @@ private class UploadPrompt(val message: String, val canUpload: Boolean) {
 }
 
 @Composable
-internal fun rememberCommunityUpload(key: Any? = null): suspend (CommunityClient, Uri) -> String {
+internal fun rememberCommunityUpload(key: Any? = null, direct: Boolean = false): suspend (CommunityClient, Uri) -> String {
+	val context = LocalContext.current
+	val upload = rememberPreparedUpload(key, direct)
+	return { api, uri -> upload(api) {
+		context.contentResolver.openInputStream(uri)?.use(::prepareCommunityImage)
+			?: throw CommunityError("Cannot open image.")
+	} }
+}
+
+@Composable
+internal fun rememberPreparedUpload(key: Any?, direct: Boolean = false): suspend (CommunityClient, () -> UploadImage) -> String {
 	val context = LocalContext.current
 	val prompt = remember(context, key) { mutableStateOf<UploadPrompt?>(null) }
 	prompt.value?.let { dialog ->
@@ -84,8 +93,8 @@ internal fun rememberCommunityUpload(key: Any? = null): suspend (CommunityClient
 			dismissButton = { if (dialog.canUpload) TextButton(onClick = { dialog.answer.complete(false) }) { Text("Cancel") } },
 		)
 	}
-	return remember(prompt) {
-		val upload: suspend (CommunityClient, Uri) -> String = { api, uri ->
+	return remember(prompt, direct) {
+		val upload: suspend (CommunityClient, () -> UploadImage) -> String = { api, prepare ->
 			suspend fun confirm(dialog: UploadPrompt) {
 				prompt.value = dialog
 				try {
@@ -96,8 +105,7 @@ internal fun rememberCommunityUpload(key: Any? = null): suspend (CommunityClient
 			}
 			val image = try {
 				withContext(Dispatchers.IO) {
-					context.contentResolver.openInputStream(uri)?.use(::prepareCommunityImage)
-						?: throw CommunityError("Cannot open image.")
+					prepare()
 				}
 			} catch (e: OversizedImage) {
 				if (e.size >= 1_000_000) confirm(UploadPrompt(e.message.orEmpty(), false))
@@ -108,18 +116,18 @@ internal fun rememberCommunityUpload(key: Any? = null): suspend (CommunityClient
 				val compressed = (image.bytes.size + 999) / 1000
 				confirm(UploadPrompt("Yugen reduced this image from $original MB to $compressed KB on your phone. Your original stays unchanged.", true))
 			}
-			withContext(Dispatchers.IO) { api.uploadImage(image) }
+			withContext(Dispatchers.IO) { api.uploadImage(image, direct) }
 		}
 		upload
 	}
 }
 
 @Composable
-internal fun rememberDraftMedia(key: Any? = null): DraftMedia {
+internal fun rememberDraftMedia(key: Any? = null, direct: Boolean = false): DraftMedia {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
-	val upload = rememberCommunityUpload(key)
-	return remember(context, scope, key) { DraftMedia(context, scope, upload) }
+	val upload = rememberCommunityUpload(key, direct)
+	return remember(context, scope, key, direct) { DraftMedia(context, scope, upload) }
 }
 
 internal class DraftMedia(private val context: Context, private val scope: CoroutineScope, private val upload: suspend (CommunityClient, Uri) -> String) {
@@ -179,46 +187,50 @@ internal fun MediaTools(media: DraftMedia, commentImages: Boolean = false, busy:
 	val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
 		if (uri != null) media.attach(uri)
 	}
-	IconButton(onClick = { showEmoji = true }) { Icon(painterResource(R.drawable.ic_emoji_mood), "Emoji") }
+	IconButton(onClick = { showEmoji = true }, enabled = !busy) { Icon(painterResource(R.drawable.ic_emoji_mood), "Emoji") }
 	if (showGifs) CommunityGifPicker(
 		close = { showGifs = false },
 		files = { showGifs = false; picker.launch("image/gif") },
 		select = { media.selectGif(it); showGifs = false },
 	)
-	IconButton(onClick = { showGifs = true }, enabled = !media.uploading) {
+	IconButton(onClick = { showGifs = true }, enabled = !busy && !media.uploading) {
 		Text("GIF", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
 	}
 	if (commentImages) IconButton(onClick = { picker.launch("image/*") }, enabled = !busy && !media.uploading) {
-		Icon(painterResource(R.drawable.ic_images), "Add image to comment")
+		Icon(painterResource(R.drawable.ic_images), "Attach image")
 	}
-	MentionButton(append)
 	if (media.uploading) CircularProgressIndicator(Modifier.size(20.dp))
 	if (media.url.isNotEmpty()) {
 		CommunityImage(attachmentUrl(LocalContext.current, media.url), Modifier.size(40.dp))
-		IconButton(onClick = media::clear) { Icon(painterResource(R.drawable.ic_close), "Remove attachment") }
+		IconButton(onClick = media::clear, enabled = !busy) { Icon(painterResource(R.drawable.ic_close), "Remove attachment") }
 	}
-	if (showEmoji) ModalBottomSheet(onDismissRequest = { showEmoji = false }) {
-		Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-			listOf("😀 😅 😂 🥹 😍 🤩", "😭 😳 🥲 🤔 😎 😱", "👍 👏 🙌 🤝 🙏 💪", "❤️ 💔 🔥 💯 ✨ 👀").forEach { row ->
-				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-					row.split(' ').forEach { emoji ->
-						IconButton(onClick = { append(emoji); showEmoji = false }) { Text(emoji, fontSize = 24.sp) }
-					}
-				}
-			}
-		}
-	}
+	if (showEmoji) EmojiPicker(close = { showEmoji = false }) { append(it); showEmoji = false }
 }
 
 @Composable
 internal fun CommunityImage(url: String, modifier: Modifier? = null) {
+	val ctx = LocalContext.current
+	val model: Any = if (url.startsWith("/api/message-media/")) {
+		val revision by CommunityPrefs.sessionChanges.collectAsState()
+		val bytes by produceState<ByteArray?>(null, url, revision) {
+			value = null
+			val session = CommunityPrefs.loadSession(ctx) ?: return@produceState
+			try {
+				value = withContext(Dispatchers.IO) { CommunityClient(session.server, session.token).messageImage(url) }
+			} catch (e: CancellationException) { throw e }
+			catch (_: Exception) { value = ByteArray(0) }
+		}
+		if (bytes == null) { CircularProgressIndicator(Modifier.size(24.dp)); return }
+		if (bytes!!.isEmpty()) { Text("Image unavailable"); return }
+		bytes!!
+	} else url
 	var expanded by remember(url) { mutableStateOf(false) }
 	// A small GIF can be only 112 px wide. Give published media a display size
 	// in dp, independent of its encoded pixels. Drafts supply their own fixed size.
 	var ratio by remember(url) { mutableFloatStateOf(1.5f) }
 	Box(modifier ?: Modifier.fillMaxWidth(), contentAlignment = if (modifier == null) Alignment.CenterStart else Alignment.Center) {
 		AsyncImage(
-			model = url, contentDescription = "View full image", contentScale = ContentScale.Fit,
+			model = model, contentDescription = "View full image", contentScale = ContentScale.Fit,
 			onSuccess = { state ->
 				val image = state.result.image
 				if (image.width > 0 && image.height > 0) ratio = image.width.toFloat() / image.height
@@ -234,7 +246,7 @@ internal fun CommunityImage(url: String, modifier: Modifier? = null) {
 			var zoom by remember { mutableFloatStateOf(1f) }
 			var pan by remember { mutableStateOf(Offset.Zero) }
 			val context = LocalContext.current
-			val request = remember(context, url) { ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).build() }
+			val request = remember(context, model) { ImageRequest.Builder(context).data(model).size(Size.ORIGINAL).build() }
 			AsyncImage(
 				model = request, contentDescription = "Full image", contentScale = ContentScale.Fit,
 				modifier = Modifier.fillMaxSize()

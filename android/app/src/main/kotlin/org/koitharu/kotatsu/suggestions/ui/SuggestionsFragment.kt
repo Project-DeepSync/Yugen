@@ -67,7 +67,7 @@ class SuggestionsFragment : MangaListFragment() {
 		return if (count == 0) getString(R.string.preferred_genres) else getString(R.string.preferred_genres_count, count)
 	}
 
-	private fun pickGenres(button: TextView) {
+	private fun pickGenres() {
 		val ctx = requireContext()
 		val dialog = BottomSheetDialog(ctx)
 		val colors = ctx.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
@@ -82,6 +82,7 @@ class SuggestionsFragment : MangaListFragment() {
 		for (genre in (genres + picked).distinct().sorted()) {
 			group.addView(Chip(ctx).apply {
 				text = genre
+				chipStrokeWidth = 0f
 				isCheckable = true
 				isChecked = genre in picked
 				isCheckedIconVisible = false
@@ -111,7 +112,7 @@ class SuggestionsFragment : MangaListFragment() {
 				setText(R.string.apply)
 				setOnClickListener {
 					viewModel.setGenres(picked)
-					button.text = genreTitle()
+					activity?.invalidateMenu()
 					dialog.dismiss()
 				}
 			}, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -152,10 +153,10 @@ class SuggestionsFragment : MangaListFragment() {
 					}
 					true
 				}
-			menu.findItem(R.id.action_preferred_genres).actionView =
-				org.koitharu.kotatsu.core.ui.util.ToolbarLabel(ctx, genreTitle(), R.drawable.ic_tune).apply {
-				id = R.id.action_preferred_genres
-				setOnClickListener { pickGenres(this) }
+			menu.findItem(R.id.action_preferred_genres).apply {
+				title = genreTitle()
+				setIcon(R.drawable.ic_tune)
+				setOnMenuItemClickListener { pickGenres(); true }
 			}
 		}
 

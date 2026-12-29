@@ -4,21 +4,24 @@ import org.koitharu.kotatsu.community.KeyboardMedia
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Shader
-import android.graphics.Typeface
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +31,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -47,21 +53,17 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
-import android.graphics.BitmapFactory
-import android.graphics.Rect
-import android.graphics.RectF
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
-import java.net.URL
 import java.io.File
 import java.io.FileOutputStream
 
 enum class QuoteTemplate(val label: String) {
 	CLASSIC("Classic"),
 	EDITORIAL("Editorial"),
-	PARCHMENT("Parchment"),
-	MIDNIGHT("Midnight"),
-	AURORA("Aurora"),
+	PARCHMENT("Framed"),
+	MIDNIGHT("Sidebar"),
+	AURORA("Spotlight"),
 	MINIMAL("Minimal"),
 }
 
@@ -103,21 +105,14 @@ fun QuoteCardPreview(
 	val showCover = draft.backdrop == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()
 	val bgColors = when {
 		showCover -> listOf(Color(0xFF141821), Color(0xFF1F2736))
-		draft.template == QuoteTemplate.MIDNIGHT -> listOf(Color(0xFF0D1117), Color(0xFF1A2233))
-		draft.template == QuoteTemplate.PARCHMENT -> listOf(Color(0xFFF6EFE0), Color(0xFFEBDDC3))
-		draft.template == QuoteTemplate.AURORA -> listOf(Color(0xFF112031), Color(0xFF2B4C65))
 		else -> listOf(Color(draft.backdrop.startHex), Color(draft.backdrop.endHex))
 	}
 	val textColor = when {
 		showCover -> Color(0xFFF8FAFC)
-		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> Color(0xFFF8FAFC)
-		draft.template == QuoteTemplate.PARCHMENT -> Color(0xFF231D15)
 		else -> Color(draft.backdrop.textHex)
 	}
 	val mutedColor = when {
 		showCover -> Color(0xFFCBD5E1)
-		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> Color(0xFFCBD5E1)
-		draft.template == QuoteTemplate.PARCHMENT -> Color(0xFF6E604E)
 		else -> Color(draft.backdrop.mutedHex)
 	}
 	val textAlign = when (draft.align) {
@@ -161,29 +156,37 @@ fun QuoteCardPreview(
 				)
 			}
 			Column(
-				modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
-				verticalArrangement = Arrangement.spacedBy(14.dp),
+				modifier = Modifier.quoteLayout(draft.template, mutedColor).padding(if (draft.template == QuoteTemplate.MINIMAL) 12.dp else 18.dp),
+				verticalArrangement = Arrangement.spacedBy(9.dp),
 			) {
-				if (draft.template == QuoteTemplate.CLASSIC || draft.template == QuoteTemplate.PARCHMENT) {
-					Text(
-						"“",
-						fontFamily = FontFamily.Serif,
-						fontSize = 40.sp,
-						lineHeight = 32.sp,
-						color = mutedColor.copy(alpha = 0.55f),
-					)
-				}
 				Text(
-					text = draft.quotedText.ifBlank { "Select or write a quote to preview your card." },
+					"“",
+					fontFamily = FontFamily.Serif,
+					fontSize = 40.sp,
+					lineHeight = 32.sp,
+					color = mutedColor.copy(alpha = .78f),
+					modifier = Modifier.height(26.dp).align(when (draft.template) {
+						QuoteTemplate.AURORA -> Alignment.CenterHorizontally
+						QuoteTemplate.EDITORIAL -> Alignment.End
+						else -> Alignment.Start
+					}),
+				)
+				Text(
+					text = draft.quotedText.trim().ifBlank { "Your quote goes here" },
 					color = textColor,
 					fontFamily = fontFamily,
 					fontStyle = fontStyle,
 					fontSize = 18.sp,
-					lineHeight = 27.sp,
+					lineHeight = 24.sp,
 					textAlign = textAlign,
 					modifier = Modifier.fillMaxWidth(),
 				)
-				HorizontalDivider(color = mutedColor.copy(alpha = 0.22f))
+				when (draft.template) {
+					QuoteTemplate.MINIMAL, QuoteTemplate.MIDNIGHT -> Unit
+					QuoteTemplate.AURORA -> HorizontalDivider(Modifier.width(40.dp).align(Alignment.CenterHorizontally), color = mutedColor)
+					QuoteTemplate.EDITORIAL -> HorizontalDivider(thickness = 2.dp, color = textColor)
+					else -> HorizontalDivider(color = mutedColor.copy(alpha = 0.22f))
+				}
 				Row(
 					modifier = Modifier.fillMaxWidth(),
 					horizontalArrangement = Arrangement.SpaceBetween,
@@ -222,6 +225,67 @@ fun QuoteCardPreview(
 	}
 }
 
+@Composable
+private fun StudioField(value: String, hint: String, modifier: Modifier = Modifier, multiline: Boolean = false, change: (String) -> Unit) {
+	val c = MaterialTheme.colorScheme
+	BasicTextField(
+		value = value, onValueChange = change,
+		modifier = modifier.fillMaxWidth().semantics { contentDescription = hint },
+		textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.onSurface),
+		cursorBrush = SolidColor(c.primary), singleLine = !multiline,
+		minLines = if (multiline) 2 else 1, maxLines = if (multiline) 5 else 1,
+		decorationBox = { field ->
+			Box(Modifier.background(c.onSurface.copy(alpha = .075f), RoundedCornerShape(16.dp))
+				.padding(horizontal = 15.dp, vertical = 12.dp)) {
+				if (value.isEmpty()) Text(hint, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+				field()
+			}
+		},
+	)
+}
+
+@Composable
+private fun RowScope.StudioTool(label: String, active: Boolean, click: () -> Unit, content: @Composable () -> Unit) {
+	val c = MaterialTheme.colorScheme
+	Surface(
+		modifier = Modifier.weight(1f).heightIn(min = 42.dp).semantics { contentDescription = label },
+		selected = active, onClick = click, shape = CircleShape,
+		color = if (active) c.primary.copy(alpha = .17f) else Color.Transparent,
+		contentColor = if (active) c.primary else c.onSurfaceVariant,
+	) { Box(contentAlignment = Alignment.Center) { content() } }
+}
+
+@Composable
+private fun StudioTypography(draft: QuoteCardDraft, change: (QuoteCardDraft) -> Unit) {
+	val c = MaterialTheme.colorScheme
+	Row(Modifier.fillMaxWidth().background(c.onSurface.copy(alpha = .065f), CircleShape).padding(3.dp),
+		verticalAlignment = Alignment.CenterVertically) {
+		StudioTool("Serif", draft.serifFont, { change(draft.copy(serifFont = true)) }) {
+			Text("Aa", fontFamily = FontFamily.Serif, fontSize = 18.sp)
+		}
+		StudioTool("Sans serif", !draft.serifFont, { change(draft.copy(serifFont = false)) }) {
+			Text("Aa", fontFamily = FontFamily.SansSerif, fontSize = 17.sp)
+		}
+		StudioTool("Italic", draft.italic, { change(draft.copy(italic = !draft.italic)) }) {
+			Text("I", fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, fontSize = 19.sp)
+		}
+		VerticalDivider(Modifier.height(18.dp), color = c.onSurface.copy(alpha = .2f))
+		listOf("LEFT", "CENTER", "RIGHT").forEachIndexed { index, key ->
+			StudioTool("Align ${key.lowercase()}", draft.align == key, { change(draft.copy(align = key)) }) {
+				val tint = LocalContentColor.current
+				androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+					repeat(4) { n ->
+						val w = size.width * if (n % 2 == 0) 1f else .65f
+						val x = (size.width - w) * index / 2f
+						val y = size.height * (.125f + n * .25f)
+						drawLine(tint, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Offset(x + w, y), 1.6.dp.toPx())
+					}
+				}
+			}
+		}
+	}
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuoteCardForgeSheet(
@@ -232,7 +296,18 @@ fun QuoteCardForgeSheet(
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	var draft by remember(initialDraft) { mutableStateOf(initialDraft) }
-	var shareToFeed by remember { mutableStateOf(true) }
+	var shareToFeed by remember { mutableStateOf(false) }
+	var panel by remember { mutableIntStateOf(0) }
+	var options by remember { mutableStateOf(false) }
+	val editorList = rememberLazyListState()
+	val cardLayer = rememberGraphicsLayer()
+	val focus = androidx.compose.ui.platform.LocalFocusManager.current
+	LaunchedEffect(options, shareToFeed) {
+		if (options) {
+			val last = if (panel == 0) 5 else 4
+			editorList.animateScrollToItem(last)
+		}
+	}
 	val captionMedia = rememberDraftMedia()
 	var caption by remember { mutableStateOf("") }
 	var busy by remember { mutableStateOf(false) }
@@ -248,210 +323,194 @@ fun QuoteCardForgeSheet(
 
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
+		dragHandle = null,
+		containerColor = c.surface,
 		sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
 	) {
-		LazyColumn(
-			modifier = Modifier
-				.fillMaxWidth()
-				.fillMaxHeight(0.9f)
-				.imePadding()
-				.padding(horizontal = 18.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp),
-			contentPadding = PaddingValues(bottom = 24.dp),
-		) {
-			item {
-				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-					Text("Quote Card Studio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-					IconButton(onClick = onDismiss) { Icon(painterResource(R.drawable.ic_close), "Close") }
-				}
+		Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
+			Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+				Text("Quote Studio", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+				IconButton(onClick = onDismiss) { Icon(painterResource(R.drawable.ic_close), "Close", Modifier.size(20.dp)) }
 			}
-
-			item {
-				QuoteCardPreview(draft = draft)
-			}
-
-			item {
-				OutlinedTextField(
-					value = draft.quotedText,
-					onValueChange = { draft = draft.copy(quotedText = it) },
-					label = { Text("Quote text") },
-					modifier = Modifier.fillMaxWidth(),
-					minLines = 2,
-					maxLines = 6,
-				)
-			}
-
-			item {
-				Text("Template", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-				Row(
-					modifier = Modifier.horizontalScroll(rememberScrollState()),
-					horizontalArrangement = Arrangement.spacedBy(8.dp),
-				) {
-					QuoteTemplate.entries.forEach { tpl ->
-						FilterChip(
-							selected = draft.template == tpl,
-							onClick = { draft = draft.copy(template = tpl) },
-							label = { Text(tpl.label) },
-						)
-					}
-				}
-			}
-
-			item {
-				Text("Backdrop", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-				Row(
-					modifier = Modifier.horizontalScroll(rememberScrollState()),
-					horizontalArrangement = Arrangement.spacedBy(10.dp),
-				) {
-					QuoteBackdrop.entries.forEach { bd ->
-						val selected = draft.backdrop == bd
-						Surface(
-							modifier = Modifier
-								.size(38.dp)
-								.clip(CircleShape)
-								.clickable { draft = draft.copy(backdrop = bd) },
-							shape = CircleShape,
-							border = BorderStroke(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outlineVariant),
-						) {
-							if (bd == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
-								AsyncImage(
-									model = draft.coverUrl,
-									contentDescription = "Cover",
-									contentScale = ContentScale.Crop,
-									modifier = Modifier.fillMaxSize(),
-								)
-							} else {
-								Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(bd.startHex), Color(bd.endHex)))))
+			LazyColumn(
+				state = editorList,
+				modifier = Modifier.weight(1f, fill = false),
+				verticalArrangement = Arrangement.spacedBy(10.dp),
+				contentPadding = PaddingValues(bottom = 10.dp),
+			) {
+				item { QuoteCardPreview(draft, Modifier.captureCard(cardLayer)) }
+				item {
+					Row(Modifier.fillMaxWidth().background(c.onSurface.copy(alpha = .065f), CircleShape).padding(3.dp)) {
+						listOf("Text", "Style").forEachIndexed { i, title ->
+							StudioTool(title, panel == i, { focus.clearFocus(); options = false; panel = i }) {
+								Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
 							}
 						}
 					}
 				}
-				if (draft.backdrop == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
-					Spacer(Modifier.height(8.dp))
-					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-						Text("Cover blur", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-						Slider(
-							value = draft.blurRadius,
-							onValueChange = { draft = draft.copy(blurRadius = it) },
-							valueRange = 0f..25f,
-							modifier = Modifier.weight(1f),
-						)
-					}
-				}
-			}
-
-			item {
-				Text("Typography & Layout", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-				Row(
-					modifier = Modifier.horizontalScroll(rememberScrollState()),
-					horizontalArrangement = Arrangement.spacedBy(8.dp),
-				) {
-					FilterChip(selected = draft.serifFont, onClick = { draft = draft.copy(serifFont = true) }, label = { Text("Serif") })
-					FilterChip(selected = !draft.serifFont, onClick = { draft = draft.copy(serifFont = false) }, label = { Text("Sans") })
-					FilterChip(selected = draft.italic, onClick = { draft = draft.copy(italic = !draft.italic) }, label = { Text("Italic") })
-					listOf("LEFT" to "Left", "CENTER" to "Center", "RIGHT" to "Right").forEach { (key, label) ->
-						FilterChip(selected = draft.align == key, onClick = { draft = draft.copy(align = key) }, label = { Text(label) })
-					}
-				}
-			}
-
-			item {
-				Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-					OutlinedTextField(
-						value = draft.signature,
-						onValueChange = { draft = draft.copy(signature = it) },
-						label = { Text("Signature") },
-						singleLine = true,
-						modifier = Modifier.weight(1f),
-					)
-					Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-						Checkbox(checked = draft.spoiler, onCheckedChange = { draft = draft.copy(spoiler = it) })
-						Text("Spoiler")
-					}
-				}
-			}
-
-			item {
-				Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-					Switch(checked = shareToFeed, onCheckedChange = { shareToFeed = it })
-					Spacer(Modifier.width(10.dp))
-					Text("Also post to Community Feed", style = MaterialTheme.typography.bodyMedium)
-				}
-				if (shareToFeed) {
-					Spacer(Modifier.height(6.dp))
-					KeyboardMedia(captionMedia) {
-						OutlinedTextField(
-							value = caption,
-							onValueChange = { caption = it },
-							label = { Text("Optional caption") },
-							singleLine = true,
-							modifier = Modifier.fillMaxWidth().then(captionMedia.receiver()),
-						)
-					}
-					Row(verticalAlignment = Alignment.CenterVertically) { MediaTools(captionMedia) { caption += it } }
-				}
-			}
-
-			if (error.isNotBlank()) {
-				item { Text(error, color = c.error, style = MaterialTheme.typography.bodySmall) }
-			}
-
-			item {
-				Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-					OutlinedButton(
-						onClick = { scope.launch { shareQuoteCardImage(context, draft) } },
-						modifier = Modifier.weight(1f),
-						enabled = draft.quotedText.isNotBlank(),
-					) {
-						Text("Share Image")
-					}
-					Button(
-						onClick = {
-							scope.launch {
-								busy = true
-								error = ""
-								try {
-									val session = CommunityPrefs.loadSession(context)
-									if (session == null) {
-										error = "Sign in in Settings → Community profile to save to your profile."
-									} else {
-										withContext(Dispatchers.IO) {
-											CommunityClient(session.server, session.token).createQuoteCard(
-												quotedText = draft.quotedText,
-												workTitle = draft.workTitle,
-												authorName = draft.authorName,
-												chapterTitle = draft.chapterTitle,
-												coverUrl = draft.coverUrl,
-												mediaType = draft.mediaType,
-												source = draft.source,
-												workKey = draft.workKey,
-												template = draft.template.name,
-												backdrop = draft.backdrop.name,
-												fontFamily = if (draft.serifFont) "SERIF" else "SANS",
-												textAlign = draft.align,
-												italic = draft.italic,
-												signature = draft.signature,
-												spoiler = draft.spoiler,
-												shareToFeed = shareToFeed,
-												caption = captionMedia.body(caption),
-											)
+				if (panel == 0) {
+					item { StudioField(draft.quotedText, "Write a quote…", multiline = true) { draft = draft.copy(quotedText = it) } }
+					item { StudioTypography(draft) { draft = it } }
+					item { StudioField(draft.signature, "Signature") { draft = draft.copy(signature = it) } }
+				} else {
+					item {
+						LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+							items(QuoteTemplate.entries.toList()) { tpl ->
+								val selected = draft.template == tpl
+								val sample = draft.backdrop
+								Column(horizontalAlignment = Alignment.CenterHorizontally,
+									modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+										draft = draft.copy(template = tpl)
+									}) {
+									Surface(shape = RoundedCornerShape(if (tpl == QuoteTemplate.EDITORIAL) 4.dp else 12.dp),
+										border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outlineVariant)) {
+										Box(Modifier.size(78.dp, 48.dp).background(Brush.linearGradient(listOf(Color(sample.startHex), Color(sample.endHex)))),
+											contentAlignment = Alignment.Center) {
+											Text(when (tpl) {
+												QuoteTemplate.CLASSIC -> "“Aa”"
+												QuoteTemplate.EDITORIAL -> "Aa “"
+												QuoteTemplate.AURORA -> "“Aa“"
+												else -> "Aa"
+											}, modifier = Modifier.fillMaxWidth().quoteLayout(tpl, Color(sample.textHex)), textAlign = TextAlign.Center, color = Color(sample.textHex),
+												fontFamily = if (tpl == QuoteTemplate.MINIMAL) FontFamily.SansSerif else FontFamily.Serif, fontSize = 19.sp)
 										}
-										Toast.makeText(context, "Quote card saved!", Toast.LENGTH_SHORT).show()
-										onSaved?.invoke()
-										onDismiss()
 									}
-								} catch (e: Exception) {
-									error = e.message ?: "Could not save quote card."
-								} finally {
-									busy = false
+									Text(tpl.label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall,
+										color = if (selected) c.primary else c.onSurfaceVariant)
 								}
 							}
-						},
-						modifier = Modifier.weight(1f),
-						enabled = !busy && draft.quotedText.isNotBlank(),
-					) {
-						Text(if (busy) "Saving..." else "Save Card")
+						}
 					}
+					item {
+						Row(
+							modifier = Modifier.horizontalScroll(rememberScrollState()),
+							horizontalArrangement = Arrangement.spacedBy(10.dp),
+						) {
+							QuoteBackdrop.entries.filter { it != QuoteBackdrop.COVER || draft.coverUrl.isNotBlank() }.forEach { bd ->
+								val selected = draft.backdrop == bd
+								Surface(
+									modifier = Modifier
+										.size(38.dp)
+										.clip(CircleShape)
+										.semantics { contentDescription = bd.label }
+										.clickable {
+											draft = draft.copy(backdrop = bd)
+										},
+									shape = CircleShape,
+									border = BorderStroke(if (selected) 3.dp else 1.dp, if (selected) c.primary else c.outlineVariant),
+								) {
+									if (bd == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
+										AsyncImage(
+											model = draft.coverUrl,
+											contentDescription = "Cover",
+											contentScale = ContentScale.Crop,
+											modifier = Modifier.fillMaxSize(),
+										)
+									} else {
+										Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(bd.startHex), Color(bd.endHex)))))
+									}
+								}
+							}
+						}
+						if (draft.backdrop == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
+							Spacer(Modifier.height(8.dp))
+							Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+								Text("Cover blur", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+								Slider(
+									value = draft.blurRadius,
+									onValueChange = { draft = draft.copy(blurRadius = it) },
+									valueRange = 0f..25f,
+									modifier = Modifier.weight(1f),
+								)
+							}
+						}
+					}
+
+				}
+				if (options) item {
+					Column(Modifier.fillMaxWidth().background(c.onSurface.copy(alpha = .055f), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp)) {
+						Row(verticalAlignment = Alignment.CenterVertically) {
+							Text("Also post to Community", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+							Switch(checked = shareToFeed, onCheckedChange = { shareToFeed = it })
+						}
+						Row(verticalAlignment = Alignment.CenterVertically) {
+							Text("Mark as spoiler", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+							Switch(checked = draft.spoiler, onCheckedChange = { draft = draft.copy(spoiler = it) })
+						}
+						if (shareToFeed) {
+							KeyboardMedia(captionMedia) {
+								StudioField(caption, "Optional caption", Modifier.then(captionMedia.receiver())) { caption = it }
+							}
+							Row(verticalAlignment = Alignment.CenterVertically) { MediaTools(captionMedia) { caption += it } }
+						}
+					}
+				}
+			}
+			if (error.isNotBlank()) Text(error, color = c.error, style = MaterialTheme.typography.bodySmall)
+			Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+				modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+				Row(Modifier.weight(1f).clip(CircleShape).clickable { focus.clearFocus(); options = !options }.padding(vertical = 12.dp),
+					verticalAlignment = Alignment.CenterVertically) {
+					Text(if (shareToFeed) "Profile + Feed" else "Profile only", color = c.primary, style = MaterialTheme.typography.labelLarge,
+						modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+					Icon(painterResource(R.drawable.ic_expand_more), "Sharing options", Modifier.size(20.dp).rotate(if (options) 0f else 180f), tint = c.primary)
+				}
+				FilledTonalIconButton(onClick = { scope.launch {
+					focus.clearFocus()
+					editorList.scrollToItem(0)
+					withFrameNanos { }
+					shareQuoteCardImage(context, cardLayer)
+				} },
+					enabled = draft.quotedText.isNotBlank()) {
+					Icon(painterResource(R.drawable.ic_share), "Share image", Modifier.size(19.dp))
+				}
+				Button(
+					onClick = {
+						scope.launch {
+							busy = true
+							error = ""
+							try {
+								val session = CommunityPrefs.loadSession(context)
+								if (session == null) {
+									error = "Sign in in Settings → Community profile to save to your profile."
+								} else {
+									withContext(Dispatchers.IO) {
+										CommunityClient(session.server, session.token).createQuoteCard(
+											quotedText = draft.quotedText,
+											workTitle = draft.workTitle,
+											authorName = draft.authorName,
+											chapterTitle = draft.chapterTitle,
+											coverUrl = draft.coverUrl,
+											mediaType = draft.mediaType,
+											source = draft.source,
+											workKey = draft.workKey,
+											template = draft.template.name,
+											backdrop = draft.backdrop.name,
+										blurRadius = draft.blurRadius,
+											fontFamily = if (draft.serifFont) "SERIF" else "SANS",
+											textAlign = draft.align,
+											italic = draft.italic,
+											signature = draft.signature,
+											spoiler = draft.spoiler,
+											shareToFeed = shareToFeed,
+											caption = captionMedia.body(caption),
+										)
+									}
+									Toast.makeText(context, "Quote card saved!", Toast.LENGTH_SHORT).show()
+									onSaved?.invoke()
+									onDismiss()
+								}
+							} catch (e: Exception) {
+								error = e.message ?: "Could not save quote card."
+							} finally {
+								busy = false
+							}
+						}
+					},
+					modifier = Modifier.heightIn(min = 44.dp),
+					enabled = !busy && draft.quotedText.isNotBlank(),
+				) {
+					Text(if (busy) "Saving…" else if (shareToFeed) "Save & post" else "Save card")
 				}
 			}
 		}
@@ -496,10 +555,11 @@ fun QuoteCardGallerySheet(onDismiss: () -> Unit) {
 			LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
 				items(quotes, key = { it.optLong("id") }) { item ->
 					val draft = quoteDraftFromJson(item)
+					val cardLayer = rememberGraphicsLayer()
 					Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-						QuoteCardPreview(draft)
+						QuoteCardPreview(draft, Modifier.captureCard(cardLayer))
 						Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-							TextButton(onClick = { scope.launch { shareQuoteCardImage(context, draft) } }) { Text("Share PNG") }
+							TextButton(onClick = { scope.launch { shareQuoteCardImage(context, cardLayer) } }) { Text("Share PNG") }
 							TextButton(onClick = {
 								scope.launch {
 									val session = CommunityPrefs.loadSession(context) ?: return@launch
@@ -524,14 +584,15 @@ fun quoteDraftFromJson(obj: JSONObject): QuoteCardDraft {
 		runCatching { QuoteBackdrop.valueOf(rawBackdrop) }.getOrDefault(QuoteBackdrop.COVER)
 	}
 	return QuoteCardDraft(
-		quotedText = obj.optString("quotedText"),
-		workTitle = obj.optString("workTitle"),
+		quotedText = obj.optString("quotedText", obj.optString("quoted_text")),
+		workTitle = obj.optString("workTitle", obj.optString("work_title")),
 		authorName = obj.optString("authorName"),
 		chapterTitle = obj.optString("chapterTitle"),
 		coverUrl = obj.optString("coverUrl"),
 		source = obj.optString("source"),
 		template = tpl,
 		backdrop = bd,
+		blurRadius = obj.optDouble("blurRadius", 0.0).toFloat().coerceIn(0f, 25f),
 		serifFont = obj.optString("fontFamily", "SERIF") != "SANS",
 		italic = obj.optBoolean("italic", false),
 		align = obj.optString("textAlign", "LEFT"),
@@ -540,157 +601,39 @@ fun quoteDraftFromJson(obj: JSONObject): QuoteCardDraft {
 	)
 }
 
-suspend fun shareQuoteCardImage(context: Context, draft: QuoteCardDraft) {
-	val width = 1080
-	val height = 1350
-	val coverBmp = if (draft.backdrop == QuoteBackdrop.COVER && draft.coverUrl.isNotBlank()) {
-		withContext(Dispatchers.IO) {
-			runCatching {
-				URL(draft.coverUrl).openStream().use { BitmapFactory.decodeStream(it) }
-			}.getOrNull()
-		}
-	} else null
-
-	val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-	val canvas = Canvas(bitmap)
-
-	val showCover = coverBmp != null
-	val startColor = when {
-		showCover -> 0xFF141821.toInt()
-		draft.template == QuoteTemplate.MIDNIGHT -> 0xFF0D1117.toInt()
-		draft.template == QuoteTemplate.PARCHMENT -> 0xFFF6EFE0.toInt()
-		draft.template == QuoteTemplate.AURORA -> 0xFF112031.toInt()
-		else -> draft.backdrop.startHex
-	}
-	val endColor = when {
-		showCover -> 0xFF1F2736.toInt()
-		draft.template == QuoteTemplate.MIDNIGHT -> 0xFF1A2233.toInt()
-		draft.template == QuoteTemplate.PARCHMENT -> 0xFFEBDDC3.toInt()
-		draft.template == QuoteTemplate.AURORA -> 0xFF2B4C65.toInt()
-		else -> draft.backdrop.endHex
-	}
-	val textColor = when {
-		showCover -> 0xFFF8FAFC.toInt()
-		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> 0xFFF8FAFC.toInt()
-		draft.template == QuoteTemplate.PARCHMENT -> 0xFF231D15.toInt()
-		else -> draft.backdrop.textHex
-	}
-	val mutedColor = when {
-		showCover -> 0xFFCBD5E1.toInt()
-		draft.template == QuoteTemplate.MIDNIGHT || draft.template == QuoteTemplate.AURORA -> 0xFFCBD5E1.toInt()
-		draft.template == QuoteTemplate.PARCHMENT -> 0xFF6E604E.toInt()
-		else -> draft.backdrop.mutedHex
-	}
-
-	if (coverBmp != null) {
-		val sourceBmp = if (draft.blurRadius > 0.5f) fastBlur(coverBmp, draft.blurRadius.toInt().coerceIn(1, 25)) else coverBmp
-		val scale = maxOf(width.toFloat() / sourceBmp.width, height.toFloat() / sourceBmp.height)
-		val dw = sourceBmp.width * scale
-		val dh = sourceBmp.height * scale
-		val left = (width - dw) / 2f
-		val top = (height - dh) / 2f
-		canvas.drawBitmap(sourceBmp, Rect(0, 0, sourceBmp.width, sourceBmp.height), RectF(left, top, left + dw, top + dh), null)
-		if (sourceBmp !== coverBmp) sourceBmp.recycle()
-		coverBmp.recycle()
-		val scrimPaint = Paint().apply {
-			shader = LinearGradient(0f, 0f, 0f, height.toFloat(), 0x85000000.toInt(), 0xBD000000.toInt(), Shader.TileMode.CLAMP)
-		}
-		canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrimPaint)
-	} else {
-		val bgPaint = Paint().apply {
-			shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), startColor, endColor, Shader.TileMode.CLAMP)
-		}
-		canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-	}
-
-	val baseFamily = if (draft.serifFont) Typeface.SERIF else Typeface.SANS_SERIF
-	val typeface = Typeface.create(baseFamily, if (draft.italic) Typeface.ITALIC else Typeface.NORMAL)
-	val quotePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-		color = textColor
-		textSize = 48f
-		this.typeface = typeface
-	}
-	val align = when (draft.align) {
-		"CENTER" -> Layout.Alignment.ALIGN_CENTER
-		"RIGHT" -> Layout.Alignment.ALIGN_OPPOSITE
-		else -> Layout.Alignment.ALIGN_NORMAL
-	}
-	val padding = 100
-	val layout = StaticLayout.Builder.obtain(draft.quotedText, 0, draft.quotedText.length, quotePaint, width - padding * 2)
-		.setAlignment(align)
-		.setLineSpacing(12f, 1.15f)
-		.build()
-	canvas.save()
-	canvas.translate(padding.toFloat(), 260f)
-	layout.draw(canvas)
-	canvas.restore()
-
-	val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-		color = mutedColor
-		textSize = 32f
-		this.typeface = Typeface.SANS_SERIF
-	}
-	val footer = listOfNotNull(
-		draft.workTitle.takeIf { it.isNotBlank() },
-		draft.chapterTitle.takeIf { it.isNotBlank() },
-		draft.signature.takeIf { it.isNotBlank() }?.let { "— $it" },
-	).joinToString("  ·  ")
-	canvas.drawText(footer, padding.toFloat(), (height - 120).toFloat(), metaPaint)
-
-	val dir = File(context.cacheDir, "quote_cards").apply { mkdirs() }
-	val file = File(dir, "yugen_quote_${System.currentTimeMillis()}.png")
-	FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
-	bitmap.recycle()
-
-	val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.files", file)
-	val intent = Intent(Intent.ACTION_SEND).apply {
-		type = "image/png"
-		putExtra(Intent.EXTRA_STREAM, uri)
-		addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-	}
-	context.startActivity(Intent.createChooser(intent, "Share Quote Card"))
+private fun Modifier.captureCard(layer: GraphicsLayer) = drawWithContent {
+	layer.record { this@drawWithContent.drawContent() }
+	drawLayer(layer)
 }
 
-private fun fastBlur(src: Bitmap, radius: Int): Bitmap {
-	val down = Bitmap.createScaledBitmap(src, (src.width / 6).coerceAtLeast(16), (src.height / 6).coerceAtLeast(16), true)
-	val w = down.width
-	val h = down.height
-	val pix = IntArray(w * h)
-	down.getPixels(pix, 0, w, 0, 0, w, h)
-	val r = (radius / 2).coerceIn(1, 10)
-	val out = IntArray(w * h)
-	repeat(2) {
-		for (y in 0 until h) {
-			for (x in 0 until w) {
-				var a = 0; var red = 0; var g = 0; var b = 0; var count = 0
-				for (dx in -r..r) {
-					val nx = (x + dx).coerceIn(0, w - 1)
-					val c = pix[y * w + nx]
-					a += (c ushr 24) and 0xFF
-					red += (c ushr 16) and 0xFF
-					g += (c ushr 8) and 0xFF
-					b += c and 0xFF
-					count++
-				}
-				out[y * w + x] = ((a / count) shl 24) or ((red / count) shl 16) or ((g / count) shl 8) or (b / count)
+private suspend fun shareQuoteCardImage(context: Context, layer: GraphicsLayer) {
+	try {
+		val bitmap = layer.toImageBitmap().asAndroidBitmap()
+		val file = withContext(Dispatchers.IO) {
+			val dir = File(context.cacheDir, "quote_cards").apply { mkdirs() }
+			File(dir, "yugen_quote_${System.currentTimeMillis()}.png").also { target ->
+				FileOutputStream(target).use { out -> check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) }
 			}
 		}
-		for (x in 0 until w) {
-			for (y in 0 until h) {
-				var a = 0; var red = 0; var g = 0; var b = 0; var count = 0
-				for (dy in -r..r) {
-					val ny = (y + dy).coerceIn(0, h - 1)
-					val c = out[ny * w + x]
-					a += (c ushr 24) and 0xFF
-					red += (c ushr 16) and 0xFF
-					g += (c ushr 8) and 0xFF
-					b += c and 0xFF
-					count++
-				}
-				pix[y * w + x] = ((a / count) shl 24) or ((red / count) shl 16) or ((g / count) shl 8) or (b / count)
-			}
+		val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.files", file)
+		val intent = Intent(Intent.ACTION_SEND).apply {
+			type = "image/png"
+			putExtra(Intent.EXTRA_STREAM, uri)
+			addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 		}
+		context.startActivity(Intent.createChooser(intent, "Share Quote Card"))
+	} catch (e: kotlinx.coroutines.CancellationException) {
+		throw e
+	} catch (e: Exception) {
+		Toast.makeText(context, "Could not share quote card", Toast.LENGTH_SHORT).show()
 	}
-	down.setPixels(pix, 0, w, 0, 0, w, h)
-	return down
+}
+
+private fun Modifier.quoteLayout(style: QuoteTemplate, ink: Color): Modifier = when (style) {
+	QuoteTemplate.PARCHMENT -> padding(7.dp).border(1.dp, ink.copy(alpha = .5f), RoundedCornerShape(15.dp))
+	QuoteTemplate.MIDNIGHT -> padding(start = 10.dp).drawBehind {
+		drawRoundRect(ink, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+	}
+	QuoteTemplate.AURORA -> padding(horizontal = 8.dp)
+	else -> this
 }

@@ -62,6 +62,7 @@ class GithubApi @Inject constructor(
 		@SerialName("full_name") val fullName: String,
 		@SerialName("private") val isPrivate: Boolean,
 		@SerialName("default_branch") val defaultBranch: String = "main",
+		@SerialName("permissions") val permissions: Map<String, Boolean> = emptyMap(),
 	)
 
 	@Serializable

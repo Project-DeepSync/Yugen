@@ -360,6 +360,10 @@ class MangaBakaRepository @Inject constructor(
 					else -> "PLANNING"
 				},
 				altTitles = names,
+				isNovel = series.optString("type").equals("novel", ignoreCase = true),
+				format = series.getStringOrNull("type"),
+				releaseStatus = series.getStringOrNull("status"),
+				rating = series.optDouble("rating").takeIf { it > 0 && it <= 100 }?.let { (it / 10).toFloat() },
 				adult = series.optString("content_rating") in setOf("pornographic", "erotica"),
 				terms = series.optJSONArray("genres").strings() + series.optJSONArray("tags").strings(),
 			)

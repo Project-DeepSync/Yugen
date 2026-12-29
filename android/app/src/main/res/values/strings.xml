@@ -1060,8 +1060,21 @@
     <string name="new_chapters_pattern" translatable="false">%1$s: %2$d</string>
     <string name="use_legacy_navigation_bar">Use legacy navigation bar</string>
     <string name="use_legacy_navigation_bar_summary">Show Android\'s default bottom navigation style</string>
-    <string name="bar_blur">Blur behind bars</string>
-    <string name="bar_blur_summary">Blur the content behind the status bar and the navigation bar</string>
+    <string name="home_cover_gradient">Home cover gradient</string>
+    <string name="home_cover_gradient_summary">Blend the featured cover into the Home background, even when Screen gradient is off.</string>
+    <string name="screen_gradient">Screen gradient</string>
+    <string name="screen_gradient_summary">Blend the theme colour into screen headers and controls</string>
+    <string name="bar_blur">Blur behind status bar</string>
+    <string name="bar_blur_summary">Soften content behind the status bar</string>
+    <string name="continue_style">Continue strip style</string>
+    <string name="flat_continue">Flat Continue strip</string>
+    <string name="flat_continue_summary">Use a compact edge-to-edge row with a full-width progress line above the Yugen dock.</string>
+    <string name="show_continue_strip">Show Continue strip</string>
+    <string name="show_continue_strip_summary">Show your last read or watched title above the dock.</string>
+    <string name="auto_hide_continue">Smart auto-hide Continue</string>
+    <string name="auto_hide_continue_summary">Hide the Continue strip while scrolling in either direction. Bring it back after 1.5 seconds of inactivity.</string>
+    <string name="dock_blur">Dock blur</string>
+    <string name="dock_blur_summary">Blur behind Continue and navigation together with the frosted finish. Turn off for a solid background.</string>
     <string name="pin_navigation_ui">Pin navigation UI</string>
     <string name="pin_navigation_ui_summary">Do not hide navigation bar and search view on scroll</string>
     <string name="search_suggestions">Search suggestions</string>
@@ -1405,7 +1418,7 @@
     <string name="webhook_test_no_url">Add a webhook URL first</string>
     <string name="webhook_test_failed">Webhook failed: %s</string>
     <string name="discord_rpc_summary">Show your reading status on Discord</string>
-    <string name="discord_rpc_description">Reading manga on Deepsync - a manga reader app</string>
+    <string name="discord_rpc_description">Reading on Yugen</string>
     <string name="reading_s">Reading %s</string>
     <string name="read_on_s">Read on %s</string>
     <string name="rpc_skip_nsfw_summary">Do not use RPC for adult content</string>
@@ -1913,4 +1926,10 @@
     <string name="onboarding_import_manga">Tachiyomi / Mihon</string>
     <string name="onboarding_import_manga_summary">Import your manga library and reading progress.</string>
 	<string name="nav_community_tab">Community</string>
+    <string name="tracker_manga_list">Manga List</string>
+    <string name="tracker_novel_list">Novel List</string>
+    <string name="tracker_anime_list">Anime List</string>
+    <string name="tracker_shows_list">Shows List</string>
+    <string name="tracker_movies_list">Movies List</string>
+    <string name="tracker_list_desc">Combine titles from connected trackers in one carousel</string>
 </resources>

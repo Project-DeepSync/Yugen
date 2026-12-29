@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.prefs.AppSettings
-import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.history.data.HistoryRepository
 import javax.inject.Inject
 
@@ -34,9 +33,11 @@ class ReadingResumeEnabledUseCase @Inject constructor(
 		}
 
 	/** Resuming is per mode: with Anime selected only the last episode counts, not the last chapter. */
-	private fun observeCanResume() = settings.observeAsFlow(AppSettings.KEY_HOME_MODE) { homeMode }
+	private fun observeCanResume() = settings.observe(
+		AppSettings.KEY_HOME_MODE, AppSettings.KEY_STREAMING_KIND, AppSettings.KEY_STREAMING_DEFAULT,
+	).map { settings.homeMode to settings.streamingKind }
 		.distinctUntilChanged()
-		.flatMapLatest { mode ->
+		.flatMapLatest { (mode, _) ->
 			combine(networkState, historyRepository.observeLast(mode)) { isOnline, last ->
 				last != null && (isOnline || last.isLocal)
 			}

@@ -27,17 +27,26 @@ import androidx.compose.ui.viewinterop.AndroidView
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewTreeObserver
+import androidx.core.view.descendants
 import org.koitharu.kotatsu.R
 
 @Composable
-internal fun DockGlass(url: String?, shape: Shape, modifier: Modifier) {
-    if (url == null || android.os.Build.VERSION.SDK_INT < 31) return
-    AndroidView(modifier = modifier.clip(shape), factory = { FeedGlass(it) },
+internal fun DockGlass(enabled: Boolean, shape: Shape, modifier: Modifier, host: View? = null) {
+    if (!enabled || android.os.Build.VERSION.SDK_INT < 31) return
+    AndroidView(modifier = modifier.clip(shape), factory = { FeedGlass(it, host) },
         update = { it.invalidate() })
 }
 
+internal fun refreshDockGlass(dock: android.view.ViewGroup?, transition: Boolean = true) {
+    if (android.os.Build.VERSION.SDK_INT >= 31) {
+        dock?.descendants?.filterIsInstance<FeedGlass>()?.forEach {
+            if (transition) it.followTransition() else it.postInvalidateOnAnimation()
+        }
+    }
+}
+
 @androidx.annotation.RequiresApi(31)
-private class FeedGlass(context: android.content.Context) : View(context), ViewTreeObserver.OnScrollChangedListener {
+private class FeedGlass(context: android.content.Context, private val host: View? = null) : View(context), ViewTreeObserver.OnScrollChangedListener {
     private val origin = IntArray(2)
     private val here = IntArray(2)
     init {
@@ -57,11 +66,17 @@ private class FeedGlass(context: android.content.Context) : View(context), ViewT
         super.onDetachedFromWindow()
     }
     override fun onScrollChanged() = postInvalidateOnAnimation()
+    private var refreshUntil = 0L
+    fun followTransition() {
+        refreshUntil = android.os.SystemClock.uptimeMillis() + 500L
+        postInvalidateOnAnimation()
+    }
     override fun onDraw(canvas: Canvas) {
-        val feed = rootView.findViewById<View>(R.id.container) ?: return
+        if (android.os.SystemClock.uptimeMillis() < refreshUntil) postInvalidateOnAnimation()
+        val feed = (host ?: rootView).findViewById<View>(R.id.container) ?: return
         if (!canvas.isHardwareAccelerated || feed !is androidx.fragment.app.FragmentContainerView) return
-        feed.getLocationInWindow(origin)
-        getLocationInWindow(here)
+        feed.getLocationOnScreen(origin)
+        getLocationOnScreen(here)
         val save = canvas.save()
         canvas.translate((origin[0] - here[0]).toFloat(), (origin[1] - here[1]).toFloat())
         feed.draw(canvas)
@@ -72,7 +87,7 @@ private class FeedGlass(context: android.content.Context) : View(context), ViewT
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: String?, bottomPixels: Int,
-    onSelect: (Int) -> Unit, onResume: () -> Unit, onDetails: () -> Unit) {
+    onSelect: (Int) -> Unit, onResume: () -> Unit, onDetails: () -> Unit, hideStrip: Boolean = false) {
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val colors = androidx.compose.material3.MaterialTheme.colorScheme
     val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
@@ -85,7 +100,8 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
     val line = silver.copy(alpha = .13f)
     val marker = if (kotlin.math.abs(accent.luminance() - ink.luminance()) < .16f) androidx.compose.ui.graphics.lerp(accent, silver, .62f) else accent
     Column(Modifier.fillMaxWidth().background(ink)) {
-        if (!resume.isNullOrBlank()) {
+        if (!resume.isNullOrBlank()) androidx.compose.animation.AnimatedVisibility(visible = !hideStrip) {
+            Column {
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(line))
             Row(Modifier.fillMaxWidth().height(42.dp).background(ink)
                 .combinedClickable(onClick = onResume, onLongClick = onDetails).padding(horizontal = 14.dp),
@@ -98,6 +114,7 @@ internal fun GetsuDock(items: List<FloatingNavBarItem>, active: Int, resume: Str
                     Text("▶", color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontSize = 11.sp)
                 }
             }
+        }
         }
         val safeBottom = with(androidx.compose.ui.platform.LocalDensity.current) { bottomPixels.toDp() }
         Row(Modifier.fillMaxWidth().height(56.dp + safeBottom)) {

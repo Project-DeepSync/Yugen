@@ -182,7 +182,7 @@ fun DropSauceTheme(content: @Composable () -> Unit) {
 	val ctx = LocalContext.current
 	val isDark = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 		Configuration.UI_MODE_NIGHT_YES
-	val scheme = remember(ctx, isDark, org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) { composeColorSchemeFromTheme(ctx, isDark) }
+	val scheme = remember(ctx, isDark, org.koitharu.kotatsu.core.prefs.UiPackRuntime.amoled, org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularSettings) { composeColorSchemeFromTheme(ctx, isDark) }
 	val packFont = org.koitharu.kotatsu.core.prefs.UiPackRuntime.font
 	val family = org.koitharu.kotatsu.core.prefs.Components.font?.let { androidx.compose.ui.text.font.FontFamily(it) } ?: if (packFont == null) GoogleSansRounded else remember(packFont) {
 		FontFamily(

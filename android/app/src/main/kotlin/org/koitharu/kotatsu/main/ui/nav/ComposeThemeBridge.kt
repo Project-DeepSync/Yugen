@@ -29,7 +29,7 @@ fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme 
 	}
 
 	val base = if (isDark) darkColorScheme() else lightColorScheme()
-	return base.copy(
+	val scheme = base.copy(
 		primary = c(appcompatR.attr.colorPrimary, base.primary),
 		onPrimary = c(materialR.attr.colorOnPrimary, base.onPrimary),
 		primaryContainer = c(materialR.attr.colorPrimaryContainer, base.primaryContainer),
@@ -56,5 +56,15 @@ fun composeColorSchemeFromTheme(context: Context, isDark: Boolean): ColorScheme 
 		onSurfaceVariant = c(materialR.attr.colorOnSurfaceVariant, base.onSurfaceVariant),
 		outline = c(materialR.attr.colorOutline, base.outline),
 		outlineVariant = c(materialR.attr.colorOutlineVariant, base.outlineVariant),
+	)
+	if (!isDark || !org.koitharu.kotatsu.core.prefs.UiPackRuntime.amoled) return scheme
+	// Keep raised surfaces distinguishable without Material's gray elevation wash.
+	fun raised(amount: Float) = androidx.compose.ui.graphics.lerp(Color.Black, scheme.primary, amount)
+	return scheme.copy(
+		background = Color.Black, surface = Color.Black, surfaceDim = Color.Black,
+		surfaceTint = Color.Transparent, surfaceContainerLowest = Color.Black,
+		surfaceContainerLow = raised(.035f), surfaceContainer = raised(.055f),
+		surfaceContainerHigh = raised(.075f), surfaceContainerHighest = raised(.10f),
+		surfaceVariant = raised(.095f), surfaceBright = raised(.12f),
 	)
 }

@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.home.ui
 
 import android.content.res.ColorStateList
+import coil3.dispose
 import android.os.Bundle
 import android.widget.LinearLayout
 import org.koitharu.kotatsu.image.ui.glass
@@ -103,15 +104,73 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
                 }
             }
         }
-        binding.ambientFade.coverShade(floatArrayOf(0f, .54f, .84f, 1f), 31, 71, 224, 255)
-        binding.heroAlt.edgeShade.coverShade(floatArrayOf(0f, .21f, .45f, .67f, .85f, 1f), 100, 18, 58, 144, 217, 255)
-        binding.ambientCover.glass(42f, brightness = .95f)
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.homeCoverGradient) {
+			binding.ambientFade.coverShade(floatArrayOf(0f, .54f, .84f, 1f), 31, 71, 224, 255)
+			binding.heroAlt.edgeShade.coverShade(floatArrayOf(0f, .21f, .45f, .67f, .85f, 1f), 100, 18, 58, 144, 217, 255)
+			binding.ambientCover.glass(42f, brightness = .95f)
+		} else {
+			// Keep the white title legible over bright artwork without a gradient.
+			binding.heroAlt.edgeShade.setBackgroundColor(android.graphics.Color.argb(96, 0, 0, 0))
+		}
         
+
+		if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.topFrostActive) {
+			// Observe the actual cover and outgoing layer before drawing. A request-time
+			// timeout can expire before a slow image arrives or its crossfade finishes.
+			val edge = binding.heroAlt
+			var lastArt: android.graphics.drawable.Drawable? = null
+			var lastOverlay: android.graphics.drawable.Drawable? = null
+			var lastAlpha = -1f
+			val sync = android.view.ViewTreeObserver.OnPreDrawListener {
+				val hero = edge.edgeRoot.isShown
+				val art = if (hero) edge.imageEdge else binding.ambientCover
+				val previous = if (hero) edge.edgePrevious.drawable else null
+				val opacity = if (previous != null) edge.edgePrevious.alpha else 0f
+				if (art.isShown && binding.header.root.isShown &&
+					(art.isDirty || art.drawable !== lastArt || previous !== lastOverlay || opacity != lastAlpha)) {
+					lastArt = art.drawable
+					lastOverlay = previous
+					lastAlpha = opacity
+					binding.header.headerBrand.background?.invalidateSelf()
+					binding.header.headerMode.background?.invalidateSelf()
+					binding.header.headerActions.background?.invalidateSelf()
+				}
+				true
+			}
+			binding.root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+				override fun onViewAttachedToWindow(v: View) {
+					v.viewTreeObserver.addOnPreDrawListener(sync)
+				}
+				override fun onViewDetachedFromWindow(v: View) {
+					v.viewTreeObserver.removeOnPreDrawListener(sync)
+				}
+			})
+			if (binding.root.isAttachedToWindow) binding.root.viewTreeObserver.addOnPreDrawListener(sync)
+		}
 
         // Yugen emblem + media selector + unified utility capsule; Getsu restyles these as architectural controls.
 		binding.header.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionEdge(binding) }
         with(binding.header) {
-			headerBrand.setOnClickListener { showYugenPreferences() }
+			headerBrand.setOnClickListener {
+				val original = (activity as? MainActivity)?.settings?.profileLeft == true
+				if (original) {
+					val size = (21 * resources.displayMetrics.density).toInt()
+					val tune = android.widget.ImageView(headerBrand.context).apply {
+						setImageResource(R.drawable.ic_tune)
+						setColorFilter(context.getThemeColor(com.google.android.material.R.attr.colorOnSurface))
+						alpha = 0f
+						rotation = -45f
+					}
+					headerBrandIcon.animate().alpha(0f).setDuration(180).start()
+					headerBrand.addView(tune, android.widget.FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER))
+					tune.animate().alpha(1f).rotation(0f).setDuration(220).start()
+					showYugenPreferences {
+						headerBrandIcon.animate().alpha(1f).setDuration(200).start()
+						tune.animate().alpha(0f).rotation(-45f).setDuration(180).withEndAction { headerBrand.removeView(tune) }.start()
+					}
+				} else showYugenPreferences()
+			}
+			headerBrand.setOnLongClickListener { org.koitharu.kotatsu.community.openProfile(it.context); true }
 			headerSettings.setOnClickListener { router.openSettings() }
 			headerBell.setOnClickListener { router.openMangaUpdates() }
 			headerMode.setOnClickListener { cycleMode(it) }
@@ -122,7 +181,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 		mainViewModel.feedCounter.observe(viewLifecycleOwner) { binding.header.headerBellDot.isVisible = it != 0 }
 
-		updateTrackerQuickButton(binding, config)
+		bindQuickButton(binding.buttonSuggestions, R.string.suggestions, R.drawable.ic_suggestion) { router.openSuggestions() }
 		bindQuickButton(binding.buttonRandom, R.string.home_surprise_me, R.drawable.ic_dice) {
 			viewModel.openRandom()
 		}
@@ -471,10 +530,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			binding.header.headerBrandIcon.imageTintList = null
 		}
 		binding.header.headerBrand.background =
-			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true)
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true, outlined = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(ctx, circle = true)
 		binding.header.headerActions.background =
-			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions)
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions, outlined = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(ctx)
 		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach {
 			it.iconTint = tint
@@ -492,7 +551,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		binding.root.setBackgroundColor(bg)
 		binding.scrollView.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
 		binding.swipeRefreshLayout.setBackgroundColor(if (getsu) bg else android.graphics.Color.TRANSPARENT)
-		val ambient = !getsu && c.banner != HomeBannerStyle.EDGE
+		val ambient = org.koitharu.kotatsu.core.prefs.UiPackRuntime.homeCoverGradient && !getsu && c.banner != HomeBannerStyle.EDGE
         binding.ambientWindow.isVisible = ambient
         positionEdge(binding)
         binding.header.root.setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -503,7 +562,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 		binding.ambientCover.imageTintMode = android.graphics.PorterDuff.Mode.SRC_ATOP
 		binding.ambientCover.imageTintList = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 48))
-		binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
+		if (getsu) binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
 			requireContext(), if (getsu) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 		)
 		binding.header.headerMode.setTextColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface) else accent)
@@ -516,17 +575,17 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			androidx.core.graphics.ColorUtils.setAlphaComponent(accent, if (getsu) 100 else 85),
 		)
 		// The Manga/Novel pill is one of the top controls: same frosted (or AMOLED gray) glass as the buttons beside it
-		if (!getsu) org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerMode)?.let { glass ->
+		if (!getsu) org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerMode, outlined = true)?.let { glass ->
 			binding.header.headerMode.backgroundTintList = null
 			binding.header.headerMode.background = glass
 		}
 		binding.header.headerMode.cornerRadius = (resources.displayMetrics.density * if (getsu) 4f else 22f).toInt()
 		binding.header.headerActions.background = if (getsu) null else {
-			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions)
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions, outlined = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(requireContext())
 		}
 		if (!getsu) binding.header.headerBrand.background =
-			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true)
+			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true, outlined = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(requireContext(), circle = true)
 		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach { button ->
 			button.iconTint = android.content.res.ColorStateList.valueOf(accent)
@@ -576,7 +635,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		binding.heroAlt.edgeRoot.isVisible = c.banner == HomeBannerStyle.EDGE
 		binding.heroAlt.spotRecycler.isVisible = c.banner == HomeBannerStyle.SPOTLIGHT
 		binding.heroAlt.landscapeRoot.isVisible = c.banner == HomeBannerStyle.LANDSCAPE
-		updateTrackerQuickButton(binding, c)
 		updateHeaderAvatar(binding, c)
 	}
 
@@ -612,7 +670,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		extras.getOrNull(1)?.let { binding.buttonRandom.quickImage.loadHero(it, banner = false) }
 	}
 
+	private var synopsisJob: kotlinx.coroutines.Job? = null
+
 	private fun bindHero(binding: FragmentHomeBinding) {
+		synopsisJob?.cancel()
 		val n = heroItems.size
 		if (n == 0) return
 		val main = heroItems[heroIndex % n]
@@ -623,7 +684,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			bindGetsuHero(binding, main, badge, genre)
 			return
 		}
-		if (config.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN) {
+		if (binding.ambientWindow.isVisible && config.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.YUGEN) {
 			binding.ambientCover.loadHero(main, banner = true)
 			binding.ambientCover.scaleX = 1.32f
 			binding.ambientCover.scaleY = 1.32f
@@ -726,9 +787,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 
 				// Prefer AniList wide banner art; fall back smoothly to local/extension cover art.
 				val useBanner = org.koitharu.kotatsu.home.ui.model.hasDistinctArt(main.coverUrl, main.bannerUrl)
-				imageLandscape.glass(if (useBanner) 0f else 12f)
-				imageLandscape.scaleX = if (useBanner) 1f else 1.12f
-				imageLandscape.scaleY = imageLandscape.scaleX
+				imageLandscape.glass(0f)
 				imageLandscape.loadHero(main, banner = useBanner)
 
 				textLandscapeTitle.text = main.title
@@ -739,7 +798,15 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 				val snippet = main.description?.trim()?.takeIf { it.isNotEmpty() }
 					?: main.genres.take(3).joinToString(" \u00b7 ").takeIf { it.isNotEmpty() }
 				landscapeSynopsisCard.isVisible = snippet != null
-				if (snippet != null) textLandscapeSynopsis.text = snippet
+				textLandscapeSynopsis.text = snippet
+				if (main.description.isNullOrBlank()) {
+					synopsisJob = viewLifecycleOwner.lifecycleScope.launch {
+						kotlinx.coroutines.delay(400)
+						val synopsis = viewModel.landscapeSynopsis(main) ?: return@launch
+						textLandscapeSynopsis.text = synopsis
+						landscapeSynopsisCard.isVisible = true
+					}
+				}
 				landscapeCard.contentDescription = if (score != null) "${main.title}, $ratingLabel" else main.title
 				renderDots(dotsLandscape, n, heroIndex % n)
 			}
@@ -925,10 +992,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
             when (row.kind) {
                 HomeRowKind.LOCAL -> (activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.showHomeHistory()
                 HomeRowKind.UPDATES -> router.openMangaUpdates()
-                HomeRowKind.SYNC -> SyncLibraryDialog.show(childFragmentManager, config.mode == HomeMode.ANIME)
-                HomeRowKind.TRACKER -> items.firstOrNull()?.trackerEntry?.service
-                    ?.let { TrackerLibraryDialog.show(childFragmentManager, it, config.mode == HomeMode.ANIME, config.isTvMovies) }
-                    ?: showShelfGrid(b.textTitle.text, items)
+                HomeRowKind.TRACKER -> SyncLibraryDialog.show(
+                    childFragmentManager, config.mode == HomeMode.ANIME, config.isNovel, config.isTvMovies,
+                    movies = row.id == HomeCarousel.MOVIES_LIST.key,
+                )
                 else -> showShelfGrid(b.textTitle.text, items)
             }
         }
@@ -1007,7 +1074,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 
 	// ---- Yugen preferences ---------------------------------------------------------------------
 
-	private fun showYugenPreferences() {
+	private fun showYugenPreferences(onDismiss: () -> Unit = {}) {
 		val ctx = requireContext()
 		val layoutSummary = getString(
 			R.string.ds_prefs_layout_summary,
@@ -1029,6 +1096,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			onMetadata = ::showMetadataDialog,
 			// Home layout lives in Settings now, with its own preview
 			onLayout = { router.openHomeLayoutSettings() },
+			onDismiss = onDismiss,
 		)
 	}
 
@@ -1110,40 +1178,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 	}
 
-	private fun updateTrackerQuickButton(binding: FragmentHomeBinding, c: HomeConfig) {
-		val isTv = c.mode == HomeMode.ANIME && c.isTvMovies
-		val service = if (isTv) {
-			org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService.SIMKL
-		} else {
-			org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService.ANILIST
-		}
-		val connected = viewModel.isTrackerConnected(service)
-		val label = when {
-			!connected && isTv -> "Connect Simkl"
-			!connected -> "Connect AniList"
-			isTv -> "TV List"
-			c.mode == HomeMode.ANIME -> "Anime List"
-			c.mode == HomeMode.NOVEL -> "Novel List"
-			else -> "Manga List"
-		}
-		val icon = if (isTv) R.drawable.ic_simkl else R.drawable.ic_anilist
-		binding.buttonSuggestions.quickLabel.text = label
-		binding.buttonSuggestions.quickIcon.setImageResource(icon)
-		binding.buttonSuggestions.quickRoot.setOnClickListener {
-			if (connected) {
-				TrackerLibraryDialog.show(
-					childFragmentManager,
-					service,
-					anime = c.mode == HomeMode.ANIME,
-					tv = c.isTvMovies,
-					novel = c.mode == HomeMode.NOVEL,
-				)
-			} else {
-				router.openScrobblerSettings(service)
-			}
-		}
-	}
-
 	private var avatarJob: kotlinx.coroutines.Job? = null
 	private var lastAvatarKey: String? = null
 	private var hasLoadedTrackerAvatar = false
@@ -1154,11 +1188,13 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		lastAvatarKey = key
 		avatarJob?.cancel()
 		avatarJob = viewLifecycleOwner.lifecycleScope.launch {
-			viewModel.activeTrackerAvatarUrl(c).collect { url ->
+			val profile = (activity as? org.koitharu.kotatsu.main.ui.MainActivity)?.profileIcon
+				?: kotlinx.coroutines.flow.MutableStateFlow<android.graphics.Bitmap?>(null)
+			kotlinx.coroutines.flow.combine(viewModel.activeTrackerAvatarUrl(c), profile) { url, photo -> url to photo }.collect { (url, photo) ->
 				val icon = binding.header.headerBrandIcon
 				val getsu = c.visualTheme == org.koitharu.kotatsu.home.ui.model.HomeVisualTheme.GETSU
 				val density = icon.resources.displayMetrics.density
-				if (url.isNullOrBlank()) {
+				if (url.isNullOrBlank() && photo == null) {
 					hasLoadedTrackerAvatar = false
 					icon.layoutParams = icon.layoutParams.apply {
 						width = (22 * density).toInt()
@@ -1183,6 +1219,13 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 					}
 					icon.clipToOutline = true
 					icon.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+					if (photo != null) {
+						icon.dispose()
+						hasLoadedTrackerAvatar = true
+						icon.imageTintList = null
+						icon.setImageDrawable(androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(icon.resources, photo).apply { isCircular = true })
+						return@collect
+					}
 					val loader = coil3.SingletonImageLoader.get(ctx)
 					val request = coil3.request.ImageRequest.Builder(ctx)
 						.data(url)

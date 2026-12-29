@@ -33,6 +33,8 @@ data class TrackerReadingEntry(
 	val rating: Float? = null,
 	/** Tracker format label (e.g. TV, MOVIE, MANGA, NOVEL), when available. */
 	val format: String? = null,
+	/** Publication status, independent of the user's reading or watching status. */
+	val releaseStatus: String? = null,
 )
 
 enum class AutoLinkResult {

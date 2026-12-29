@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.settings.plugins
 
 import org.koitharu.kotatsu.R
+import androidx.compose.ui.res.stringResource
+import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.SettingsSwitch
 import org.koitharu.kotatsu.settings.compose.SettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
@@ -135,11 +137,47 @@ internal fun StyleChooser(
 			if (error) Text("Couldn’t load this plugin. Use a version 1 JSON file up to 16,384 characters. You can install up to 32.", color = cs.error)
 		}
 		if (showDock && !importOnly) {
+			if (!onboarding) {
+				var left by rememberBooleanPref(AppSettings.KEY_PROFILE_LEFT, false)
+				Text("Top controls", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+				val choices = listOf("Menu on right", "Profile on left")
+				StyleOptions(choices[if (left) 1 else 0], choices) { label ->
+					left = label == choices[1]
+					apply()
+				}
+				Text(if (left) "The profile turns into Tune when preferences open. Settings stays on the right."
+					else "Settings on the left and quick preferences on the right in Favourites, Explore and History.",
+					style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+			}
 			var finish by remember(settings.uiPack, active) { mutableStateOf(settings.dockFinish) }
-			Text(if (grounded) "Dock" else "Dock finish", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-			val items = remember { listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.EXPLORE, NavItem.HISTORY)
+			var resumeStyle by org.koitharu.kotatsu.settings.compose.rememberStringPref(AppSettings.KEY_CONTINUE_STRIP_STYLE, ContinueStyle.COMPACT.name)
+			var showStrip by rememberBooleanPref(AppSettings.KEY_SHOW_CONTINUE_STRIP, true)
+			var autoHide by rememberBooleanPref(AppSettings.KEY_AUTO_HIDE_CONTINUE, false)
+			var dockBlur by rememberBooleanPref(AppSettings.KEY_DOCK_BLUR, true)
+			var dockStyle by remember(active) { mutableStateOf(settings.dockStyle) }
+			val yugen = active?.id == "builtin.yugen"
+			Text(if (grounded) "Dock" else if (yugen) "Dock style" else "Dock finish", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+			if (yugen) {
+				StyleOptions(dockStyle.label, DockStyle.entries.map { it.label }) { label ->
+					dockStyle = DockStyle.entries.first { it.label == label }
+					settings.dockStyle = dockStyle
+					UiPackRuntime.refresh(settings)
+					if (!onboarding) apply()
+				}
+				Text(when {
+					settings.isLegacyNavigationBar -> "Turn off legacy navigation in Appearance to use this dock."
+					dockStyle == DockStyle.EDGE_SHARP -> "A straight, full-width bar without the fade. Turn off Dock blur for a solid finish."
+					!showStrip && dockStyle != DockStyle.CLASSIC -> "Continue strip is off."
+					dockStyle == DockStyle.CLASSIC -> "Tap to continue. Swipe up on the floating button to switch modes."
+					dockStyle.floating && ContinueStyle.from(resumeStyle).integrated && ContinueStyle.from(resumeStyle) != ContinueStyle.DUAL ->
+						"Tap the center button for Community or to post. Swipe up to switch modes."
+					dockStyle.floating -> "Tap the floating button for Community. Swipe up to switch modes. Continue appears above the dock."
+					else -> "Continue appears above the dock. Hold a tab to switch modes."
+				}, color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+			}
+			val items = remember(dockStyle) { settings.mainNavItems
 				.map { FloatingNavBarItem(it.id, it.title, it.icon) } }
-			var selected by remember { mutableIntStateOf(items.first().id) }
+			var selected by remember(dockStyle) { mutableIntStateOf(items.first().id) }
 			BoxWithConstraints(Modifier.fillMaxWidth().background(
 				Brush.linearGradient(listOf(cs.primaryContainer, cs.tertiaryContainer, cs.surfaceVariant)), shape),
 				contentAlignment = Alignment.Center) {
@@ -148,7 +186,11 @@ internal fun StyleChooser(
 				Box(Modifier.requiredWidth(width).scale(factor).padding(if (grounded) 0.dp else 8.dp),
 					contentAlignment = Alignment.Center) {
 					if (grounded) {
-						GetsuDock(items, selected, "Continue reading", 0, { selected = it }, {}, {})
+						GetsuDock(items, selected, "Continue reading".takeIf { showStrip }, 0, { selected = it }, {}, {})
+					} else if (yugen && dockStyle != DockStyle.CLASSIC) {
+						YugenDock(dockStyle, items, selected, selected == R.id.nav_community,
+							org.koitharu.kotatsu.core.ui.widgets.dockColors(context, finish), false,
+							org.koitharu.kotatsu.main.ui.nav.DockResume("Continue reading", "Chapter 12", .42f).takeIf { showStrip }, stripStyle = ContinueStyle.from(resumeStyle), onSelect = { selected = it })
 					} else {
 						FloatingNavBar(items = items, selectedId = selected, showLabels = true,
 							colors = org.koitharu.kotatsu.core.ui.widgets.dockColors(context, finish),
@@ -156,6 +198,27 @@ internal fun StyleChooser(
 					}
 				}
 			}
+			if (onboarding && yugen && dockStyle == DockStyle.CLASSIC) {
+				Text("Classic uses a floating Continue button. Choose another dock to customise the Continue strip.", color = cs.onSurfaceVariant)
+				TextButton(onClick = {
+					dockStyle = DockStyle.PILL
+					settings.dockStyle = dockStyle
+					showStrip = true
+					UiPackRuntime.refresh(settings)
+				}) { Text("Use expanding pill with Continue strip") }
+			}
+			if (grounded || (yugen && dockStyle != DockStyle.CLASSIC)) {
+				FrostOption(stringResource(R.string.show_continue_strip), stringResource(R.string.show_continue_strip_summary), showStrip, shape) { showStrip = it }
+			}
+			if (showStrip && yugen && dockStyle != DockStyle.CLASSIC) {
+				Text(stringResource(R.string.continue_style), style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+				StyleOptions(ContinueStyle.from(resumeStyle).label, ContinueStyle.entries.map { it.label },
+					ContinueStyle.entries.map { it.group }) { label ->
+					resumeStyle = ContinueStyle.entries.first { it.label == label }.name
+				}
+				FrostOption(stringResource(R.string.auto_hide_continue), stringResource(R.string.auto_hide_continue_summary), autoHide, shape) { autoHide = it }
+			}
+			if (yugen) Text("Dock finish", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
 			Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				if (!grounded) DockFinish.entries.forEach { option ->
 					FilterChip(selected = finish == option, onClick = {
@@ -170,9 +233,16 @@ internal fun StyleChooser(
 				}
 			}
 			if (!grounded) {
+				if (yugen && finish == DockFinish.GLASS) {
+					FrostOption(stringResource(R.string.dock_blur), stringResource(R.string.dock_blur_summary), dockBlur, shape) {
+						dockBlur = it
+						UiPackRuntime.refresh(settings)
+						if (!onboarding) apply()
+					}
+				}
 				var topFrost by remember { mutableStateOf(settings.isTopFrostEnabled) }
 				var readerFrost by remember { mutableStateOf(settings.isReaderFrostEnabled) }
-				if (finish == DockFinish.GLASS && onboarding) {
+				if (onboarding) {
 					FrostOption("Top controls follow frosted glass",
 						"The logo, search, downloads and settings buttons get the same blurred glass as the dock.",
 						topFrost, shape) {
@@ -256,5 +326,36 @@ internal fun ComponentPicker(settings: AppSettings, apply: () -> Unit) {
 			}
 		}
 		if (message.isNotEmpty()) Text(message, color = cs.error)
+	}
+}
+
+@Composable
+private fun StyleOptions(current: String, labels: List<String>, groups: List<String> = emptyList(), choose: (String) -> Unit) {
+	var expanded by remember { mutableStateOf(false) }
+	val colors = MaterialTheme.colorScheme
+	Surface(onClick = { expanded = !expanded }, shape = RoundedCornerShape(20.dp), color = colors.surfaceContainer) {
+		Column(Modifier.fillMaxWidth().padding(8.dp)) {
+			Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+				Text(current, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+				Text(if (expanded) "Close" else "Change", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+			}
+			androidx.compose.animation.AnimatedVisibility(expanded) {
+				Column {
+					labels.forEachIndexed { index, label ->
+						if (groups.isNotEmpty() && groups.getOrNull(index - 1) != groups[index]) {
+							Text(groups[index], Modifier.padding(12.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+						}
+						Surface(onClick = { expanded = false; if (current != label) choose(label) },
+							color = if (current == label) colors.primaryContainer else Color.Transparent,
+							shape = RoundedCornerShape(14.dp)) {
+							Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+								Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+								if (current == label) Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_check), "Selected", Modifier.size(20.dp))
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 }

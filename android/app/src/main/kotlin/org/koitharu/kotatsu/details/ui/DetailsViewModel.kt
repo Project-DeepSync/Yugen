@@ -336,7 +336,7 @@ class DetailsViewModel @Inject constructor(
 			mangaDetails.value = mangaDetails.value?.withMetadata(match)
 			// The cards come from a second request, so the cover and synopsis above do not wait for it.
 			trackerInfo.value = metadataRepository.infoFor(manga)
-				?.let { TrackerInfoState.Loaded(it) }
+				?.let { (provider, info) -> TrackerInfoState.Loaded(info, provider, manga.source.contentMode) }
 				?: TrackerInfoState.Hidden
 		}
 	}

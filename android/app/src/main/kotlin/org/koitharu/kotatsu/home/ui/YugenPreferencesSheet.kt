@@ -42,9 +42,16 @@ object YugenPreferencesSheet {
 		onFilters: () -> Unit,
 		onMetadata: () -> Unit,
 		onLayout: () -> Unit,
+		onDismiss: () -> Unit = {},
 	) {
 		val title = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) "GETSU PREFERENCES" else context.getString(R.string.ds_yugen_prefs)
 		with(Sheet(context, title)) {
+			dialog.setOnDismissListener { onDismiss() }
+			card(R.drawable.ic_account_circle, accent = ui.primary, title = "Profile",
+				subtitle = "View and edit your Community profile", trailing = null, aboveHeading = true) {
+				dialog.dismiss()
+				org.koitharu.kotatsu.community.openProfile(context)
+			}
 			// Incognito mode: flips right here, the sheet stays open
 			val incognitoSwitch = MaterialSwitch(context).apply {
 				isChecked = state.incognito
@@ -245,6 +252,7 @@ object YugenPreferencesSheet {
 			trailing: android.view.View?,
 			drawable: android.graphics.drawable.Drawable? = null,
 			enabled: Boolean = true,
+			aboveHeading: Boolean = false,
 			onClick: () -> Unit,
 		) {
 			val tile = ImageView(context).apply {
@@ -272,6 +280,14 @@ object YugenPreferencesSheet {
 				setOnClickListener { onClick() }
 				isEnabled = enabled
 				alpha = if (enabled) 1f else .45f
+			}
+			if (aboveHeading) {
+				column.addView(LinearLayout(context).apply {
+					background = groupBackground()
+					clipToOutline = true
+					addView(row, LinearLayout.LayoutParams(-1, -2))
+				}, 0, LinearLayout.LayoutParams(-1, -2))
+				return
 			}
 			if (group.childCount > 0) group.addView(android.view.View(context).apply {
 				setBackgroundColor(ColorUtils.setAlphaComponent(ui.onSurface, 18))

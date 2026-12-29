@@ -136,7 +136,7 @@ internal fun WatchPage(
 	var pickedSeason by rememberSaveable { mutableStateOf<Int?>(null) }
 	val showComments by org.koitharu.kotatsu.settings.compose.rememberBooleanPref(AnimePlayerPrefs.KEY_SHOW_COMMENTS, true)
 	val showNotes by org.koitharu.kotatsu.settings.compose.rememberBooleanPref(AnimePlayerPrefs.KEY_SHOW_NOTES, true)
-	var commentsSheetOpen by remember { mutableStateOf(false) }
+	var commentsSheetOpen by remember(data.manga.id, data.selectedIndex) { mutableStateOf(false) }
 	val chapters = data.chapters
 	val historyIdx = remember(chapters, data.historyChapterId) {
 		chapters.indexOfFirst { it.id == data.historyChapterId }
@@ -168,127 +168,131 @@ internal fun WatchPage(
 	val visible = audioIdx.filter { season == null || keyOf(it) == season }
 	val shown = if (ascending) visible else visible.asReversed()
 
-	LazyColumn(
-		modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-		contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBar + 24.dp),
-		verticalArrangement = Arrangement.spacedBy(10.dp),
-	) {
-		item(key = "title") { TitleBlock(data) }
-		// Speed, subtitles and audio are one tap away under the title once an episode is loaded.
-		if (data.selectedIndex >= 0) {
-			item(key = "controls") { QuickControls(actions) }
-		}
-		item(key = "info") { InfoCard(data.manga, chapters.size) }
-		if (showNotes) {
-			item(key = "notes") { NotesBlock(data, actions) }
-		}
-		if (showComments) {
-			item(key = "comments") {
-				val ep = chapters.getOrNull(data.selectedIndex)
-				val movie = data.manga.source.isTvMoviesSource && chapters.size <= 1
-				val epLabel = if (movie) data.manga.title else ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
-				Surface(
-					onClick = { commentsSheetOpen = true },
-					shape = RoundedCornerShape(if (angularPlayer) 0.dp else 18.dp),
-					color = MaterialTheme.colorScheme.surfaceContainerHigh,
-					modifier = Modifier.fillMaxWidth(),
-				) {
-					Row(
-						modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(12.dp),
+	// Keep the player outside the discussion and preserve the episode list's scroll position.
+	Box(modifier.fillMaxSize()) {
+		LazyColumn(
+			modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+			contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBar + 24.dp),
+			verticalArrangement = Arrangement.spacedBy(10.dp),
+		) {
+			item(key = "title") { TitleBlock(data) }
+			// Speed, subtitles and audio are one tap away under the title once an episode is loaded.
+			if (data.selectedIndex >= 0) {
+				item(key = "controls") { QuickControls(actions) }
+			}
+			item(key = "info") { InfoCard(data.manga, chapters.size) }
+			if (showNotes) {
+				item(key = "notes") { NotesBlock(data, actions) }
+			}
+			if (showComments) {
+				item(key = "comments") {
+					val ep = chapters.getOrNull(data.selectedIndex)
+					val movie = data.manga.source.isTvMoviesSource && chapters.size <= 1
+					val epLabel = if (movie) data.manga.title else ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
+					Surface(
+						onClick = { commentsSheetOpen = true },
+						shape = RoundedCornerShape(if (angularPlayer) 0.dp else 18.dp),
+						color = MaterialTheme.colorScheme.surfaceContainerHigh,
+						modifier = Modifier.fillMaxWidth(),
 					) {
-						Icon(painterResource(R.drawable.ic_novel_comments), null, tint = MaterialTheme.colorScheme.primary)
-						Column(Modifier.weight(1f)) {
-							Text(if (movie) "Movie Comments" else "Episode Comments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-							Text("Join the discussion for $epLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+						Row(
+							modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp),
+						) {
+							Icon(painterResource(R.drawable.ic_novel_comments), null, tint = MaterialTheme.colorScheme.primary)
+							Column(Modifier.weight(1f)) {
+								Text(if (movie) "Movie Comments" else "Episode Comments", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+								Text("Join the discussion for $epLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+							}
+							Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 						}
-						Icon(painterResource(R.drawable.ic_chevron_right), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 					}
 				}
 			}
-		}
-		if (season != null) {
-			item(key = "seasons") {
-				SeasonPicker(
-					keys = seasonKeys,
-					selected = season,
-					countOf = { key -> audioIdx.count { keyOf(it) == key } },
-					onPick = { pickedSeason = it },
+			if (season != null) {
+				item(key = "seasons") {
+					SeasonPicker(
+						keys = seasonKeys,
+						selected = season,
+						countOf = { key -> audioIdx.count { keyOf(it) == key } },
+						onPick = { pickedSeason = it },
+					)
+				}
+			}
+			item(key = "header") {
+				EpisodesHeader(
+					count = visible.size,
+					waiting = data.selectedIndex < 0,
+					ascending = ascending,
+					preset = data.audioPreset,
+					onSort = { ascending = !ascending },
+					onPreset = actions.onAudioPreset,
 				)
 			}
-		}
-		item(key = "header") {
-			EpisodesHeader(
-				count = visible.size,
-				waiting = data.selectedIndex < 0,
-				ascending = ascending,
-				preset = data.audioPreset,
-				onSort = { ascending = !ascending },
-				onPreset = actions.onAudioPreset,
-			)
-		}
-		if (hiddenByAudio > 0 || showAllAudio) {
-			item(key = "audioHint") {
-				AudioFilterHint(
-					hidden = hiddenByAudio,
-					dub = data.audioPreset == "dub",
-					showingAll = showAllAudio,
-					onToggle = { showAllAudio = !showAllAudio },
-				)
+			if (hiddenByAudio > 0 || showAllAudio) {
+				item(key = "audioHint") {
+					AudioFilterHint(
+						hidden = hiddenByAudio,
+						dub = data.audioPreset == "dub",
+						showingAll = showAllAudio,
+						onToggle = { showAllAudio = !showAllAudio },
+					)
+				}
 			}
-		}
-		if (data.loading && chapters.isEmpty()) {
-			item(key = "loading") {
-				Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+			if (data.loading && chapters.isEmpty()) {
+				item(key = "loading") {
+					Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+				}
 			}
-		}
-		data.error?.let { message ->
-			if (chapters.isEmpty()) {
-				item(key = "error") {
-					Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-						Text(message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-						TextButton(onClick = actions.onRetry) { Text("Retry") }
+			data.error?.let { message ->
+				if (chapters.isEmpty()) {
+					item(key = "error") {
+						Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+							Text(message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+							TextButton(onClick = actions.onRetry) { Text("Retry") }
+						}
 					}
 				}
 			}
+			items(shown, key = { chapters[it].id }) { position ->
+				EpisodeCard(
+					chapter = chapters[position],
+					manga = data.manga,
+					imageLoader = imageLoader,
+					selected = position == data.selectedIndex,
+					playing = position == data.selectedIndex && data.isPlaying,
+					watched = historyIdx >= 0 && (position < historyIdx || (position == historyIdx && data.historyPercent >= 0.9f)),
+					stripSeason = seasonKeys.isNotEmpty(),
+					onClick = { actions.onSelectEpisode(position) },
+					onDownload = { actions.onDownloadEpisode(chapters[position]) },
+				)
+			}
 		}
-		items(shown, key = { chapters[it].id }) { position ->
-			EpisodeCard(
-				chapter = chapters[position],
-				manga = data.manga,
-				imageLoader = imageLoader,
-				selected = position == data.selectedIndex,
-				playing = position == data.selectedIndex && data.isPlaying,
-				watched = historyIdx >= 0 && (position < historyIdx || (position == historyIdx && data.historyPercent >= 0.9f)),
-				stripSeason = seasonKeys.isNotEmpty(),
-				onClick = { actions.onSelectEpisode(position) },
-				onDownload = { actions.onDownloadEpisode(chapters[position]) },
-			)
-		}
-	}
 
-	if (commentsSheetOpen) {
-		val ep = chapters.getOrNull(data.selectedIndex)
-		val tvMovies = data.manga.source.isTvMoviesSource
-		val movie = tvMovies && chapters.size <= 1
-		val epLabel = if (movie) data.manga.title else ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
-		org.koitharu.kotatsu.community.CommunityDiscussionSheet(
-			target = org.koitharu.kotatsu.community.CommunityTarget(
-				mediaType = if (tvMovies) CommunityMediaType.MOVIES else CommunityMediaType.ANIME,
-				isMovie = movie,
-				source = data.manga.source.name,
-				workKey = data.manga.publicUrl.ifBlank { data.manga.title },
-				workTitle = data.manga.title,
-				coverUrl = data.manga.coverUrl.orEmpty(),
-				publicUrl = data.manga.publicUrl,
-				chapterKey = ep?.url ?: data.manga.publicUrl.ifBlank { data.manga.title },
-				chapterTitle = epLabel,
-				chapterNumber = ep?.number,
-			),
-			onDismiss = { commentsSheetOpen = false },
-			currentTimestampSec = if (data.selectedIndex >= 0) data.currentPositionSec() else null,
-		)
+		if (commentsSheetOpen) {
+			val ep = chapters.getOrNull(data.selectedIndex)
+			val tvMovies = data.manga.source.isTvMoviesSource
+			val movie = tvMovies && chapters.size <= 1
+			val epLabel = if (movie) data.manga.title else ep?.let { AnimePlaybackSession.episodeLabel(it) } ?: "Series Discussion"
+			org.koitharu.kotatsu.community.CommunityDiscussionSheet(
+				target = org.koitharu.kotatsu.community.CommunityTarget(
+					mediaType = if (tvMovies) CommunityMediaType.MOVIES else CommunityMediaType.ANIME,
+					isMovie = movie,
+					source = data.manga.source.name,
+					workKey = data.manga.publicUrl.ifBlank { data.manga.title },
+					workTitle = data.manga.title,
+					coverUrl = data.manga.coverUrl.orEmpty(),
+					publicUrl = data.manga.publicUrl,
+					chapterKey = ep?.url ?: data.manga.publicUrl.ifBlank { data.manga.title },
+					chapterTitle = epLabel,
+					chapterNumber = ep?.number,
+				),
+				embedded = true,
+				onDismiss = { commentsSheetOpen = false },
+				currentTimestampSec = if (data.selectedIndex >= 0) data.currentPositionSec() else null,
+			)
+		}
 	}
 }
 

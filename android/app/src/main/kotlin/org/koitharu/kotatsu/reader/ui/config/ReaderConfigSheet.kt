@@ -473,7 +473,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                                     QsToggleRow(
                                         icon = R.drawable.ic_tap,
                                         title = stringResource(R.string.qs_long_press),
-                                        subtitle = stringResource(R.string.qs_long_press_sub),
+                                        subtitle = if (longPress) stringResource(R.string.qs_long_press_sub) else "Hold a page to crop a section and comment",
                                         checked = longPress,
                                         onCheckedChange = { longPress = it },
                                     )

@@ -5,9 +5,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.asImageBitmap
+import org.koitharu.kotatsu.core.util.ext.findActivity
 import androidx.compose.foundation.border
 import org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,23 +117,25 @@ fun ExploreHeader(
 	actionBounds: android.graphics.Rect,
 	brandBounds: android.graphics.Rect,
 ) {
+	val left = (LocalContext.current.findActivity() as? org.koitharu.kotatsu.main.ui.MainActivity)?.settings?.profileLeft == true
 	val layout = org.koitharu.kotatsu.core.prefs.UiPackRuntime.exploreLayout
+	val simple = org.koitharu.kotatsu.core.prefs.UiPackRuntime.dockStyle != null
 	var showFilters by remember { mutableStateOf(false) }
 	var showCatalogueFilters by remember { mutableStateOf(false) }
 	var showQuickPrefs by remember { mutableStateOf(false) }
 	Column(
 		// 6dp on top mirrors Home's header row, so the two tabs' headers sit at the same height
-		modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+		modifier = Modifier.fillMaxWidth().padding(horizontal = if (simple) 16.dp else 8.dp, vertical = if (simple) 10.dp else 6.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 	) {
-		if (layout == "STACKED") FeedPill(brandBounds, state.feed, tab, sources, actions, if (tab == 3) communityHeader.threadBack else null) { showQuickPrefs = true }
+		if (layout == "STACKED") FeedPill(brandBounds, state.feed, tab, sources, actions, if (tab == 3) communityHeader.threadBack else null, left, showQuickPrefs) { showQuickPrefs = true }
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-			if (layout != "STACKED") Box(Modifier.weight(1f)) { FeedPill(brandBounds, state.feed, tab, sources, actions, if (tab == 3) communityHeader.threadBack else null) { showQuickPrefs = true } }
+			if (layout != "STACKED") Box(Modifier.weight(1f)) { FeedPill(brandBounds, state.feed, tab, sources, actions, if (tab == 3) communityHeader.threadBack else null, left, showQuickPrefs) { showQuickPrefs = true } }
 			Row(
 				Modifier.height(44.dp).onGloballyPositioned {
 					val box = it.boundsInRoot()
 					actionBounds.set(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
-				}.headerPill().padding(horizontal = 5.dp),
+				}.then(if (simple) Modifier else Modifier.headerPill().padding(horizontal = 5.dp)),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				if (tab == 3) {
@@ -170,7 +176,23 @@ fun ExploreHeader(
 						}
 					}
 				}
-				HeaderIcon(R.drawable.ic_settings, "App settings", actions.onOpenSettings)
+				if (tab == 3 || left) {
+					HeaderIcon(R.drawable.ic_settings, "App settings", actions.onOpenSettings)
+				} else {
+					val context = LocalContext.current
+					val host = context.findActivity() as? org.koitharu.kotatsu.main.ui.MainActivity
+					Box(Modifier.size(42.dp).clip(CircleShape).combinedClickable(
+						onClick = { showQuickPrefs = true },
+						onLongClickLabel = "Open profile",
+						onLongClick = { org.koitharu.kotatsu.community.openProfile(context) },
+					), contentAlignment = Alignment.Center) {
+						org.koitharu.kotatsu.main.ui.topbar.ProfileMenuImage(
+							host?.profileIcon?.collectAsState()?.value,
+							1f,
+							showQuickPrefs, Modifier.size(38.dp),
+						)
+					}
+				}
 			}
 		}
 	}
@@ -248,52 +270,72 @@ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, threadBack: (() -> Unit)?, onQuick: () -> Unit) {
+private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, threadBack: (() -> Unit)?, left: Boolean, open: Boolean, preferences: () -> Unit) {
+	val profileContext = LocalContext.current
+	val openProfile: () -> Unit = { org.koitharu.kotatsu.community.openProfile(profileContext) }
+	val brandLabel = if (threadBack == null) "Open profile" else null
 	var expanded by remember { mutableStateOf(false) }
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		Box(Modifier.size(44.dp).onGloballyPositioned {
 			val b = it.boundsInRoot()
 			bounds.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
-		}.headerPill().clickable(onClick = threadBack ?: onQuick), contentAlignment = Alignment.Center) {
-			val progress = androidx.compose.animation.core.animateFloatAsState(
-				targetValue = if (threadBack != null) 1f else 0f,
-				animationSpec = androidx.compose.animation.core.tween(300),
-				label = "Community back",
-			)
-			Icon(
-				painterResource(if (angularLibrary) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header),
-				contentDescription = if (threadBack == null) "Quick preferences" else null,
-				tint = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.size(22.dp).graphicsLayer {
-					val exit = (progress.value * 1.7f).coerceAtMost(1f)
-					alpha = 1f - exit
-					rotationZ = -45f * exit
-					scaleX = 1f - .35f * exit
-					scaleY = scaleX
-				},
-			)
-			Icon(
-				painterResource(R.drawable.ic_arrow_back),
-				contentDescription = if (threadBack != null) "Back" else null,
-				tint = MaterialTheme.colorScheme.primary,
-				modifier = Modifier.size(23.dp).graphicsLayer {
-					val enter = ((progress.value - .25f) / .75f).coerceIn(0f, 1f)
-					alpha = enter
-					rotationZ = 45f * (1f - enter)
-					scaleX = .65f + .35f * enter
-					scaleY = scaleX
-				},
-			)
+		}.then(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.dockStyle == null) Modifier.headerPill() else Modifier).combinedClickable(
+			onClick = threadBack ?: if (tab == 3) openProfile else if (left) preferences else actions.onOpenSettings,
+			onLongClick = if (left && tab != 3) openProfile else null,
+		), contentAlignment = Alignment.Center) {
+			if (tab != 3 && left) {
+				val host = profileContext.findActivity() as? org.koitharu.kotatsu.main.ui.MainActivity
+				org.koitharu.kotatsu.main.ui.topbar.ProfileMenuImage(host?.profileIcon?.collectAsState()?.value, 0f, open, Modifier.size(38.dp))
+			} else if (tab != 3) {
+				Icon(painterResource(R.drawable.ic_settings), "App settings", Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary)
+			} else {
+				val progress = androidx.compose.animation.core.animateFloatAsState(
+					targetValue = if (threadBack != null) 1f else 0f,
+					animationSpec = androidx.compose.animation.core.tween(300),
+					label = "Community back",
+				)
+				val host = profileContext.findActivity() as? org.koitharu.kotatsu.main.ui.MainActivity
+				val photo = host?.profileIcon?.collectAsState()?.value
+				if (photo != null) androidx.compose.foundation.Image(
+					photo.asImageBitmap(), brandLabel,
+					Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).graphicsLayer {
+						alpha = 1f - (progress.value * 1.7f).coerceAtMost(1f)
+					}, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+				) else Icon(
+					painterResource(if (angularLibrary) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header),
+					contentDescription = brandLabel,
+					tint = MaterialTheme.colorScheme.primary,
+					modifier = Modifier.size(22.dp).graphicsLayer {
+						val exit = (progress.value * 1.7f).coerceAtMost(1f)
+						alpha = 1f - exit
+						rotationZ = -45f * exit
+						scaleX = 1f - .35f * exit
+						scaleY = scaleX
+					},
+				)
+				Icon(
+					painterResource(R.drawable.ic_arrow_back),
+					contentDescription = if (threadBack != null) "Back" else null,
+					tint = MaterialTheme.colorScheme.primary,
+					modifier = Modifier.size(23.dp).graphicsLayer {
+						val enter = ((progress.value - .25f) / .75f).coerceIn(0f, 1f)
+						alpha = enter
+						rotationZ = 45f * (1f - enter)
+						scaleX = .65f + .35f * enter
+						scaleY = scaleX
+					},
+				)
+			}
 		}
 		Surface(
 			onClick = { expanded = true },
-			modifier = Modifier.headerPill(),
+			modifier = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.dockStyle != null) Modifier else Modifier.headerPill(),
 			shape = RoundedCornerShape(if (angularLibrary) 4.dp else 22.dp),
 			color = Color.Transparent,
 			contentColor = MaterialTheme.colorScheme.primary,
 		) {
 			Row(
-				Modifier.height(44.dp).padding(start = 16.dp, end = 14.dp),
+				Modifier.height(44.dp).padding(horizontal = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.dockStyle != null) 3.dp else 14.dp),
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(6.dp),
 			) {
@@ -302,7 +344,7 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 					modifier = Modifier.weight(1f, fill = false),
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
-					fontSize = 12.sp,
+					fontSize = 14.sp,
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = FontWeight.Bold,
 					letterSpacing = 0.1.sp,
@@ -374,7 +416,7 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 }
 
 @Composable
-private fun PickerRow(index: Int, count: Int, content: @Composable () -> Unit) {
+internal fun PickerRow(index: Int, count: Int, content: @Composable () -> Unit) {
 	val radius = if (angularLibrary) 0.dp else 22.dp
 	val top = if (index == 0) radius else 0.dp
 	val bottom = if (index == count - 1) radius else 0.dp
@@ -386,7 +428,7 @@ private fun PickerRow(index: Int, count: Int, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MenuHeader(text: String) {
+internal fun MenuHeader(text: String) {
 	Text(
 		text.uppercase(),
 		style = MaterialTheme.typography.labelSmall,
@@ -398,12 +440,13 @@ private fun MenuHeader(text: String) {
 }
 
 @Composable
-private fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+internal fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
 	Row(
 		Modifier
 			.fillMaxWidth()
 			.background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .06f) else Color.Transparent)
-			.clickable(onClick = onClick)
+			.graphicsLayer { alpha = if (enabled) 1f else .38f }
+			.clickable(enabled = enabled, onClick = onClick)
 			.padding(horizontal = 16.dp, vertical = 12.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -413,7 +456,7 @@ private fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boolea
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
-				painter = painterResource(icon),
+				painter = org.koitharu.kotatsu.main.ui.nav.rememberAnyDrawablePainter(icon),
 				contentDescription = null,
 				tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
 				modifier = Modifier.size(18.dp),

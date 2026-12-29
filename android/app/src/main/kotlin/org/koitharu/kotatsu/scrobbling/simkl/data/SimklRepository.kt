@@ -17,6 +17,7 @@ import org.json.JSONObject
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.parsers.util.await
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.parsers.util.parseJson
 import org.koitharu.kotatsu.parsers.util.parseJsonArray
 import org.koitharu.kotatsu.scrobbling.anilist.data.MetadataTitle
@@ -232,16 +233,18 @@ class SimklRepository @Inject constructor(
 
 	// ---- the account's list ----------------------------------------------------------------------
 
+	private suspend fun fetchKind(kind: String): List<JSONObject> {
+		val url = "$API_URL/sync/all-items/$kind/".toHttpUrl().newBuilder().addQueryParameter("extended", "full").build()
+		val json = okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJson()
+		val array = json.getJSONArray(kind)
+		return (0 until array.length()).mapNotNull { array.optJSONObject(it)?.put("_kind", kind) }
+	}
+
 	private suspend fun library(force: Boolean = false): List<JSONObject> {
 		libraryCache?.let { (at, list) -> if (!force && System.currentTimeMillis() - at < 60_000L) return list }
 		val result = ArrayList<JSONObject>()
 		for (kind in listOf("anime", "shows", "movies")) {
-			val url = "$API_URL/sync/all-items/$kind/".toHttpUrl().newBuilder().addQueryParameter("extended", "full").build()
-			val json = runCatching { okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJson() }.getOrNull()
-				?: continue
-			val array = json.optJSONArray(kind) ?: continue
-			// Remember which list it came from: Simkl's anime and shows both land in Streaming, in different halves
-			for (i in 0 until array.length()) array.optJSONObject(i)?.let { it.put("_kind", kind); result.add(it) }
+			runCatchingCancellable { fetchKind(kind) }.getOrNull()?.let { result.addAll(it) }
 		}
 		libraryCache = System.currentTimeMillis() to result
 		return result
@@ -383,16 +386,24 @@ class SimklRepository @Inject constructor(
 	}
 
 	override suspend fun getLibrary(anime: Boolean): List<TrackerReadingEntry> =
-		if (anime) library(force = true).mapNotNull(::toEntry).filterNot { it.isTvShow } else emptyList()
+		if (anime) fetchKind("anime").mapNotNull(::toEntry) else emptyList()
 
-	override suspend fun getTvLibrary(): List<TrackerReadingEntry> =
-		library(force = true).mapNotNull(::toEntry).filter { it.isTvShow }
+	override suspend fun getTvLibrary(movies: Boolean?): List<TrackerReadingEntry> =
+		when (movies) {
+			true -> fetchKind("movies")
+			false -> fetchKind("shows")
+			null -> library(force = true)
+		}.mapNotNull(::toEntry).filter { it.isTvShow }
 
 	private fun toEntry(json: JSONObject): TrackerReadingEntry? {
 		val movie = json.optString("_kind") == "movies"
 		val show = json.optJSONObject("show") ?: json.optJSONObject("movie") ?: return null
 		val id = json.simklId().takeIf { it > 0 } ?: return null
 		val title = show.optString("title").takeIf { it.isNotBlank() } ?: return null
+		val ratings = show.optJSONObject("ratings") ?: json.optJSONObject("ratings")
+		val score = ratings?.optJSONObject("simkl")?.optDouble("rating")?.takeIf { it > 0 && it <= 10 }
+			?: ratings?.optJSONObject("imdb")?.optDouble("rating")?.takeIf { it > 0 && it <= 10 }
+			?: json.optDouble("user_rating").takeIf { it > 0 && it <= 10 }
 		return TrackerReadingEntry(
 			service = ScrobblerService.SIMKL,
 			targetId = id,
@@ -412,8 +423,9 @@ class SimklRepository @Inject constructor(
 			altTitles = listOfNotNull(show.optString("en_title").takeIf { it.isNotBlank() }),
 			isAnime = true,
 			isTvShow = movie || json.optString("_kind") == "shows",
+			releaseStatus = show.optString("status").takeIf { it.isNotBlank() && it != "null" },
 			terms = show.optJSONArray("genres")?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty(),
-			rating = json.optDouble("user_rating", 0.0).takeIf { !it.isNaN() && it > 0.0 }?.toFloat(),
+			rating = score?.toFloat(),
 			format = if (movie) "MOVIE" else if (json.optString("_kind") == "shows") "TV" else "ANIME",
 		)
 	}

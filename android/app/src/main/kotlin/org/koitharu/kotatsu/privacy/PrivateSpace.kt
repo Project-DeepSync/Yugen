@@ -34,13 +34,36 @@ class PrivateSpace @Inject constructor(
 		finally { spec.clearPassword() }
 	}
 
-	fun configure(normalPin: String, privatePin: String) {
-		check(!settings.hasPrivateSpace || settings.inPrivateSpace)
-		require(normalPin != privatePin && listOf(normalPin, privatePin).all { it.matches(Regex("[0-9]{6,24}")) })
+	val hasStoredPins get() = settings.suspendedPrivateSpace || secrets.get("space_pins") != null
+
+	/** Keep the existing 88-byte format so both PINs from previous releases still work. */
+	fun enable(current: String, privatePin: String): Boolean {
+		check(!settings.hasPrivateSpace && !settings.inPrivateSpace)
+		if (!settings.isAppProtectionEnabled || !settings.verifyAppPassword(current)) return false
+		require(current != privatePin && privatePin.matches(Regex("[0-9]{6,24}")))
+		if (hasStoredPins && checkPin(privatePin) != true) return false
 		val salt = ByteArray(24).also(SecureRandom()::nextBytes)
-		val record = salt + derive(normalPin, salt) + derive(privatePin, salt)
+		val record = salt + derive(current, salt) + derive(privatePin, salt)
 		secrets.set("space_pins", Base64.encodeToString(record, Base64.NO_WRAP))
 		settings.enableSpaces()
+		return true
+	}
+
+	fun disable(current: String, privatePin: String): Boolean {
+		check(settings.hasPrivateSpace && !settings.inPrivateSpace)
+		if (checkPin(current) != false || checkPin(privatePin) != true) return false
+		settings.disableSpaces(current)
+		return true
+	}
+
+	fun changePrivatePin(current: String, replacement: String): Boolean {
+		check(settings.hasPrivateSpace && settings.inPrivateSpace)
+		if (checkPin(current) != true || checkPin(replacement) != null) return false
+		require(replacement.matches(Regex("[0-9]{6,24}")))
+		val record = Base64.decode(requireNotNull(secrets.get("space_pins")), Base64.NO_WRAP)
+		val updated = record.copyOfRange(0, 56) + derive(replacement, record.copyOfRange(0, 24))
+		secrets.set("space_pins", Base64.encodeToString(updated, Base64.NO_WRAP))
+		return true
 	}
 
 	/** Null means neither PIN matched. The selection never survives process death. */

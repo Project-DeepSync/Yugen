@@ -333,9 +333,6 @@ class HomeViewModel @Inject constructor(
 	 * Opens a title from a tracker's own list: finds it in the sources, then ties that copy to the
 	 * tracker entry and brings local progress up to the tracker's before showing it.
 	 */
-	fun isTrackerConnected(service: ScrobblerService): Boolean =
-		scrobblers.any { it.scrobblerService == service && it.isEnabled }
-
 	fun activeTrackerAvatarUrl(cfg: HomeConfig): Flow<String?> = flow {
 		val preferred = if (cfg.mode == HomeMode.ANIME && cfg.isTvMovies) {
 			ScrobblerService.SIMKL
@@ -507,120 +504,56 @@ class HomeViewModel @Inject constructor(
 				}
 			}
 
-	// ---- Continue on AniList / MAL / MangaBaka ----------------------------------------------
-
+	// Fetch once per mode. TV and movies share Simkl's response but have separate shelves.
 	private fun trackerRows(): Flow<List<HomeRow>> {
-		val ordered = scrobblers.sortedBy { TRACKER_ORDER.indexOf(it.scrobblerService).let { i -> if (i < 0) 99 else i } }
-		if (ordered.isEmpty()) return flowOf(emptyList())
-		// The merged "Sync library" row leads; the per-tracker rows only show while it is not available
-		val rows = combine(listOf(syncRow()) + ordered.map(::trackerRow)) { rows -> rows.toList() }
-		return combine(rows, config) { raw, cfg ->
-			raw.map { row ->
-				val content = row.state as? HomeSectionState.Content ?: return@map row
-				val visible = content.items.filter { poster ->
-					val entry = poster.trackerEntry ?: return@filter false
-					if (entry.isAnime && entry.isTvShow != cfg.isTvMovies) return@filter false
-					val local = poster.localMangaId?.let { metadataOpener.findStored(it) }?.takeIf { it.isShownIn(cfg) }
-					org.koitharu.kotatsu.metadata.matchesHomeTerms(
-						entry.terms + local?.tags.orEmpty().map { it.title }, cfg.include, cfg.exclude,
-						cfg.hideNsfw, entry.adult || local?.unsafeOnHome() == true,
-					)
-				}
-				row.copy(state = if (visible.isEmpty()) HomeSectionState.Hidden else HomeSectionState.Content(visible))
-			}
-		}
-	}
-
-	/**
-	 * What the user is reading across every signed-in tracker, one poster per title however many trackers
-	 * have it. Only shown with two or more trackers; "See all" opens the whole Sync Library.
-	 */
-	/** False once "Sync library" is switched off: the per-tracker rows then show even with two or more trackers. */
-	private fun syncShownFlow(): Flow<Boolean> =
-		settings.observeAsFlow(AppSettings.KEY_HOME_HIDDEN_CAROUSELS) { HomeCarousel.SYNC.key !in homeHiddenCarousels }
-			.distinctUntilChanged()
-
-	private fun syncRow(): Flow<HomeRow> =
-		combine(refreshTick, modeFlow(), syncShownFlow(), tvMoviesFlow()) { _, mode, shown, tv -> Triple(mode, shown, tv) }.flatMapLatest { (mode, shown, tv) ->
-			flow {
-				// The trackers only know anime, manga and novels: TV & Movies has no sync row
-				if (!shown || tv || !trackerSynchronizer.canSync) {
-					emit(syncRowOf(HomeSectionState.Hidden))
-					return@flow
-				}
-				emit(syncRowOf(HomeSectionState.Loading))
-				val merged = runCatchingCancellable {
-					trackerSynchronizer.loadReading(mode == HomeMode.ANIME, mode == HomeMode.NOVEL, TRACKER_LIST_SIZE)
-				}.getOrNull()
-				if (merged == null || merged.entries.isEmpty()) {
-					emit(syncRowOf(HomeSectionState.Hidden))
-				} else {
-					emit(
-						syncRowOf(
-							HomeSectionState.Content(
-								merged.entries.map { it.asReadingEntry().toPoster(merged.localMangaId(it)) },
-							),
-						),
-					)
-				}
-			}
-		}
-
-	private fun syncRowOf(state: HomeSectionState<HomePoster>) = HomeRow(
-		id = "tracker_sync",
-		kind = HomeRowKind.SYNC,
-		titleRes = R.string.ds_sync_library,
-		state = state,
-	)
-
-	private fun trackerRow(scrobbler: Scrobbler): Flow<HomeRow> {
-		val service = scrobbler.scrobblerService
-		val id = "tracker_${service.id}"
-		return combine(refreshTick, modeFlow(), syncShownFlow(), tvMoviesFlow()) { _, mode, shown, tv -> Triple(mode, shown, tv) }.flatMapLatest { (mode, syncShown, tv) ->
-			flow {
-				// With two or more trackers the Sync library row already holds every title, so a row per
-				// tracker would only repeat it; Sync library has a tracker filter for telling them apart.
-				// If the user switched Sync library off, the per-tracker rows take its place.
-				// AniList, MAL and the rest only know anime, manga and novels; Simkl is the one tracker of TV & Movies
-				val isSimkl = service == ScrobblerService.SIMKL
-				if (!scrobbler.isEnabled || (tv && !isSimkl) || (!tv && trackerSynchronizer.canSync && syncShown)) {
-					emit(trackerRowOf(id, service, HomeSectionState.Hidden))
-					return@flow
-				}
-				emit(trackerRowOf(id, service, HomeSectionState.Loading))
-				// Each mode lists its own kind from the tracker: anime, manga or light novels
-				val anime = mode == HomeMode.ANIME
-				val entries = (if (tv && isSimkl) {
-					scrobbler.getTvLibrary().filter { it.status == "READING" }.sortedByDescending { it.updatedAt }
-				} else scrobbler.getReadingList(TRACKER_LIST_SIZE * 2, anime))
-					.filter { if (anime) it.isAnime && it.isTvShow == tv else !it.isAnime && it.isNovel == (mode == HomeMode.NOVEL) }
-					.take(TRACKER_LIST_SIZE)
-				if (entries.isEmpty()) {
-					emit(trackerRowOf(id, service, HomeSectionState.Hidden))
-				} else {
-					// Entries already linked to a local manga open its details page directly.
-					emitAll(
-						db.getScrobblingDao().observe(service.id).map { links ->
+		val source = combine(refreshTick, config.map { it.mode to it.isTvMovies }.distinctUntilChanged()) { _, type -> type }
+			.flatMapLatest { (mode, tv) ->
+				flow {
+					emit(emptyList<HomePoster>())
+					if (tv) {
+						val simkl = scrobblers.firstOrNull { it.isEnabled && it.scrobblerService == ScrobblerService.SIMKL }
+							?: return@flow
+						val rows = simkl.getTvLibrary().sortedByDescending { it.updatedAt }
+						emitAll(db.getScrobblingDao().observe(ScrobblerService.SIMKL.id).map { links ->
 							val byTarget = links.associate { it.targetId to it.mangaId }
-							trackerRowOf(
-								id,
-								service,
-								HomeSectionState.Content(entries.map { it.toPoster(byTarget[it.targetId]) }),
-							)
-						},
-					)
+							rows.map { it.toPoster(byTarget[it.targetId]) }
+						})
+					} else {
+						val merged = runCatchingCancellable {
+							trackerSynchronizer.loadReading(mode == HomeMode.ANIME, mode == HomeMode.NOVEL, TRACKER_LIST_SIZE)
+						}.getOrNull() ?: return@flow
+						emit(merged.entries.map { it.asReadingEntry().toPoster(merged.localMangaId(it)) })
+					}
 				}
+			}
+		return combine(source, config) { posters, cfg ->
+			val groups = posters.groupBy { poster ->
+				val e = requireNotNull(poster.trackerEntry)
+				when {
+					e.isTvShow && e.format == "MOVIE" -> HomeCarousel.MOVIES_LIST
+					e.isTvShow -> HomeCarousel.SHOWS_LIST
+					e.isAnime -> HomeCarousel.ANIME_LIST
+					e.isNovel -> HomeCarousel.NOVEL_LIST
+					else -> HomeCarousel.MANGA_LIST
+				}
+			}
+			groups.mapNotNull { (shelf, group) ->
+				val visible = mutableListOf<HomePoster>()
+				for (poster in group) {
+					val e = poster.trackerEntry ?: continue
+					if (e.isAnime != (cfg.mode == HomeMode.ANIME) || e.isTvShow != cfg.isTvMovies || e.isNovel != cfg.isNovel) continue
+					val local = poster.localMangaId?.let { metadataOpener.findStored(it) }?.takeIf { it.isShownIn(cfg) }
+					if (org.koitharu.kotatsu.metadata.matchesHomeTerms(
+						e.terms + local?.tags.orEmpty().map { it.title }, cfg.include, cfg.exclude,
+						cfg.hideNsfw, e.adult || local?.unsafeOnHome() == true,
+					)) visible.add(poster)
+					if (visible.size >= TRACKER_LIST_SIZE) break
+				}
+				if (visible.isEmpty()) null else HomeRow(shelf.key, HomeRowKind.TRACKER, shelf.titleRes,
+					state = HomeSectionState.Content(visible))
 			}
 		}
 	}
-
-	private fun trackerRowOf(id: String, service: ScrobblerService, state: HomeSectionState<HomePoster>) = HomeRow(
-		id = id,
-		kind = HomeRowKind.TRACKER,
-		titleRes = R.string.home_continue_on,
-		titleArgRes = service.titleResId,
-		state = state,
-	)
 
 	// Local sessions have exact playback positions. Fill remaining places with synced progress.
     private fun continueShelf(local: HomeRow, trackers: List<HomeRow>, cfg: HomeConfig): HomeRow {
@@ -824,6 +757,26 @@ class HomeViewModel @Inject constructor(
 
 	// These filtered rows load concurrently with Trending. Reuse their artwork instead of
 	// blocking on a second network call or labelling their titles as trending.
+	private val synopsisCache = android.util.LruCache<String, String>(32)
+
+	suspend fun landscapeSynopsis(item: HeroItem): String? {
+		synopsisCache.get(item.key)?.let { return it }
+		val description = kotlinx.coroutines.withTimeoutOrNull(DETAILS_TIMEOUT_MS) {
+			kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+				try {
+					item.meta?.let { metadataRepository.titleById(it.provider, it.id)?.description?.cleanSynopsis() }
+						?: item.manga?.let { mangaRepositoryFactory.create(it.source).getDetails(it).description?.cleanSynopsis() }
+				} catch (e: kotlinx.coroutines.CancellationException) {
+					throw e
+				} catch (_: Exception) {
+					null
+				}
+			}
+		}
+		if (description != null) synopsisCache.put(item.key, description)
+		return description
+	}
+
 	private fun fallbackBanner(vararg rows: HomeRow): HomeSectionState.Content<HeroItem>? {
 		for (row in rows) {
 			val posters = (row.state as? HomeSectionState.Content)?.items ?: continue
@@ -831,6 +784,7 @@ class HomeViewModel @Inject constructor(
 				HeroItem(
 					key = it.key, title = it.title, coverUrl = it.coverUrl, bannerUrl = null,
 					genres = it.manga?.tags?.map { tag -> tag.title }.orEmpty(),
+					description = it.manga?.description?.cleanSynopsis(),
 					badge = row.kind.name, manga = it.manga, names = it.altTitles, rating = it.rating, meta = it.meta,
 				)
 			}.toList()
@@ -1087,13 +1041,5 @@ class HomeViewModel @Inject constructor(
 		private const val LOCAL_CONTINUE_SIZE = 15
 		private const val TRACKER_LIST_SIZE = 20
 
-		private val TRACKER_ORDER = listOf(
-			ScrobblerService.ANILIST,
-			ScrobblerService.MAL,
-			ScrobblerService.MANGABAKA,
-			ScrobblerService.KITSU,
-			ScrobblerService.SHIKIMORI,
-			ScrobblerService.SIMKL,
-		)
 	}
 }

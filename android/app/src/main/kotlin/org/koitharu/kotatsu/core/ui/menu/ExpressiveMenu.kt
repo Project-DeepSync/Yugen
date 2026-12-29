@@ -193,7 +193,8 @@ fun showExpressiveMenu(
 				entries = entries,
 				anchor = bounds,
 				safeArea = safeArea?.let { Rect(it.left, it.top, it.right, it.bottom) } ?: Rect(),
-				colors = colors,
+				colors = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.amoled && MaterialTheme.colorScheme.surface == Color.Black)
+					colors.copy(surface = MaterialTheme.colorScheme.surfaceContainerHighest) else colors,
 				// The menu is closed on dismiss instead, so tapping outside notifies its owner too, like before.
 				onItemClick = { menu.performItemAction(it, MenuBuilder.FLAG_PERFORM_NO_CLOSE) },
 				onDismiss = {
@@ -212,7 +213,7 @@ fun showExpressiveMenu(
 	root.addView(overlay, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 }
 
-private class MenuColors(val content: Color, val surface: Color, val highlight: Color)
+private data class MenuColors(val content: Color, val surface: Color, val highlight: Color)
 
 private enum class CheckMark { NONE, BOX, RADIO }
 

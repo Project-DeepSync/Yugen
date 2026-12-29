@@ -46,8 +46,12 @@
 	<string name="ds_reader_glass_group">Reader</string>
 	<string name="ds_frost_group">Frosted glass</string>
 	<string name="ds_top_glass">Frosted glass on top controls</string>
-	<string name="ds_top_glass_summary">Logo, search, downloads and settings buttons get a dark accent-tinted glass with a soft rim. Needs the dock finish set to Frosted glass.</string>
+	<string name="ds_top_glass_summary">Blur behind the Home mode selector, profile and actions. Turn off for flat controls. Other Yugen tabs keep plain icons.</string>
 	<string name="ds_import_group">Import</string>
 	<string name="ds_reader_glass">Frosted glass in reader</string>
 	<string name="ds_reader_glass_summary">Blurred bar and quick settings. Off makes them plain black. Getsu keeps its own style.</string>
+	<string name="yugen_navbar">Dock</string>
+	<string name="nav_fixed_center">Center button · Tap again to post, hold to switch modes</string>
+	<string name="nav_fixed_side">Side button · Tap again to post, hold to switch modes</string>
+	<string name="nav_explore_required">Required for Explore and Community</string>
 </resources>

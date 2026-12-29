@@ -102,11 +102,7 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 					updateAvailable = update != null,
 					syncProfile = syncProfile,
 					onSyncClick = ::openSync,
-					onCommunityClick = {
-						(activity as? SettingsActivity)?.openFragment(
-							org.koitharu.kotatsu.community.CommunityProfileFragment::class.java, null, true,
-						)
-					},
+					onCommunityClick = { org.koitharu.kotatsu.community.openProfile(requireContext()) },
 					onSectionClick = { section -> openSection(section) },
 					onUpdateClick = { router.openAppUpdate() },
 					onOpenGithub = ::openGithub,

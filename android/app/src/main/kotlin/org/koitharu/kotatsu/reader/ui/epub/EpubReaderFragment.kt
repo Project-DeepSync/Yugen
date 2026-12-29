@@ -1012,14 +1012,58 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		return text.lastIndexOf('\n', at).let { if (it < 0) 0 else it + 1 }
 	}
 
-	private fun paragraphIndexAt(text: String, offset: Int): Int {
-		val end = offset.coerceIn(0, text.length)
-		var count = 0
-		for (i in 0 until end) {
-			if (text[i] == '\n') count++
-		}
-		return count
+	private var countChapter = ""
+	private var paragraphCounts = emptyMap<Int, Int>()
+
+	internal fun paragraphText(url: String, index: Int): String =
+		chapters.firstOrNull { it.url == url }?.paragraphs()?.excerpt(index).orEmpty()
+
+	internal fun jumpToParagraph(url: String, block: Int): Boolean {
+		val chapter = chapters.indexOfFirst { it.url == url }
+		val offset = chapters.getOrNull(chapter)?.paragraphs()?.start(block) ?: return false
+		if (offset < 0) return false
+		goTo(Locator(chapter, offset), centered = true)
+		return true
 	}
+
+	private fun activeTextList() = verticalView ?: (pagerView?.getChildAt(0) as? RecyclerView)
+
+	internal fun setParagraphCounts(url: String, counts: Map<Int, Int>) {
+		countChapter = url
+		paragraphCounts = counts
+		val list = activeTextList() ?: return
+		for (i in 0 until list.childCount) {
+			(list.getChildAt(i) as? EpubSelectableTextView)?.let(::bindCounts)
+		}
+	}
+
+	private fun bindCounts(view: EpubSelectableTextView) {
+		val location = view.tag as? TextLocation ?: return
+		val chapter = chapters.getOrNull(location.chapter) ?: return
+		view.markers = if (chapter.url != countChapter || paragraphCounts.isEmpty()) emptyList() else {
+			val lookup = chapter.paragraphs()
+			paragraphCounts.mapNotNull { (block, count) ->
+				val offset = lookup.end(block) - 1 - location.baseOffset
+				if (offset in view.text.indices && count > 0) ParagraphMarker(block, offset, count) else null
+			}
+		}
+		view.invalidate()
+	}
+
+	internal fun hitsParagraphMarker(rawX: Int, rawY: Int): Boolean {
+		if (paragraphCounts.isEmpty()) return false
+		val list = activeTextList() ?: return false
+		val pos = IntArray(2)
+		for (i in 0 until list.childCount) {
+			val view = list.getChildAt(i) as? EpubSelectableTextView ?: continue
+			if (view.markers.isEmpty()) continue
+			view.getLocationOnScreen(pos)
+			if (view.markerAt((rawX - pos[0]).toFloat(), (rawY - pos[1]).toFloat()) != null) return true
+		}
+		return false
+	}
+
+	private data class ParagraphMarker(val block: Int, val offset: Int, val count: Int)
 
 	override fun onDestroyView() {
 		ttsHighlightHost = null
@@ -1975,8 +2019,9 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				}
 
 				ACTION_PARAGRAPH_COMMENT -> {
-					val blockIndex = paragraphIndexAt(textView.text?.toString().orEmpty(), selection.start)
-					(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageComments(blockIndex, selection.text)
+					val lookup = chapters.getOrNull(selection.chapter)?.paragraphs() ?: return false
+					val blockIndex = lookup.block(selection.start)
+					(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageComments(blockIndex, lookup.excerpt(blockIndex))
 					mode?.finish()
 					true
 				}
@@ -2103,6 +2148,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	}
 
 	private fun installHighlightTapHandler(textView: TextView) {
+		var pressedMarker: ParagraphMarker? = null
 		var pressedLink: URLSpan? = null
 		val detector = GestureDetector(textView.context, object : GestureDetector.SimpleOnGestureListener() {
 			override fun onDown(e: MotionEvent): Boolean = true
@@ -2129,7 +2175,9 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				val pEnd = raw.indexOf('\n', pStart).let { if (it < 0) raw.length else it }
 				val paragraph = raw.substring(pStart, pEnd).trim()
 				if (paragraph.isBlank()) return
-				val blockIndex = paragraphIndexAt(raw, pStart)
+				val locTag = textView.tag as? TextLocation ?: return
+				val lookup = chapters.getOrNull(locTag.chapter)?.paragraphs() ?: return
+				val blockIndex = lookup.block(locTag.baseOffset + offset)
 				val selectable = textView as? EpubSelectableTextView
 				val accentColor = textView.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary, Color.WHITE)
 				selectable?.setPassageOutline(pStart, pEnd, accentColor)
@@ -2141,7 +2189,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				val location = textView.tag as? TextLocation
 				(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageSheet(
 					blockIndex = blockIndex,
-					paragraphText = paragraph,
+					paragraphText = lookup.excerpt(blockIndex).ifBlank { paragraph },
 					anchorTopPx = anchorTopPx,
 					onHighlight = {
 						if (location != null) {
@@ -2161,6 +2209,21 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			}
 			if (viewModel.isHighlightPicking.value) {
 				if (event.actionMasked == MotionEvent.ACTION_UP) highlightSentenceAt(textView, event)
+				return@setOnTouchListener true
+			}
+			if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+				pressedMarker = (textView as? EpubSelectableTextView)?.markerAt(event.x, event.y)
+			}
+			pressedMarker?.let { marker ->
+				if (event.actionMasked == MotionEvent.ACTION_UP) {
+					if ((textView as? EpubSelectableTextView)?.markerAt(event.x, event.y) == marker) {
+						val excerpt = paragraphText(countChapter, marker.block)
+						if (excerpt.isNotBlank()) {
+							(activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.openPassageComments(marker.block, excerpt)
+						}
+					}
+					pressedMarker = null
+				} else if (event.actionMasked == MotionEvent.ACTION_CANCEL) pressedMarker = null
 				return@setOnTouchListener true
 			}
 			when (event.actionMasked) {
@@ -2618,6 +2681,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 					holder.text.text = styledChapterText(position)
 					(holder.text as? EpubSelectableTextView)?.apply {
 						clearTtsOutline()
+						bindCounts(this)
 						selectionEnabled = settings.isEpubTextSelectionEnabled
 					}
 				}
@@ -2649,6 +2713,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			holder.text.text = chapterText.subSequence(visibleStart, page.end)
 			(holder.text as? EpubSelectableTextView)?.apply {
 				clearTtsOutline()
+				bindCounts(this)
 				selectionEnabled = settings.isEpubTextSelectionEnabled
 			}
 		}
@@ -2712,8 +2777,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	}
 	private class HighlightColorSpan(var color: Int) : CharacterStyle(), UpdateAppearance {
 		override fun updateDrawState(tp: TextPaint) {
-			// Drawn as an outline box in EpubSelectableTextView.onDraw instead of a solid fill.
-			tp.bgColor = Color.TRANSPARENT
+			tp.bgColor = color
 		}
 	}
 
@@ -2747,7 +2811,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private var passagePathLayout: Layout? = null
 		private val passageOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 		private var passageAnimator: android.animation.ValueAnimator? = null
-		private val highlightOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
 		fun setPassageOutline(start: Int, end: Int, color: Int) {
 			passageStart = start
@@ -2845,24 +2908,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 		private fun drawTtsOutline(canvas: Canvas) {
 			val textLayout = layout ?: return
-			val spanned = text as? Spanned
-			if (spanned != null) {
-				val markers = spanned.getSpans(0, spanned.length, HighlightColorSpan::class.java)
-				if (markers.isNotEmpty()) {
-					highlightOutlinePaint.strokeWidth = 1.5f * resources.displayMetrics.density
-					for (span in markers) {
-						val s = spanned.getSpanStart(span)
-						val e = spanned.getSpanEnd(span)
-						if (s >= 0 && e > s) {
-							val path = buildTtsPath(textLayout, s, e) ?: continue
-							highlightOutlinePaint.color = ColorUtils.setAlphaComponent(span.color, 230)
-							canvas.withTranslation(compoundPaddingLeft.toFloat(), extendedPaddingTop.toFloat()) {
-								drawPath(path, highlightOutlinePaint)
-							}
-						}
-					}
-				}
-			}
 			if (passageStart >= 0) {
 				if (passagePath == null || passagePathLayout !== textLayout) {
 					passagePath = buildTtsPath(textLayout, passageStart, passageEnd)
@@ -2911,6 +2956,42 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			}
 		}
 
+		var markers = emptyList<ParagraphMarker>()
+		private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+			textAlign = Paint.Align.CENTER
+			isFakeBoldText = true
+		}
+
+		private fun markerY(marker: ParagraphMarker): Float {
+			val lines = layout ?: return -1f
+			val line = lines.getLineForOffset(marker.offset.coerceAtMost(text.length))
+			return extendedPaddingTop + (lines.getLineTop(line) + lines.getLineBottom(line)) / 2f
+		}
+
+		fun markerAt(x: Float, y: Float): ParagraphMarker? {
+			if (markers.isEmpty() || layout == null || x < width - paddingRight.coerceAtLeast((18 * resources.displayMetrics.density).toInt()) ||
+				x > width || y < 0 || y > height) return null
+			return markers.minByOrNull { kotlin.math.abs(markerY(it) - y) }
+				?.takeIf { kotlin.math.abs(markerY(it) - y) <= 14 * resources.displayMetrics.density }
+		}
+
+		private fun drawCommentCounts(canvas: Canvas) {
+			if (markers.isEmpty()) return
+			val density = resources.displayMetrics.density
+			val radius = (paddingRight / 2f - density).coerceIn(3f * density, 9f * density)
+			val x = width - maxOf(paddingRight / 2f, radius)
+			for (marker in markers) {
+				val y = markerY(marker)
+				badgePaint.color = currentTextColor
+				canvas.drawCircle(x, y, radius, badgePaint)
+				if (radius >= 6 * density) {
+					badgePaint.color = if (androidx.core.graphics.ColorUtils.calculateLuminance(currentTextColor) > .45) Color.BLACK else Color.WHITE
+					badgePaint.textSize = radius * if (marker.count >= 10) .96f else 1.32f
+					canvas.drawText(if (marker.count > 99) "99" else marker.count.toString(), x, y - (badgePaint.ascent() + badgePaint.descent()) / 2, badgePaint)
+				}
+			}
+		}
+
 		override fun onDraw(canvas: Canvas) {
 			val justified = compatJustifiedLayout()
 			if (justified == null) {
@@ -2925,6 +3006,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				}
 			}
 			drawTtsOutline(canvas)
+			drawCommentCounts(canvas)
 		}
 
 		/**
@@ -3095,6 +3177,14 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		@Volatile
 		var content: Spanned? = null
 		val text: Spanned get() = content ?: EMPTY_CHAPTER_TEXT
+		private var indexed: Spanned? = null
+		private var paragraphIndex: ParagraphIndex? = null
+		fun paragraphs(): ParagraphIndex {
+			val current = text
+			if (indexed === current) paragraphIndex?.let { return it }
+			indexed = current
+			return ParagraphIndex(current).also { paragraphIndex = it }
+		}
 
 		/** Why the last load failed; null with [failedAttempts] > 0 means the source sent no text. */
 		@Volatile

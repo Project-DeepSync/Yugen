@@ -162,7 +162,13 @@ class DetailsExpressiveActivity :
 					)
 				}
 			},
-			onInfoGenreClick = { name -> router.openSearch(name, org.koitharu.kotatsu.search.domain.SearchKind.TAG) },
+			onInfoGenreClick = { name, tag ->
+				(viewModel.trackerInfo.value as? TrackerInfoState.Loaded)?.let { loaded ->
+					startActivity(org.koitharu.kotatsu.metadata.MetadataSearchActivity.filterIntent(
+						this, loaded.provider, loaded.mode, name, tag,
+					))
+				}
+			},
 			onInfoMediaClick = { media -> router.openTrackerTitle(media, viewModel.getMangaOrNull()) },
 			onScrobblingMore = {
 				router.showScrobblingSelectorSheet(

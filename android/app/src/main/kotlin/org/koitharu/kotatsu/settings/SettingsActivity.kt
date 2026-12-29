@@ -74,6 +74,10 @@ class SettingsActivity :
 		super.onCreate(savedInstanceState)
 		setContentView(ActivitySettingsBinding.inflate(layoutInflater))
 		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
+		if (intent.action == org.koitharu.kotatsu.community.PROFILE_ACTION && !isMasterDetails) {
+			viewBinding.appbar.isVisible = false
+			viewBinding.container.updateLayoutParams<androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams> { behavior = null }
+		}
 		val fm = supportFragmentManager
 		val currentFragment = fm.findFragmentById(R.id.container)
 		if (currentFragment == null || (isMasterDetails && currentFragment is RootSettingsFragment)) {
@@ -183,6 +187,9 @@ class SettingsActivity :
 			AppRouter.ACTION_HOME_LAYOUT -> org.koitharu.kotatsu.home.settings.HomeLayoutSettingsFragment()
 			AppRouter.ACTION_SUGGESTIONS -> SuggestionsSettingsFragment()
 			AppRouter.ACTION_TRACKER -> TrackerSettingsFragment()
+			org.koitharu.kotatsu.community.PROFILE_ACTION -> org.koitharu.kotatsu.community.CommunityProfileFragment().apply {
+				arguments = intent.extras
+			}
 			AppRouter.ACTION_SYNC -> SyncSettingsFragment()
 			AppRouter.ACTION_SOURCES -> ExtensionsSettingsFragment()
 			AppRouter.ACTION_MANAGE_DISCORD -> DiscordSettingsFragment()

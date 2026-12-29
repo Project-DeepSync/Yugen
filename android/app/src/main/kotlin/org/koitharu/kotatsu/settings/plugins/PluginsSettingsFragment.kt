@@ -1,5 +1,13 @@
 package org.koitharu.kotatsu.settings.plugins
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.key
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -83,7 +91,7 @@ class PluginsSettingsFragment : BaseComposeSettingsFragment(R.string.ds_plugins)
 
 private val TABS = intArrayOf(
 	R.string.ds_plugins_tab_ui, R.string.ds_plugins_tab_fonts, R.string.ds_plugins_tab_icons,
-	R.string.ds_plugins_tab_animation, R.string.ds_plugins_tab_system,
+	R.string.ds_plugins_tab_animation, R.string.ds_plugins_tab_system, R.string.yugen_navbar,
 )
 
 private fun UiFont.family() = FontFamily(
@@ -110,146 +118,163 @@ private fun PluginsScreen(settings: AppSettings, apply: () -> Unit) {
 		return
 	}
 
-	SettingsScaffold {
-		item {
-			Row(
-				modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
-			) {
-				TABS.forEachIndexed { i, res -> FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(stringResource(res)) }) }
+	Column {
+		val cs = MaterialTheme.colorScheme
+		Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+			shape = RoundedCornerShape(22.dp), color = cs.surfaceContainer) {
+			Column(Modifier.padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+				listOf(listOf(0, 5, 1), listOf(2, 3, 4)).forEach { group ->
+					Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+						group.forEach { i ->
+							val active = i == tab
+							Surface(onClick = { tab = i }, shape = RoundedCornerShape(17.dp),
+								modifier = Modifier.weight(1f).semantics { selected = active },
+								color = if (active) cs.primary else cs.surfaceContainer,
+								contentColor = if (active) cs.onPrimary else cs.onSurfaceVariant) {
+								Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+									Text(stringResource(TABS[i]), style = MaterialTheme.typography.labelLarge)
+								}
+							}
+						}
+					}
+				}
 			}
 		}
-		item { Spacer(Modifier.height(8.dp)) }
-		when (tab) {
-			0 -> {
-				item { Hint(R.string.ds_pack_ui_intro) }
-				item { StyleChooser(settings, true, true, apply, showImport = false) }
-				item {
-					SettingsGroup(title = stringResource(R.string.ds_frost_group)) {
-						item { pos ->
-							// The top controls only blur while the dock itself is frosted glass (set under Dock finish below)
-							ToggleRow(R.string.ds_top_glass, R.string.ds_top_glass_summary, topFrost, !UiPackRuntime.grounded, pos.shape) {
-								topFrost = it; settings.isTopFrostEnabled = it; UiPackRuntime.refresh(settings); apply()
-							}
-						}
-						item { pos ->
-							ToggleRow(R.string.ds_reader_glass, R.string.ds_reader_glass_summary, readerFrost, !UiPackRuntime.grounded, pos.shape) {
-								readerFrost = it; settings.isReaderFrostEnabled = it; UiPackRuntime.refresh(settings)
-							}
-						}
+		key(tab) { SettingsScaffold {
+				when (tab) {
+					0 -> {
+						item { Hint(R.string.ds_pack_ui_intro) }
+						item { StyleChooser(settings, true, false, apply, showImport = false) }
 					}
-				}
-
-			}
-			1 -> {
-				item { Hint(R.string.ds_fonts_intro) }
-				(listOf(null) + UiFont.entries).forEach { f ->
-					item {
-						val family = remember(f, pack) { (f ?: settings.activeStyle?.font)?.family() ?: FontFamily.Default }
-						PreviewCard(f?.label ?: stringResource(R.string.ds_font_default),
-							if (f == null) stringResource(R.string.ds_font_default_sub) else f.kind + " · " + f.license,
-							font == f, { if (font != f) { font = f; settings.uiFont = f; apply() } }) {
-							Text("Aa   Chapter 01", style = MaterialTheme.typography.headlineMedium, fontFamily = family)
-						}
-					}
-				}
-			}
-			2 -> {
-				item { Hint(R.string.ds_icons_intro) }
-				(listOf(null) + NavIconSet.entries).forEach { set ->
-					item {
-						PreviewCard(set?.label ?: stringResource(R.string.ds_icons_default),
-							set?.license ?: stringResource(R.string.ds_icons_default_sub), icons == set,
-							{ if (icons != set) { icons = set; settings.navIconSet = set; apply() } }) { IconStrip(set ?: settings.activeStyle?.icons) }
-					}
-				}
-			}
-			3 -> {
-				item { Hint(R.string.ds_anim_intro) }
-				item {
-					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_animation)) {
-						item { pos ->
-							ToggleRow(R.string.ds_startup_animation, R.string.ds_startup_animation_summary, startup, !perf, pos.shape) {
-								startup = it; settings.isStartupAnimation = it; UiPackRuntime.refresh(settings)
-							}
-						}
-						item { pos ->
-							SettingsItem(
-								title = stringResource(R.string.ds_startup_style),
-								shape = pos.shape, enabled = startup && !perf,
-								below = {
-									Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-										StartupStyle.entries.forEach { st ->
-											FilterChip(
-												selected = startupStyle == st, enabled = startup && !perf,
-												onClick = { startupStyle = st; settings.startupStyle = st },
-												label = { Text(stringResource(when (st) { StartupStyle.DEFAULT -> R.string.ds_startup_default; StartupStyle.TERMINAL -> R.string.ds_startup_terminal; StartupStyle.RING -> R.string.ds_startup_ring })) },
-											)
-										}
+					5 -> {
+						item { StyleChooser(settings, false, true, apply, showImport = false) }
+						item {
+							SettingsGroup(title = stringResource(R.string.ds_frost_group)) {
+								item { pos ->
+									// The top controls only blur while the dock itself is frosted glass (set under Dock finish below)
+									ToggleRow(R.string.ds_top_glass, R.string.ds_top_glass_summary, topFrost, !UiPackRuntime.grounded, pos.shape) {
+										topFrost = it; settings.isTopFrostEnabled = it; UiPackRuntime.refresh(settings); apply()
 									}
-								},
-							)
+								}
+								item { pos ->
+									ToggleRow(R.string.ds_reader_glass, R.string.ds_reader_glass_summary, readerFrost, !UiPackRuntime.grounded, pos.shape) {
+										readerFrost = it; settings.isReaderFrostEnabled = it; UiPackRuntime.refresh(settings)
+									}
+								}
+							}
 						}
-						item { pos ->
-							SettingsItem(
-								title = stringResource(R.string.ds_list_animations), subtitle = stringResource(R.string.ds_list_animations_summary),
-								shape = pos.shape, enabled = !perf,
-								onClick = { listAnim = !listAnim; settings.isListAnimations = listAnim; UiPackRuntime.refresh(settings) },
-								trailing = { SettingsSwitch(checked = listAnim, enabled = !perf, onCheckedChange = { listAnim = it; settings.isListAnimations = it; UiPackRuntime.refresh(settings) }) },
 
-							)
+					}
+					1 -> {
+						item { Hint(R.string.ds_fonts_intro) }
+						(listOf(null) + UiFont.entries).forEach { f ->
+							item {
+								val family = remember(f, pack) { (f ?: settings.activeStyle?.font)?.family() ?: FontFamily.Default }
+								PreviewCard(f?.label ?: stringResource(R.string.ds_font_default),
+									if (f == null) stringResource(R.string.ds_font_default_sub) else f.kind + " · " + f.license,
+									font == f, { if (font != f) { font = f; settings.uiFont = f; apply() } }) {
+									Text("Aa   Chapter 01", style = MaterialTheme.typography.headlineMedium, fontFamily = family)
+								}
+							}
 						}
-						item { pos ->
-							ToggleRow(R.string.ds_performance_mode, R.string.ds_performance_mode_summary, perf, true, pos.shape) {
-								perf = it; settings.isPerformanceMode = it; apply()
+					}
+					2 -> {
+						item { Hint(R.string.ds_icons_intro) }
+						(listOf(null) + NavIconSet.entries).forEach { set ->
+							item {
+								PreviewCard(set?.label ?: stringResource(R.string.ds_icons_default),
+									set?.license ?: stringResource(R.string.ds_icons_default_sub), icons == set,
+									{ if (icons != set) { icons = set; settings.navIconSet = set; apply() } }) { IconStrip(set ?: settings.activeStyle?.icons) }
+							}
+						}
+					}
+					3 -> {
+						item { Hint(R.string.ds_anim_intro) }
+						item {
+							SettingsGroup(title = stringResource(R.string.ds_plugins_tab_animation)) {
+								item { pos ->
+									ToggleRow(R.string.ds_startup_animation, R.string.ds_startup_animation_summary, startup, !perf, pos.shape) {
+										startup = it; settings.isStartupAnimation = it; UiPackRuntime.refresh(settings)
+									}
+								}
+								item { pos ->
+									SettingsItem(
+										title = stringResource(R.string.ds_startup_style),
+										shape = pos.shape, enabled = startup && !perf,
+										below = {
+											Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+												StartupStyle.entries.forEach { st ->
+													FilterChip(
+														selected = startupStyle == st, enabled = startup && !perf,
+														onClick = { startupStyle = st; settings.startupStyle = st },
+														label = { Text(stringResource(when (st) { StartupStyle.DEFAULT -> R.string.ds_startup_default; StartupStyle.TERMINAL -> R.string.ds_startup_terminal; StartupStyle.RING -> R.string.ds_startup_ring })) },
+													)
+												}
+											}
+										},
+									)
+								}
+								item { pos ->
+									SettingsItem(
+										title = stringResource(R.string.ds_list_animations), subtitle = stringResource(R.string.ds_list_animations_summary),
+										shape = pos.shape, enabled = !perf,
+										onClick = { listAnim = !listAnim; settings.isListAnimations = listAnim; UiPackRuntime.refresh(settings) },
+										trailing = { SettingsSwitch(checked = listAnim, enabled = !perf, onCheckedChange = { listAnim = it; settings.isListAnimations = it; UiPackRuntime.refresh(settings) }) },
+
+									)
+								}
+								item { pos ->
+									ToggleRow(R.string.ds_performance_mode, R.string.ds_performance_mode_summary, perf, true, pos.shape) {
+										perf = it; settings.isPerformanceMode = it; apply()
+									}
+								}
+							}
+						}
+						if (listAnim && !perf) ListAnimStyle.entries.forEach { st ->
+							item {
+								val label = stringResource(when (st) {
+									ListAnimStyle.RISE -> R.string.ds_list_anim_rise
+									ListAnimStyle.FADE -> R.string.ds_list_anim_fade
+									ListAnimStyle.ZOOM -> R.string.ds_list_anim_zoom
+								})
+								PreviewCard(label, stringResource(R.string.ds_list_animations), listStyle == st, {
+									listStyle = st
+									settings.listAnimStyle = st
+									UiPackRuntime.refresh(settings)
+								}) { MotionSample(st, true) }
+							}
+						}
+					}
+					else -> {
+						item {
+							SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
+								item { pos ->
+									SettingsItem(title = stringResource(R.string.ds_system_community),
+										subtitle = "Discover and install plugins", icon = R.drawable.ic_grid,
+										iconColors = CategoryPalette.forKey("appearance"), shape = pos.shape, onClick = { browse = true })
+								}
+							}
+						}
+						item {
+							Text(stringResource(R.string.ds_import_group), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+						}
+						item { StyleChooser(settings, false, false, apply, importOnly = true) }
+						item { ComponentPicker(settings, apply) }
+						item {
+							SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
+								item { pos ->
+									SettingsItem(
+										title = "Restore defaults", subtitle = "Restore bundled interfaces and reset the font, icons and startup style", shape = pos.shape,
+										onClick = { settings.resetUiPacks(); pack = settings.uiPack; startupStyle = StartupStyle.DEFAULT; font = null; icons = null; apply() },
+									)
+								}
+
 							}
 						}
 					}
 				}
-				if (listAnim && !perf) ListAnimStyle.entries.forEach { st ->
-					item {
-						val label = stringResource(when (st) {
-							ListAnimStyle.RISE -> R.string.ds_list_anim_rise
-							ListAnimStyle.FADE -> R.string.ds_list_anim_fade
-							ListAnimStyle.ZOOM -> R.string.ds_list_anim_zoom
-						})
-						PreviewCard(label, stringResource(R.string.ds_list_animations), listStyle == st, {
-							listStyle = st
-							settings.listAnimStyle = st
-							UiPackRuntime.refresh(settings)
-						}) { MotionSample(st, true) }
-					}
-				}
-			}
-			else -> {
-				item {
-					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
-						item { pos ->
-							SettingsItem(title = stringResource(R.string.ds_system_community),
-								subtitle = "Discover and install plugins", icon = R.drawable.ic_grid,
-								iconColors = CategoryPalette.forKey("appearance"), shape = pos.shape, onClick = { browse = true })
-						}
-					}
-				}
-				item {
-					Text(stringResource(R.string.ds_import_group), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-				}
-				item { StyleChooser(settings, false, false, apply, importOnly = true) }
-				item { ComponentPicker(settings, apply) }
-				item {
-					SettingsGroup(title = stringResource(R.string.ds_plugins_tab_system)) {
-						item { pos ->
-							SettingsItem(
-								title = "Restore defaults", subtitle = "Restore bundled interfaces and reset the font, icons and startup style", shape = pos.shape,
-								onClick = { settings.resetUiPacks(); pack = settings.uiPack; startupStyle = StartupStyle.DEFAULT; font = null; icons = null; apply() },
-							)
-						}
-
-					}
-				}
-			}
-		}
-		item { Spacer(Modifier.height(24.dp)) }
+				item { Spacer(Modifier.height(24.dp)) }
+		} }
 	}
 }
 

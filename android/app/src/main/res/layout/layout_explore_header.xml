@@ -22,84 +22,30 @@
 		android:orientation="vertical"
 		tools:listitem="@layout/item_explore_buttons" />
 
-	<LinearLayout
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:gravity="center_vertical"
-		android:orientation="horizontal"
-		android:paddingHorizontal="@dimen/grid_spacing"
-		android:paddingVertical="@dimen/grid_spacing">
-
-		<FrameLayout
-			android:layout_width="@dimen/explore_header_side_width"
-			android:layout_height="48dp">
-
-			<TextView
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:layout_gravity="start|center_vertical"
-				android:ellipsize="end"
-				android:singleLine="true"
-				android:text="@string/extensions"
-				android:textStyle="bold"
-				android:textSize="16sp"
-				android:textAppearance="?textAppearanceTitleSmall" />
-
-		</FrameLayout>
-
-		<FrameLayout
-			android:layout_width="0dp"
-			android:layout_height="48dp"
-			android:layout_weight="1"
-			android:background="@null">
-
-			<com.google.android.material.tabs.TabLayout
-				android:id="@+id/tabs_kind"
-				android:layout_width="match_parent"
-				android:layout_height="match_parent"
-				android:background="@null"
-				app:tabGravity="fill"
-				app:tabIndicatorAnimationMode="elastic"
-				app:tabIndicatorColor="?attr/colorPrimary"
-				app:tabIndicatorFullWidth="false"
-				app:tabIndicatorHeight="3dp"
-				app:tabMode="fixed"
-				app:tabRippleColor="@null"
-				app:tabSelectedTextColor="?attr/colorPrimary"
-				app:tabTextAppearance="?textAppearanceLabelLarge"
-				app:tabTextColor="?attr/colorOnSurfaceVariant" />
-
-			<TextView
-				android:id="@+id/text_kind"
-				android:layout_width="match_parent"
-				android:layout_height="match_parent"
-				android:gravity="center"
-				android:textAppearance="?textAppearanceLabelLarge"
-				android:textColor="?attr/colorPrimary"
-				android:textStyle="bold"
-				android:textAllCaps="true"
-				android:textSize="12sp"
-				tools:text="Anime" />
-
-		</FrameLayout>
-
-		<FrameLayout
-			android:layout_width="@dimen/explore_header_side_width"
-			android:layout_height="48dp">
-
-			<com.google.android.material.button.MaterialButton
-				android:id="@+id/button_manage"
-				style="@style/Widget.Kotatsu.Button.More.Small"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:layout_gravity="end|center_vertical"
-				android:minWidth="40dp"
-				android:minHeight="32dp"
-				android:text="@string/manage"
-				tools:text="@string/manage" />
-
-		</FrameLayout>
-
+	<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+		android:gravity="center_vertical" android:paddingHorizontal="16dp">
+		<TextView android:id="@+id/text_kind" android:layout_width="0dp" android:layout_weight="1"
+			android:layout_height="wrap_content" android:textAppearance="?textAppearanceTitleMedium"
+			android:textStyle="bold" />
+		<com.google.android.material.button.MaterialButton android:id="@+id/button_manage"
+			style="@style/Widget.Kotatsu.Button.More.Small" android:layout_width="wrap_content"
+			android:layout_height="wrap_content" android:text="@string/manage" />
+		<ImageButton android:id="@+id/button_layout" android:layout_width="48dp"
+			android:layout_height="48dp" android:background="?selectableItemBackgroundBorderless"
+			app:tint="?attr/colorOnSurface" android:contentDescription="@string/grid" />
 	</LinearLayout>
-
+	<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+		android:gravity="center_vertical" android:paddingHorizontal="16dp" android:paddingBottom="8dp">
+		<EditText android:id="@+id/source_query" android:layout_width="0dp" android:layout_weight="1"
+			android:layout_height="48dp" android:paddingHorizontal="16dp" android:hint="@string/ds_search_extensions"
+			android:drawableStart="@drawable/ic_search" android:drawableTint="?attr/colorOnSurfaceVariant"
+			android:drawablePadding="10dp" android:inputType="text" android:singleLine="true"
+			android:textSize="15sp" android:imeOptions="actionDone" />
+		<ImageButton android:id="@+id/button_languages" android:layout_width="48dp"
+			android:layout_height="48dp" android:background="?selectableItemBackgroundBorderless"
+			android:src="@drawable/ic_language_filter" app:tint="?attr/colorOnSurface"
+			android:contentDescription="@string/filter_by_language" />
+	</LinearLayout>
+	<TextView android:id="@+id/no_matches" android:layout_width="match_parent" android:layout_height="wrap_content"
+		android:padding="24dp" android:gravity="center" android:visibility="gone" android:text="@string/ds_track_no_results" />
 </LinearLayout>

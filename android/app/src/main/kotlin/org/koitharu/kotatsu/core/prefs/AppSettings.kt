@@ -78,6 +78,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
     fun episodeArt(id: Long, chapter: Long) = episodes.getString(id.toString(), null)
         ?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }?.takeIf { it.optLong("chapter") == chapter }
 
+    val profileLeft get() = prefs.getBoolean(KEY_PROFILE_LEFT, false)
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 	private val json = Json { ignoreUnknownKeys = true }
 	private val onboardingInstallIdFile = File(context.noBackupFilesDir, "onboarding_install_id")
@@ -85,6 +86,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	private val mangaListBadgesDefault = ArraySet(context.resources.getStringArray(R.array.values_list_badges_default))
 
 	init {
+		if (prefs.contains(KEY_DISCORD_TOKEN)) prefs.edit { remove(KEY_DISCORD_TOKEN) }
+		// Preserve the old shared setting once, then let either switch change independently.
+		if (!prefs.contains(KEY_CONTINUE_STRIP_STYLE) && prefs.getBoolean(KEY_FLAT_CONTINUE, false)) {
+			prefs.edit { putString(KEY_CONTINUE_STRIP_STYLE, ContinueStyle.FLAT.name) }
+		}
+		if (!prefs.contains(KEY_DOCK_BLUR)) {
+			prefs.edit { putBoolean(KEY_DOCK_BLUR, prefs.getBoolean(KEY_BAR_BLUR, true)) }
+		}
 		if (!prefs.getBoolean(KEY_PRELOAD_POLICIES_RESET, false)) {
 			prefs.edit {
 				putString(KEY_PREFETCH_CONTENT, "1")
@@ -174,6 +183,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			}
 		}
 
+	val usesCommunityDock: Boolean
+		get() = !isLegacyNavigationBar && activeStyle?.id == "builtin.yugen" && dockStyle != DockStyle.CLASSIC
+
 	var mainNavItems: List<NavItem>
 		get() {
 			activeStyle?.takeIf { navigationEnabled(it) }?.navigation?.let { tabs ->
@@ -184,6 +196,12 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 				listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.HISTORY, NavItem.EXPLORE)
 			} else {
 				raw.mapNotNull { x -> NavItem.entries.find(x) }.filterNot { it == NavItem.FEED || it == NavItem.UPDATED || it == NavItem.SUGGESTIONS }.ifEmpty { listOf(NavItem.EXPLORE) }
+			}
+			if (usesCommunityDock) {
+				// Community has its own action. Explore hosts it and must remain routable.
+				val tabs = (items.filterNot { it == NavItem.COMMUNITY } +
+					listOf(NavItem.HOME, NavItem.FAVORITES, NavItem.EXPLORE, NavItem.HISTORY)).distinct().take(4)
+				return if (NavItem.EXPLORE in tabs) tabs else tabs.take(3) + NavItem.EXPLORE
 			}
 			// Merge saved Community shortcuts into Explore without duplicating an existing tab.
 			return if (NavItem.EXPLORE in items) items.filterNot { it == NavItem.COMMUNITY }.take(5)
@@ -200,6 +218,28 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	val isNavBarPinned: Boolean
 		get() = prefs.getBoolean(KEY_NAV_PINNED, true)
+
+	val homeCoverGradientEnabled: Boolean
+		get() = prefs.getBoolean(KEY_HOME_COVER_GRADIENT, true)
+
+	val screenGradientEnabled: Boolean
+		get() = prefs.getBoolean(KEY_SCREEN_GRADIENT, true)
+
+	val continueStripStyle: ContinueStyle
+		get() = ContinueStyle.from(prefs.getString(KEY_CONTINUE_STRIP_STYLE, ContinueStyle.COMPACT.name))
+
+	var showTrackerResume: Boolean
+		get() = prefs.getBoolean("tracker_list_resume", false)
+		set(value) = prefs.edit { putBoolean("tracker_list_resume", value) }
+
+	val showContinueStrip: Boolean
+		get() = prefs.getBoolean(KEY_SHOW_CONTINUE_STRIP, true)
+
+	val autoHideContinue: Boolean
+		get() = prefs.getBoolean(KEY_AUTO_HIDE_CONTINUE, false)
+
+	val isDockBlurEnabled: Boolean
+		get() = prefs.getBoolean(KEY_DOCK_BLUR, true) && !isPerformanceMode
 
 	val isBarBlurEnabled: Boolean
 		get() = prefs.getBoolean(KEY_BAR_BLUR, true) && !isPerformanceMode
@@ -895,14 +935,28 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getStringSet(KEY_TRACK_SOURCES, null) ?: setOf(TRACK_FAVOURITES)
 
 	@Volatile internal var inPrivateSpace = false
+	val suspendedPrivateSpace get() = prefs.getBoolean(KEY_SPACE_SUSPENDED, false)
 	val hasPrivateSpace get() = prefs.getBoolean(KEY_PRIVATE_SPACE, false)
 	val adultTimeout get() = prefs.getString(KEY_ADULT_TIMEOUT, "-1")?.toLongOrNull() ?: -1L
 
 	internal fun enableSpaces() = prefs.edit(commit = true) {
 		putBoolean(KEY_PRIVATE_SPACE, true)
+		remove(KEY_SPACE_SUSPENDED)
 		putBoolean(KEY_PROTECT_APP, true)
 		remove(KEY_APP_PASSWORD)
 		remove(KEY_APP_PASSWORD_SALT)
+	}
+
+	internal fun disableSpaces(current: String) {
+		check(!inPrivateSpace)
+		val salt = UUID.randomUUID().toString()
+		prefs.edit(commit = true) {
+			putString(KEY_APP_PASSWORD_SALT, salt)
+			putString(KEY_APP_PASSWORD, Hash.sha256(salt + current))
+			putBoolean(KEY_PROTECT_APP, true)
+			putBoolean(KEY_PRIVATE_SPACE, false)
+			putBoolean(KEY_SPACE_SUSPENDED, true)
+		}
 	}
 
 	var isAppProtectionEnabled: Boolean
@@ -1801,7 +1855,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_32BIT_COLOR, false)
 
 	val isDiscordRpcEnabled: Boolean
-		get() = prefs.getBoolean(KEY_DISCORD_RPC, false)
+		get() = prefs.getBoolean(KEY_DISCORD_RPC, false) && org.koitharu.kotatsu.BuildConfig.DISCORD_APP_ID.isNotBlank()
 
 	val isDiscordRpcSkipNsfw: Boolean
 		get() = prefs.getBoolean(KEY_DISCORD_RPC_SKIP_NSFW, false)
@@ -2010,6 +2064,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	// ---- UI packs (Settings > Plugins) ----
 
+	private val launcherContext = context
 	private val interfaceAssets = context.assets
 	private val bundled by lazy {
 		interfaceAssets.list("interfaces").orEmpty().sorted().mapNotNull { file ->
@@ -2066,6 +2121,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	fun selectStyle(plugin: StylePlugin?) {
 		prefs.edit { putString(pluginKey, plugin?.id) }
+		runCatching { org.koitharu.kotatsu.settings.syncLauncherName(launcherContext, activeStyle?.id == "builtin.getsu") }
 		UiPackRuntime.refresh(this)
 	}
 
@@ -2082,6 +2138,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	}
 
 	private val dockKey get() = "dock_finish_" + (activeStyle?.let { style -> bundled.find { it.first == style }?.second ?: style.id } ?: uiPack.name)
+	var dockStyle: DockStyle
+		get() = prefs.getEnumValue("yugen_dock_style", DockStyle.PILL)
+		set(value) = prefs.edit { putEnumValue("yugen_dock_style", value) }
+
 	var dockFinish: DockFinish
 		get() {
 			val finish = prefs.getEnumValue(dockKey, activeStyle?.dock ?: DockFinish.SOLID)
@@ -2130,8 +2190,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	/** Top controls (logo, search, downloads, settings) use the same blurred glass as the dock. */
 	var isTopFrostEnabled: Boolean
-		get() = prefs.getBoolean("top_controls_frost", true)
-		set(value) = prefs.edit { putBoolean("top_controls_frost", value) }
+		get() = prefs.getBoolean(KEY_TOP_FROST, true)
+		set(value) = prefs.edit { putBoolean(KEY_TOP_FROST, value) }
 
 	var isPerformanceMode: Boolean
 		get() = prefs.getBoolean(KEY_PERFORMANCE_MODE, false)
@@ -2149,7 +2209,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		selectStyle(null)
 		prefs.edit { bundled.forEach { remove("dock_finish_" + it.second) } }
 		prefs.edit {
-			remove(KEY_UI_PACK); remove(KEY_STARTUP_STYLE); remove(KEY_UI_FONT); remove(KEY_NAV_ICON_SET)
+			remove("yugen_dock_style"); remove(KEY_CONTINUE_STRIP_STYLE); remove(KEY_FLAT_CONTINUE); remove(KEY_UI_PACK); remove(KEY_STARTUP_STYLE); remove(KEY_UI_FONT); remove(KEY_NAV_ICON_SET)
 		}
 		isTitleOverCover = true
 		UiPackRuntime.refresh(this)
@@ -2293,6 +2353,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_READER_CROP = "reader_crop"
 		const val KEY_READER_ROTATE_WIDE = "reader_rotate_wide"
 		const val KEY_READER_ROTATE_WIDE_INVERT = "reader_rotate_wide_invert"
+		private const val KEY_SPACE_SUSPENDED = "private_space_suspended"
 		const val KEY_PRIVATE_SPACE = "private_space_enabled"
 		const val KEY_ADULT_TIMEOUT = "adult_timeout"
 		const val KEY_PROTECT_APP = "protect_app"
@@ -2391,6 +2452,15 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_NAV_LABELS = "nav_labels"
 		const val KEY_NAV_PINNED = "nav_pinned"
 		const val KEY_NAV_LEGACY = "nav_legacy"
+		const val KEY_CONTINUE_STRIP_STYLE = "dock_continue_style"
+		const val KEY_FLAT_CONTINUE = "flat_continue"
+		const val KEY_SHOW_CONTINUE_STRIP = "show_continue_strip"
+		const val KEY_AUTO_HIDE_CONTINUE = "auto_hide_continue"
+		const val KEY_TOP_FROST = "top_controls_frost"
+		const val KEY_PROFILE_LEFT = "profile_left"
+		const val KEY_DOCK_BLUR = "dock_blur"
+		const val KEY_HOME_COVER_GRADIENT = "home_cover_gradient"
+		const val KEY_SCREEN_GRADIENT = "screen_gradient"
 		const val KEY_BAR_BLUR = "bar_blur"
 		const val KEY_MAIN_FAB = "main_fab"
 		const val KEY_UPDATE_PROMPT_DISMISSED = "update_prompt_dismissed"
@@ -2523,7 +2593,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_EXTENSION_UPDATE_NOTIFICATIONS = "extension_update_notifications"
 		const val KEY_EXTENSION_UPDATES_AVAILABLE = "extension_updates_available"
 		const val KEY_LAST_EXTENSION_UPDATE_NOTIFICATION_TIME = "last_extension_update_notification_time"
-		const val KEY_DISCORD_RPC = "discord_rpc"
+		const val KEY_DISCORD_RPC = "discord_device_rpc"
 		const val KEY_DISCORD_RPC_SKIP_NSFW = "discord_rpc_skip_nsfw"
 		const val KEY_DISCORD_TOKEN = "discord_token"
 		const val KEY_WEBHOOKS_ENABLED = "webhooks_enabled"
@@ -2540,7 +2610,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		 * Stripped from local backups and cloud sync, both when writing and when applying.
 		 */
 		val SENSITIVE_BACKUP_KEYS = setOf(
-			KEY_PRIVATE_SPACE, KEY_ADULT_TIMEOUT,
+			KEY_PRIVATE_SPACE, KEY_SPACE_SUSPENDED, KEY_ADULT_TIMEOUT,
 			KEY_APP_PASSWORD,
 			KEY_APP_PASSWORD_SALT,
 			KEY_APP_PASSWORD_NUMERIC_OLD,

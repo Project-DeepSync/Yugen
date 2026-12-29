@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.main.ui
 
+import androidx.compose.runtime.collectAsState
+
 
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -46,11 +48,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import org.koitharu.kotatsu.community.CommunityPrefs
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import org.koitharu.kotatsu.R
@@ -135,8 +142,45 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	override val listCheckpointButton: View
 		get() = viewBinding.buttonCheckpoint.root
 
+	private var menuIcon: org.koitharu.kotatsu.main.ui.topbar.ProfileMenuIcon? = null
+	private val preferencesOpen = androidx.compose.runtime.mutableStateOf(false)
+	internal val profileIcon = kotlinx.coroutines.flow.MutableStateFlow<android.graphics.Bitmap?>(null)
+
+	private fun observeProfileIcon() {
+		lifecycleScope.launch {
+			CommunityPrefs.sessionChanges.collectLatest {
+				val account = CommunityPrefs.loadSession(this@MainActivity)
+				val avatar = account?.avatarUrl?.takeIf { it.isNotBlank() && it != "null" }
+				val image = avatar?.let { path ->
+					val url = if (path.startsWith("https://") || path.startsWith("http://")) path
+						else CommunityPrefs.serverUrl(this@MainActivity) + "/" + path.trimStart('/')
+					val request = coil3.request.ImageRequest.Builder(this@MainActivity)
+						.data(url).size(144, 144).allowHardware(false).build()
+					val result = coil3.SingletonImageLoader.get(this@MainActivity).execute(request)
+					(result as? coil3.request.SuccessResult)?.image?.toBitmap()
+				}
+				val bitmap = image ?: account?.let {
+					android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888).also { bmp ->
+						val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+							textAlign = android.graphics.Paint.Align.CENTER
+							textSize = 58f
+							color = android.graphics.Color.WHITE
+						}
+						val canvas = android.graphics.Canvas(bmp)
+						canvas.drawColor(0xff087665.toInt())
+						canvas.drawText(it.name.take(1).uppercase(), 60f, 60f - (paint.ascent() + paint.descent()) / 2, paint)
+					}
+				}
+				profileIcon.value = bitmap
+				menuIcon?.setPhoto(bitmap)
+
+			}
+		}
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		runCatching { org.koitharu.kotatsu.settings.syncLauncherName(this, settings.activeStyle?.id == "builtin.getsu") }
 		if (!settings.isOnboardingCompleted) {
 			startActivity(Intent(this, OnboardingActivity::class.java))
 			finish()
@@ -161,9 +205,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		val actions = viewBinding.libraryActions
 		val dark = androidx.core.graphics.ColorUtils.calculateLuminance(surface) < .5
 		val glass = !getsuHeader
+		val simple = org.koitharu.kotatsu.core.prefs.UiPackRuntime.dockStyle != null
 		viewBinding.appbar.background = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(this)
 		val controlsTint = accent
-		actions?.background = if (glass) {
+		actions?.background = if (simple) null else if (glass) {
 			actions?.let { org.koitharu.kotatsu.core.ui.widgets.topControlGlass(it) } ?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(this)
 		} else android.graphics.drawable.GradientDrawable().apply {
 				setColor(headerFill)
@@ -171,20 +216,19 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 				setStroke(density.toInt().coerceAtLeast(1), border)
 			}
 		// The expanded search toolbar is shared by Home, Explore and the library tabs.
-		val field = if (glass) {
-			requireNotNull(org.koitharu.kotatsu.core.ui.widgets.themedGlass(this))
-		} else {
-			android.graphics.drawable.GradientDrawable().apply {
-				setColor(headerFill)
-				cornerRadius = radius.toFloat()
-				setStroke(density.toInt().coerceAtLeast(1), border)
-			}
-		}
-		val gutter = (6 * density).toInt()
-		val inset = (5 * density).toInt()
 		viewBinding.searchView.toolbar.apply {
-			background = android.graphics.drawable.InsetDrawable(field, gutter, inset, gutter, inset)
+			background = null
 			navigationIcon?.mutate()?.setTint(controlsTint)
+		}
+		// Material's text container owns the input and clear action, excluding navigation and menus.
+		(viewBinding.searchView.editText.parent as? View)?.apply {
+			val fill = android.graphics.drawable.GradientDrawable().apply {
+				setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onSurface, if (dark) 24 else 16))
+				cornerRadius = radius.toFloat()
+			}
+			val inset = (5 * density).toInt()
+			background = android.graphics.drawable.InsetDrawable(fill, 0, inset, 0, inset)
+			setPaddingRelative((16 * density).toInt(), 0, (8 * density).toInt(), 0)
 		}
 		viewBinding.searchView.editText.apply {
 			setHint(R.string.search)
@@ -194,7 +238,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			setCompoundDrawablesRelative(null, null, null, null)
 			compoundDrawablePadding = 0
 		}
-		viewBinding.layoutSearch.setPaddingRelative((6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
+		val side = (6 * density).toInt()
+		val vertical = ((if (simple) 10 else 6) * density).toInt()
+		viewBinding.layoutSearch.setPaddingRelative(side, vertical, side, vertical)
 		if (actions != null) {
 			viewBinding.searchBar.apply {
 				backgroundTintList = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
@@ -222,15 +268,30 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			button.strokeColor = ColorStateList.valueOf(border)
 			button.strokeWidth = if (actions == null) density.toInt().coerceAtLeast(1) else 0
 		}
+		observeProfileIcon()
+		if (actions != null && settings.profileLeft) {
+			val left = viewBinding.buttonSettings.parent as android.widget.FrameLayout
+			val right = viewBinding.buttonOverflow.parent as android.widget.FrameLayout
+			left.removeView(viewBinding.buttonSettings)
+			right.removeView(viewBinding.buttonOverflow)
+			left.addView(viewBinding.buttonOverflow, 0)
+			right.addView(viewBinding.buttonSettings)
+			left.removeView(viewBinding.badgeSettingsUpdate)
+			right.addView(viewBinding.badgeSettingsUpdate)
+		}
 		if (actions != null) viewBinding.buttonOverflow.apply {
-			iconSize = (22 * density).toInt()
-			setIconResource(if (getsuHeader) R.drawable.ic_getsu_crest else R.drawable.ic_yugen_logo_header)
+			iconSize = (38 * density).toInt()
+			iconTint = null
+			menuIcon = org.koitharu.kotatsu.main.ui.topbar.ProfileMenuIcon(context, onSurface).apply { setPhoto(profileIcon.value); progress = if (settings.profileLeft) 0f else 1f }
+			icon = menuIcon
+			contentDescription = "Quick preferences"
 			viewBinding.libraryBrand?.setBackgroundResource(
 				if (getsuHeader || !glass) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
 			)
 			// The avatar/app icon circle uses the same glass as the buttons beside it
 			viewBinding.libraryBrand?.let { brand ->
-				if (glass) brand.background = org.koitharu.kotatsu.core.ui.widgets.topControlGlass(brand, circle = true)
+				if (simple) brand.background = null
+				else if (glass) brand.background = org.koitharu.kotatsu.core.ui.widgets.topControlGlass(brand, circle = true)
 					?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(this@MainActivity, circle = true)
 			}
 		} else viewBinding.searchBar.textView.apply {
@@ -268,6 +329,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 						onSettingsClick = { router.openSettings() },
 						onSearchClick = { openSearch() },
 						onOverflowClick = { showMainOverflowMenu(compose) },
+						profilePhoto = profileIcon.collectAsState().value,
+						profileLeft = settings.profileLeft,
+						preferencesOpen = preferencesOpen.value,
 						onSearchPillBoundsChanged = {},
 					)
 				}
@@ -278,6 +342,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 		viewBinding.fab?.setOnClickListener(this)
 		viewBinding.navRail?.headerView?.findViewById<View>(R.id.railFab)?.setOnClickListener(this)
+		viewBinding.bottomNav?.openResume = { manga, chapter ->
+			if (chapter == null) onOpenReader(manga)
+			else router.openReader(org.koitharu.kotatsu.core.nav.ReaderIntent.Builder(this).manga(manga)
+				.state(org.koitharu.kotatsu.reader.ui.ReaderState(chapter, 0, 0)).build())
+		}
+		viewBinding.bottomNav?.showResumeDetails = { router.openDetails(it) }
 		viewBinding.bottomNav?.setOnContinueClickListener { viewModel.openLastReader() }
 		viewBinding.bottomNav?.setOnContinueLongClickListener { viewModel.openLastDetails() }
 		// The book button's menu holds the Manga | Novel switch for Home
@@ -291,19 +361,25 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewBinding.bottomNav?.setStreamingKind(settings.streamingKind)
 		viewBinding.bottomNav?.setStreamingDefault(settings.streamingDefault)
 		settings.observe(AppSettings.KEY_HOME_MODE).observe(this) {
-            refreshResumeTitle()
+            viewBinding.bottomNav?.resumeTitle?.value = null
+			refreshResumeTitle()
 			viewBinding.bottomNav?.setHomeMode(settings.homeMode)
 		}
 		settings.observe(AppSettings.KEY_STREAMING_KIND).observe(this) {
+			viewBinding.bottomNav?.resumeTitle?.value = null
+			refreshResumeTitle()
 			viewBinding.bottomNav?.setStreamingKind(settings.streamingKind)
 		}
 		settings.observe(AppSettings.KEY_STREAMING_DEFAULT).observe(this) {
+			viewBinding.bottomNav?.resumeTitle?.value = null
+			refreshResumeTitle()
 			viewBinding.bottomNav?.setStreamingDefault(settings.streamingDefault)
 		}
 		viewBinding.libraryDownloads?.setOnClickListener {
 			router.openDownloads()
 		}
 		viewBinding.buttonOverflow.setOnClickListener(this::showMainOverflowMenu)
+		viewBinding.buttonOverflow.setOnLongClickListener { org.koitharu.kotatsu.community.openProfile(it.context); true }
 		viewBinding.buttonSettings.setOnClickListener {
 			router.openSettings()
 		}
@@ -322,6 +398,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			settings = settings,
 		)
 		navigationDelegate.addOnFragmentChangedListener(this)
+		viewBinding.bottomNav?.onExploreDestination = navigationDelegate::openExploreDestination
 		viewBinding.bottomNav?.onNewPost = {
 			(navigationDelegate.primaryFragment as? org.koitharu.kotatsu.explore.ui.ExploreFragment)?.handleExploreReselectedForFeed()
 		}
@@ -409,6 +486,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	internal fun setExplorePostMode(enabled: Boolean) {
+		if (communityVisible != enabled) org.koitharu.kotatsu.main.ui.nav.refreshDockGlass(viewBinding.bottomNav)
 		communityVisible = enabled
 		navigationDelegate.setExploreAsPost(enabled)
 	}
@@ -443,7 +521,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 				elevation = 0f
 				itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(getThemeColor(androidx.appcompat.R.attr.colorPrimary), 70))
 			} else {
-				setBackground(defaultBottomNavBackground)
+				background = if (isFloating) null else defaultBottomNavBackground
+				if (isFloating) window.navigationBarColor = android.graphics.Color.TRANSPARENT
 				defaultBottomNavIndicator?.let { itemActiveIndicatorColor = it }
 			}
 		}
@@ -457,6 +536,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	override fun onFragmentChanged(fragment: Fragment, fromUser: Boolean) {
+		org.koitharu.kotatsu.main.ui.nav.refreshDockGlass(viewBinding.bottomNav)
 		adjustFabVisibility(topFragment = fragment)
 		adjustAppbar(topFragment = fragment)
 		if (fromUser) {
@@ -545,11 +625,17 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		if (!menu.hasVisibleItems()) {
 			return
 		}
+		preferencesOpen.value = true
+		menuIcon?.setOpen(true)
 		org.koitharu.kotatsu.home.ui.YugenPreferencesSheet.showOptions(
 			context = anchor.context,
 			menu = menu,
 			onSelected = { item -> providers.any { it.onMenuItemSelected(item) } },
-			onDismiss = { providers.forEach { it.onMenuClosed(menu) } },
+			onDismiss = {
+				preferencesOpen.value = false
+				menuIcon?.setOpen(false)
+				providers.forEach { it.onMenuClosed(menu) }
+			},
 		)
 	}
 
@@ -568,7 +654,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			}
 		}
 		viewBinding.bottomNav?.let { bar ->
-            val edgeDock = org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded && bar.isFloating
+            val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+            val edgeDock = (pack.grounded || pack.dockStyle != null) && bar.isFloating
             bar.dockBottomPixels.value = if (edgeDock) barsInsets.bottom else 0
             bar.updatePadding(left = barsInsets.left, right = barsInsets.right,
                 bottom = if (edgeDock) 0 else barsInsets.bottom)
@@ -673,20 +760,27 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		adjustFabVisibility()
 	}
 
+	private var resumeJob: kotlinx.coroutines.Job? = null
+
 	private fun refreshResumeTitle() {
-        val bar = viewBinding.bottomNav ?: return
-        if (!org.koitharu.kotatsu.core.prefs.UiPackRuntime.grounded || settings.isIncognitoModeEnabled) {
-            bar.resumeTitle.value = null
-            return
-        }
-        lifecycleScope.launch {
-            val title = runCatching { viewModel.resumeTitle() }.getOrNull()
-            if (!settings.isIncognitoModeEnabled) bar.resumeTitle.value = title
-        }
-    }
+		resumeJob?.cancel()
+		val bar = viewBinding.bottomNav ?: return
+		val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+		val strip = pack.grounded || (pack.dockStyle != null && pack.dockStyle != org.koitharu.kotatsu.core.prefs.DockStyle.CLASSIC)
+		if (!strip || !settings.showContinueStrip || settings.isIncognitoModeEnabled) {
+			bar.resumeTitle.value = null
+			return
+		}
+		resumeJob = lifecycleScope.launch {
+			val title = runCatching { viewModel.resumeTitle() }.getOrNull()
+			if (isActive && !settings.isIncognitoModeEnabled) bar.resumeTitle.value = title
+		}
+	}
 
     override fun onResume() {
         super.onResume()
+        viewBinding.bottomNav?.continueStyle?.value = settings.continueStripStyle
+        viewBinding.bottomNav?.setContinueAutoHide(settings.autoHideContinue)
         refreshResumeTitle()
     }
 
@@ -976,10 +1070,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun onBarBlurChanged() {
+		org.koitharu.kotatsu.core.prefs.UiPackRuntime.refresh(settings)
+		viewBinding.bottomNav?.refreshVisualTheme()
 		val blur = barBlur
-		blur?.isEnabled = settings.isBarBlurEnabled
+		blur?.blurStatus = settings.isBarBlurEnabled
+		blur?.isEnabled = settings.isBarBlurEnabled || settings.isDockBlurEnabled
 		// The blur brings its own status bar fade; the plain scrim is the fallback.
-		viewBinding.statusBarScrim.isVisible = blur?.isEnabled != true
+		viewBinding.statusBarScrim.isVisible = blur == null || !settings.isBarBlurEnabled
 	}
 
 	private fun updateContainerBottomMargin() {

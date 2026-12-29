@@ -33,7 +33,7 @@ import javax.inject.Singleton
 
 private const val REDIRECT_URI = "kotatsu://mal-auth"
 private const val BASE_WEB_URL = "https://myanimelist.net"
-private const val LIST_FIELDS = "list_status,num_chapters,media_type,alternative_titles,genres,nsfw"
+private const val LIST_FIELDS = "list_status,num_chapters,media_type,alternative_titles,genres,nsfw,mean,status"
 private const val BASE_API_URL = "https://api.myanimelist.net/v2"
 private const val MANGA_PAGE_SIZE = 20
 /**
@@ -41,7 +41,7 @@ private const val MANGA_PAGE_SIZE = 20
  * tables hold a single id per title. Anime ids are therefore stored shifted by this offset.
  */
 private const val ANIME_ID_OFFSET = 1_000_000_000L
-private const val ANIME_LIST_FIELDS = "list_status,num_episodes,media_type,alternative_titles,genres,nsfw"
+private const val ANIME_LIST_FIELDS = "list_status,num_episodes,media_type,alternative_titles,genres,nsfw,mean,status"
 private fun Long.isAnimeId() = this >= ANIME_ID_OFFSET
 internal fun Long.realId() = if (isAnimeId()) this - ANIME_ID_OFFSET else this
 private fun Long.segment() = if (isAnimeId()) "anime" else "manga"
@@ -357,6 +357,9 @@ class MALRepository @Inject constructor(
 			altTitles = names.distinct(),
 			adult = node.optString("nsfw") == "black",
 			terms = node.optJSONArray("genres")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.getStringOrNull("name") } }.orEmpty(),
+			rating = node.optDouble("mean").takeIf { it > 0 && it <= 10 }?.toFloat(),
+			format = mediaType.takeIf { it.isNotBlank() },
+			releaseStatus = node.getStringOrNull("status"),
 			isNovel = !anime && (mediaType == "novel" || mediaType == "light_novel"),
 			isAnime = anime,
 		)

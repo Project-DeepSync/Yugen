@@ -67,6 +67,8 @@ class ChipsView @JvmOverloads constructor(
 	}
 	private val chipStyle: Int
 	private val iconsVisible: Boolean
+	internal var libraryPills = false
+	internal var plainFilters = false
 	var onChipClickListener: OnChipClickListener? = null
 		set(value) {
 			field = value
@@ -246,7 +248,7 @@ class ChipsView @JvmOverloads constructor(
 				setTextColor(tint)
 			}
 			bindIcon(model)
-			isCheckedIconVisible = model.isChecked && !model.isDropdown && model.isCheckedIconVisible
+			isCheckedIconVisible = !libraryPills && model.isChecked && !model.isDropdown && model.isCheckedIconVisible
 			isCloseIconVisible = if (model.isCloseable || model.isDropdown) {
 				setCloseIconResource(
 					if (model.isDropdown) R.drawable.ic_expand_more else materialR.drawable.ic_m3_chip_close,
@@ -263,6 +265,35 @@ class ChipsView @JvmOverloads constructor(
 		// container rather than the full vibrant accent, which had visibility issues); otherwise the
 		// style/model defaults are restored.
 		fun applyAccent() {
+			if (libraryPills) {
+				val d = resources.displayMetrics.density
+				val surfaceInk = context.getThemeColor(materialR.attr.colorOnSurface)
+				val fill = if (isChecked) context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+					else if (plainFilters) Color.TRANSPARENT else ColorUtils.setAlphaComponent(surfaceInk, 17)
+				val ink = context.getThemeColor(if (isChecked) materialR.attr.colorOnPrimary else materialR.attr.colorOnSurfaceVariant)
+				shapeAppearanceModel = shapeAppearanceModel.withCornerSize(20 * d)
+				chipBackgroundColor = ColorStateList.valueOf(fill)
+				chipStrokeWidth = if (plainFilters) 0f else d
+				chipStrokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(surfaceInk, 20))
+				setTextColor(ink)
+				chipIconTint = ColorStateList.valueOf(ink)
+				closeIconTint = chipIconTint
+				isAllCaps = !plainFilters
+				textSize = if (plainFilters) 14f else 11f
+				letterSpacing = if (plainFilters) 0f else .032f
+				typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+				if (model?.isIconOnly != true) {
+					chipMinHeight = 36 * d
+					chipIconSize = 16 * d
+					chipStartPadding = if (isChipIconVisible) 10 * d else 13 * d
+					chipEndPadding = 13 * d
+					iconStartPadding = 0f
+					iconEndPadding = 0f
+					textStartPadding = if (isChipIconVisible) 6 * d else 0f
+					textEndPadding = 0f
+				}
+				return
+			}
 			if (chipStyle == R.style.Widget_Kotatsu_Chip_Filter && model?.tint == 0 && chipAccentColor == null) {
 				val getsu = org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary
 				val d = resources.displayMetrics.density
@@ -360,7 +391,7 @@ class ChipsView @JvmOverloads constructor(
 
 		private fun bindIcon(model: ChipModel) {
 			when {
-				model.isChecked && !model.isDropdown && model.isCheckedIconVisible -> disposeIcon()
+				!libraryPills && model.isChecked && !model.isDropdown && model.isCheckedIconVisible -> disposeIcon()
 
 				model.isLoading -> {
 					imageRequest?.dispose()

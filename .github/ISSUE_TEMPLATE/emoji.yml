@@ -1,0 +1,25 @@
+name: Community emoji
+description: Submit an original emoji for approval
+title: "[Emoji] "
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Emoji name
+      description: Use 2 to 32 lowercase letters, numbers or underscores.
+    validations:
+      required: true
+  - type: textarea
+    id: artwork
+    attributes:
+      label: Attach your artwork
+      description: Drag a square PNG here. Use up to 512 × 512 pixels and 128 KiB.
+    validations:
+      required: true
+  - type: checkboxes
+    id: license
+    attributes:
+      label: Permission
+      options:
+        - label: I own the artwork and allow Yugen to distribute it in its public emoji pack.
+          required: true

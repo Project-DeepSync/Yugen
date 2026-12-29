@@ -1,6 +1,12 @@
 package org.koitharu.kotatsu.community
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import org.koitharu.kotatsu.main.ui.nav.rememberAnyDrawablePainter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -30,43 +36,6 @@ import org.koitharu.kotatsu.R
 
 private suspend fun CommunitySession.fetch(path: String, method: String = "GET", data: JSONObject? = null) =
 	withContext(Dispatchers.IO) { JSONObject(CommunityClient(server, token).request(path, method, data)) }
-
-@Composable
-internal fun MentionButton(append: (String) -> Unit) {
-	var open by remember { mutableStateOf(false) }
-	IconButton(onClick = { open = true }) { Text("@", style = MaterialTheme.typography.titleLarge) }
-	if (!open) return
-	val context = LocalContext.current
-	var query by remember { mutableStateOf("") }
-	var results by remember { mutableStateOf(emptyList<JSONObject>()) }
-	var status by remember { mutableStateOf("") }
-	LaunchedEffect(query) {
-		results = emptyList()
-		status = ""
-		if (query.isBlank()) return@LaunchedEffect
-		delay(250)
-		try {
-			val session = CommunityPrefs.loadSession(context) ?: error("Sign in to mention someone.")
-			val rows = session.fetch("forum/mentions?q=" + Uri.encode(query.trim().removePrefix("@"))).getJSONArray("items")
-			results = List(rows.length()) { rows.getJSONObject(it) }
-			if (results.isEmpty()) status = "No matching members"
-		} catch (e: CancellationException) { throw e }
-		catch (e: Exception) { status = e.message.orEmpty() }
-	}
-	AlertDialog(onDismissRequest = { open = false }, title = { Text("Mention someone") }, text = {
-		Column {
-			OutlinedTextField(query, { query = it }, label = { Text("Display name") }, singleLine = true)
-			if (status.isNotEmpty()) Text(status)
-			LazyColumn(Modifier.heightIn(max = 240.dp)) {
-				items(results) { user ->
-					val name = user.getString("pseudo")
-					val handle = "@" + name.replace(Regex("""[^\p{L}\p{N}_.-]"""), "_") + "#" + user.getLong("id")
-					TextButton(onClick = { append(" $handle "); open = false }) { Text(handle) }
-				}
-			}
-		}
-	}, confirmButton = { TextButton(onClick = { open = false }) { Text("Cancel") } })
-}
 
 @Composable
 private fun ProfileGroup(title: String, icon: Int, content: @Composable ColumnScope.() -> Unit) {
@@ -106,7 +75,7 @@ private data class SavedProfile(
 @Composable
 internal fun ProfilePreferences(
 	account: String, avatar: String, provider: String, status: String, uploading: Boolean, photoError: String,
-	onPhoto: () -> Unit, onQuotes: () -> Unit, onSignOut: () -> Unit,
+	profileOptions: JSONObject?, onPhoto: () -> Unit, onQuotes: () -> Unit, onSignOut: () -> Unit,
 ) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
@@ -145,7 +114,14 @@ internal fun ProfilePreferences(
 		prefs = settings
 	}
 	LaunchedEffect(Unit) { load() }
-	val changed = prefs?.let { values(name, bio, it) != original } == true
+	val initialBanner = profileOptions?.str("banner").orEmpty()
+	var banner by remember(initialBanner) { mutableStateOf(initialBanner) }
+	var savedBanner by remember(initialBanner) { mutableStateOf(initialBanner) }
+	val upload = rememberCommunityUpload()
+	val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+		if (uri != null) runAction { banner = upload(CommunityClient(server,token),uri) }
+	}
+	val changed = banner != savedBanner || prefs?.let { values(name, bio, it) != original } == true
 	Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
 		Column(Modifier.weight(1f).fillMaxWidth().nestedScroll(rememberNestedScrollInteropConnection())
 			.padding(horizontal = 16.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
@@ -153,6 +129,22 @@ internal fun ProfilePreferences(
 			verticalArrangement = Arrangement.spacedBy(20.dp)) {
 			Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainer) {
 				Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+					if (profileOptions != null) {
+						Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)).background(c.surfaceContainerHigh)
+							.clickable(enabled=enabled){picker.launch("image/*")},contentAlignment=Alignment.Center) {
+							if(banner.isNotEmpty()) AsyncImage(CommunityPrefs.serverUrl(context)+banner,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+							Surface(shape=CircleShape,color=c.surface.copy(alpha=.9f)) {
+								Row(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+									Icon(rememberAnyDrawablePainter(R.drawable.ic_images),null,Modifier.size(20.dp))
+									Spacer(Modifier.width(8.dp))
+									Text(if(banner.isEmpty())"Add profile banner" else "Change banner",style=MaterialTheme.typography.labelLarge)
+								}
+							}
+							if(banner.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).background(c.surface,CircleShape)) {
+								ProfileIcon(R.drawable.ic_close,"Remove banner"){if(enabled) banner=""}
+							}
+						}
+					}
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 						Box(Modifier.clickable(enabled = enabled, onClick = onPhoto)) {
 							AvatarBadge(name.ifBlank { account }, avatar, 60)
@@ -232,6 +224,7 @@ internal fun ProfilePreferences(
 		if (changed) Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			TextButton(enabled = enabled, onClick = {
 				val initial = original ?: return@TextButton
+				banner = savedBanner
 				name = initial.displayName
 				bio = initial.bio
 				prefs = JSONObject(prefs.toString()).put("replies", initial.replies).put("mentions", initial.mentions).put("discoverable", initial.discoverable)
@@ -240,6 +233,11 @@ internal fun ProfilePreferences(
 			Button(modifier = Modifier.weight(1f), enabled = enabled && name.isNotBlank(), onClick = {
 				val current = prefs ?: return@Button
 				runAction {
+					if (profileOptions != null && banner != savedBanner) {
+						val updatedOptions = JSONObject(profileOptions.toString()).put("banner",banner)
+						fetch("forum/profile/showcase", "PUT", updatedOptions)
+						savedBanner = banner
+					}
 					fetch("forum/preferences", "PUT", current)
 					val saved = fetch("users/me", "PATCH", JSONObject().put("pseudo", name.trim()).put("bio", bio))
 					val updated = saved.getString("pseudo")
@@ -308,7 +306,7 @@ internal fun StarReview(workId: Long, userId: Long, title: String, close: () -> 
 				}
 			}
 			KeyboardMedia(media) {
-				OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth().then(media.receiver()), enabled = loaded && !busy,
+				MentionField(draft, { draft = it }, Modifier.fillMaxWidth().then(media.receiver()), enabled = loaded && !busy, outlined = true,
 					label = { Text("Review (optional)") }, minLines = 2, maxLines = 5)
 			}
 			Row(verticalAlignment = Alignment.CenterVertically) { MediaTools(media) { draft += it } }

@@ -45,6 +45,7 @@ import org.koitharu.kotatsu.settings.appearance.PreviewSettingsFragment
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ColorSchemePickerRow
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
+import org.koitharu.kotatsu.core.prefs.ContinueStyle
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.MultiSelectSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
@@ -80,6 +81,11 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 	// recreation so the new color scheme takes effect immediately.
 	private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
 		when (key) {
+			AppSettings.KEY_TOP_FROST, AppSettings.KEY_DOCK_BLUR, AppSettings.KEY_SCREEN_GRADIENT,
+			AppSettings.KEY_HOME_COVER_GRADIENT -> {
+				org.koitharu.kotatsu.core.prefs.UiPackRuntime.refresh(settings)
+				activityRecreationHandle.recreateAll()
+			}
 			AppSettings.KEY_THEME -> {
 				// Let the picked tile's outline move first, so the switch starts from the new selection.
 				view?.postDelayed({
@@ -233,7 +239,14 @@ private fun AppearanceScreen(
 	var navLabels by rememberBooleanPref(AppSettings.KEY_NAV_LABELS, true)
 	var navPinned by rememberBooleanPref(AppSettings.KEY_NAV_PINNED, true)
 	var navLegacy by rememberBooleanPref(AppSettings.KEY_NAV_LEGACY, false)
+	var homeCoverGradient by rememberBooleanPref(AppSettings.KEY_HOME_COVER_GRADIENT, true)
+	var screenGradient by rememberBooleanPref(AppSettings.KEY_SCREEN_GRADIENT, true)
 	var barBlur by rememberBooleanPref(AppSettings.KEY_BAR_BLUR, true)
+	var continueStyle by rememberStringPref(AppSettings.KEY_CONTINUE_STRIP_STYLE, ContinueStyle.COMPACT.name)
+	var showStrip by rememberBooleanPref(AppSettings.KEY_SHOW_CONTINUE_STRIP, true)
+	var autoHideContinue by rememberBooleanPref(AppSettings.KEY_AUTO_HIDE_CONTINUE, false)
+	var topFrost by rememberBooleanPref(AppSettings.KEY_TOP_FROST, true)
+	var dockBlur by rememberBooleanPref(AppSettings.KEY_DOCK_BLUR, true)
 	var exitConfirm by rememberBooleanPref(AppSettings.KEY_EXIT_CONFIRM, false)
 	var dynamicShortcuts by rememberBooleanPref(AppSettings.KEY_SHORTCUTS, true)
 
@@ -265,6 +278,7 @@ private fun AppearanceScreen(
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
 			SettingsGroup(title = "Theme") {
+				item { pos -> LauncherAppearance(pos.shape) }
 				item { pos ->
 					PreviewChoiceSettingsItem(
 						title = stringResource(R.string.theme),
@@ -572,6 +586,79 @@ private fun AppearanceScreen(
 				}
 				item { pos ->
 					SwitchSettingsItem(
+						title = stringResource(R.string.screen_gradient),
+						subtitle = stringResource(R.string.screen_gradient_summary),
+						checked = screenGradient,
+						onCheckedChange = { screenGradient = it },
+						icon = R.drawable.ic_blur,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.home_cover_gradient),
+						subtitle = stringResource(R.string.home_cover_gradient_summary),
+						checked = homeCoverGradient,
+						onCheckedChange = { homeCoverGradient = it },
+						icon = R.drawable.ic_images,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.show_continue_strip),
+						subtitle = stringResource(R.string.show_continue_strip_summary),
+						checked = showStrip,
+						onCheckedChange = { showStrip = it },
+						icon = R.drawable.ic_book_page,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					ListSettingsItem(
+						title = stringResource(R.string.continue_style),
+						enabled = showStrip,
+						entries = ContinueStyle.entries.map { it.label },
+						entryValues = ContinueStyle.entries.map { it.name },
+						selectedValue = continueStyle,
+						onValueChange = { continueStyle = it },
+						icon = R.drawable.ic_bottom_navigation,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.auto_hide_continue),
+						subtitle = stringResource(R.string.auto_hide_continue_summary),
+						checked = autoHideContinue,
+						enabled = showStrip,
+						onCheckedChange = { autoHideContinue = it },
+						icon = R.drawable.ic_book_page,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.ds_top_glass),
+						subtitle = stringResource(R.string.ds_top_glass_summary),
+						checked = topFrost,
+						onCheckedChange = { topFrost = it },
+						icon = R.drawable.ic_blur,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.dock_blur),
+						subtitle = stringResource(R.string.dock_blur_summary),
+						checked = dockBlur,
+						onCheckedChange = { dockBlur = it },
+						icon = R.drawable.ic_blur,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
 						title = stringResource(R.string.bar_blur),
 						subtitle = stringResource(R.string.bar_blur_summary),
 						checked = barBlur,
@@ -624,7 +711,7 @@ private fun AppearanceScreen(
 					org.koitharu.kotatsu.settings.compose.SettingsItem(
 						title = stringResource(R.string.require_unlock),
 						subtitle = when {
-							hasSpaces -> "Private Space enabled · Two PINs"
+							hasSpaces -> "Private Space enabled"
 							protectApp -> "App lock enabled · Manage Private Space"
 							else -> "Device lock, PIN or Private Space"
 						},

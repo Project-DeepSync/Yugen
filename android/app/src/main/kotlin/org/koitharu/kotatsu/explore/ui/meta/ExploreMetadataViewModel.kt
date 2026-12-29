@@ -225,7 +225,7 @@ class ExploreMetadataViewModel @Inject constructor(
 			val top = runCatching { affinity.top(mode, limit = 10, kind = settings.streamingKind) }.getOrDefault(emptyList())
 			mutableState.update { it.copy(topGenres = top) }
 			val firstGenre = top.firstOrNull { g -> discoverGenres(tv).any { it == g.genre } }?.genre
-			selectForYouGenre(firstGenre)
+			selectForYouGenre(if (tv) null else firstGenre)
 			loadSamples(firstGenre)
 		}
 	}

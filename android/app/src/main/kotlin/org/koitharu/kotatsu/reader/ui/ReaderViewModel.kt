@@ -276,16 +276,34 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun onStop() {
-        discordRpc.clearRpc()
+    private var sharingWindowOpen = false
+    internal val presenceWindow = ReaderPresenceWindow(viewModelScope) { active ->
+        synchronized(discordRpc) {
+            sharingWindowOpen = active
+            refreshPresence()
+        }
     }
 
-    fun onIdle() {
-        discordRpc.setIdle()
+    private fun refreshPresence() = synchronized(discordRpc) {
+        val state = uiState.value
+        val details = mangaDetails.value
+        if (!sharingWindowOpen || state == null || details == null ||
+            isIncognitoMode.value != false || isPeekMode.value
+        ) {
+            discordRpc.clearRpc()
+        } else {
+            val manga = details.toManga()
+            val cover = manga.coverUrl?.takeIf { it.isHttpUrl() } ?: details.sourceManga.coverUrl
+            discordRpc.updateRpc(
+                manga, state.copy(incognito = isIncognitoMode.value != false, isPeek = isPeekMode.value),
+                cover, webtoonMode = readerMode.value == ReaderMode.WEBTOON,
+            )
+        }
     }
 
     fun switchMode(newMode: ReaderMode) {
         readerMode.value = newMode
+        refreshPresence()
         launchJob {
             val manga = checkNotNull(getMangaOrNull())
             dataRepository.saveReaderMode(
@@ -489,6 +507,7 @@ class ReaderViewModel @Inject constructor(
             return
         }
         isPeekMode.value = value
+        refreshPresence()
         savedStateHandle[ReaderIntent.EXTRA_PEEK] = value
         if (value) {
             onShowToast.call(R.string.peek_mode_hint)
@@ -497,6 +516,7 @@ class ReaderViewModel @Inject constructor(
 
     fun setIncognitoMode(value: Boolean, dontAskAgain: Boolean) {
         isIncognitoMode.value = value
+        refreshPresence()
         if (dontAskAgain) {
             settings.incognitoModeForNsfw = if (value) TriStateOption.ENABLED else TriStateOption.DISABLED
         }
@@ -772,11 +792,8 @@ class ReaderViewModel @Inject constructor(
         uiState.value = newState
         if (isIncognitoMode.value == false) {
             statsCollector.onStateChanged(m.id, state, totalPages)
-            // Only http(s) covers work on Discord (URL override or source default); a local custom
-            // image can't be reached by Discord's servers, so fall back to the source cover.
-            val discordCover = m.toManga().coverUrl?.takeIf { it.isHttpUrl() } ?: m.sourceManga.coverUrl
-            discordRpc.updateRpc(m.toManga(), newState, discordCover)
         }
+        refreshPresence()
     }
 
     private fun computePercent(state: ReaderState): Float {
@@ -839,6 +856,7 @@ class ReaderViewModel @Inject constructor(
 
                         TriStateOption.DISABLED -> isIncognitoMode.value = false
                     }
+                    refreshPresence()
                 }
         }
     }

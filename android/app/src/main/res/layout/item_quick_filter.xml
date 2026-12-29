@@ -1,26 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<org.koitharu.kotatsu.core.ui.widgets.NestedHorizontalScrollView
+<LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
-	android:id="@+id/scrollView"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
-	android:clipChildren="false"
-	android:clipToPadding="false"
-	android:paddingHorizontal="@dimen/list_spacing"
-	android:scrollbars="none">
+	android:orientation="horizontal"
+	android:gravity="center_vertical">
 
-	<org.koitharu.kotatsu.core.ui.widgets.ChipsView
-		android:id="@+id/chips_tags"
-		android:layout_width="wrap_content"
+	<org.koitharu.kotatsu.core.ui.widgets.NestedHorizontalScrollView
+		android:layout_weight="1"
+		android:id="@+id/scrollView"
+		android:layout_width="0dp"
 		android:layout_height="wrap_content"
 		android:clipChildren="false"
 		android:clipToPadding="false"
-		android:paddingTop="0dp"
-		android:paddingBottom="2dp"
-		app:chipStyle="@style/Widget.Kotatsu.Chip.Filter"
-		app:selectionRequired="false"
-		app:singleLine="true"
-		app:singleSelection="false" />
+		android:paddingHorizontal="@dimen/list_spacing"
+		android:scrollbars="none">
 
-</org.koitharu.kotatsu.core.ui.widgets.NestedHorizontalScrollView>
+		<org.koitharu.kotatsu.core.ui.widgets.ChipsView
+			android:id="@+id/chips_tags"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:clipChildren="false"
+			android:clipToPadding="false"
+			android:paddingTop="0dp"
+			android:paddingBottom="2dp"
+			app:chipStyle="@style/Widget.Kotatsu.Chip.Filter"
+			app:selectionRequired="false"
+			app:singleLine="true"
+			app:singleSelection="false" />
+
+	</org.koitharu.kotatsu.core.ui.widgets.NestedHorizontalScrollView>
+
+	<androidx.appcompat.widget.AppCompatImageButton
+		android:id="@+id/history_sort"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:layout_marginEnd="2dp"
+		android:background="?attr/selectableItemBackgroundBorderless"
+		android:contentDescription="@string/sort_order"
+		android:padding="13dp"
+		android:visibility="gone"
+		app:srcCompat="@drawable/ic_filter_menu"
+		app:tint="?attr/colorOnSurface" />
+</LinearLayout>

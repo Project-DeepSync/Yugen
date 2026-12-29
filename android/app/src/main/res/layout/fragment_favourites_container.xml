@@ -7,14 +7,63 @@
 	android:layout_height="match_parent"
 	android:orientation="vertical">
 
-	<com.google.android.material.tabs.TabLayout
-		android:id="@+id/tabs"
+	<LinearLayout
+		android:id="@+id/category_header"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:layout_marginTop="-10dp"
-		android:background="@null"
-		app:tabGravity="start"
-		app:tabMode="scrollable" />
+		android:orientation="vertical">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:paddingEnd="8dp">
+
+			<com.google.android.material.tabs.TabLayout
+				android:id="@+id/tabs"
+				android:layout_width="0dp"
+				android:layout_weight="1"
+				android:layout_height="wrap_content"
+				app:tabMinWidth="0dp"
+				app:tabPaddingStart="4dp"
+				app:tabPaddingEnd="4dp"
+				app:tabPaddingTop="0dp"
+				app:tabPaddingBottom="0dp"
+				android:background="@null"
+				app:tabGravity="start"
+				app:tabMode="scrollable" />
+
+			<FrameLayout
+				android:id="@+id/filter_toggle"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/filter"
+				android:foreground="?attr/selectableItemBackgroundBorderless"
+				android:visibility="gone">
+
+				<androidx.appcompat.widget.AppCompatImageView
+					android:id="@+id/filter_icon"
+					android:layout_width="36dp"
+					android:layout_height="36dp"
+					android:layout_gravity="center"
+					android:padding="7dp"
+					app:srcCompat="@drawable/ic_filter_menu" />
+
+				<View
+					android:id="@+id/filter_active"
+					android:layout_width="8dp"
+					android:layout_height="8dp"
+					android:layout_gravity="top|end"
+					android:layout_margin="6dp"
+					android:visibility="gone" />
+			</FrameLayout>
+		</LinearLayout>
+
+		<include
+			android:id="@+id/quick_filters"
+			layout="@layout/item_quick_filter"
+			android:visibility="gone" />
+	</LinearLayout>
 
 	<androidx.viewpager2.widget.ViewPager2
 		android:id="@+id/pager"

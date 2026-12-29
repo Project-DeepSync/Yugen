@@ -88,6 +88,9 @@ fun MainTopBar(
 	onSearchClick: (pillBoundsInWindow: AndroidRect) -> Unit,
 	onOverflowClick: (anchorBoundsInWindow: AndroidRect) -> Unit,
 	onSearchPillBoundsChanged: (AndroidRect) -> Unit,
+	profilePhoto: android.graphics.Bitmap?,
+	profileLeft: Boolean,
+	preferencesOpen: Boolean,
 	modifier: Modifier = Modifier,
 ) {
 	val haptic = rememberHapticEffect()
@@ -132,6 +135,7 @@ fun MainTopBar(
 				Spacer(Modifier.width(12.dp))
 			}
 
+			val gear: @Composable () -> Unit = {
 			TopBarIconButton(
 				icon = R.drawable.ic_settings,
 				contentDescription = R.string.settings,
@@ -141,6 +145,36 @@ fun MainTopBar(
 					onSettingsClick()
 				},
 			)
+
+			}
+			val menu: @Composable () -> Unit = {
+			TopBarIconButton(
+				icon = R.drawable.ic_more_horiz,
+				menuImage = { ProfileMenuImage(profilePhoto, if (profileLeft) 0f else 1f, preferencesOpen, Modifier.size(38.dp)) },
+				contentDescription = R.string.more,
+				showBadge = false,
+				onClick = {
+					haptic(HapticEffect.LIGHT_CLICK)
+					val coords = overflowCoordsHolder[0]
+					val bounds = if (coords != null && coords.isAttached) {
+						val pos = coords.positionInWindow()
+						AndroidRect(
+							pos.x.roundToInt(),
+							pos.y.roundToInt(),
+							(pos.x + coords.size.width).roundToInt(),
+							(pos.y + coords.size.height).roundToInt(),
+						)
+					} else {
+						AndroidRect()
+					}
+					onOverflowClick(bounds)
+				},
+				modifier = Modifier.onGloballyPositioned { coords ->
+					overflowCoordsHolder[0] = coords
+				},
+			)
+			}
+			if (profileLeft) menu() else gear()
 
 			Spacer(Modifier.width(iconGap))
 
@@ -181,30 +215,7 @@ fun MainTopBar(
 
 			Spacer(Modifier.width(iconGap))
 
-			TopBarIconButton(
-				icon = R.drawable.ic_more_horiz,
-				contentDescription = R.string.more,
-				showBadge = false,
-				onClick = {
-					haptic(HapticEffect.LIGHT_CLICK)
-					val coords = overflowCoordsHolder[0]
-					val bounds = if (coords != null && coords.isAttached) {
-						val pos = coords.positionInWindow()
-						AndroidRect(
-							pos.x.roundToInt(),
-							pos.y.roundToInt(),
-							(pos.x + coords.size.width).roundToInt(),
-							(pos.y + coords.size.height).roundToInt(),
-						)
-					} else {
-						AndroidRect()
-					}
-					onOverflowClick(bounds)
-				},
-				modifier = Modifier.onGloballyPositioned { coords ->
-					overflowCoordsHolder[0] = coords
-				},
-			)
+			if (profileLeft) gear() else menu()
 		}
 	}
 }
@@ -214,6 +225,7 @@ private fun TopBarIconButton(
 	icon: Int,
 	contentDescription: Int,
 	showBadge: Boolean,
+	menuImage: (@Composable () -> Unit)? = null,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
@@ -241,7 +253,7 @@ private fun TopBarIconButton(
 			),
 		contentAlignment = Alignment.Center,
 	) {
-		Icon(
+		if (menuImage != null) menuImage() else Icon(
 			painter = painterResource(icon),
 			contentDescription = stringResource(contentDescription),
 			tint = iconTint,

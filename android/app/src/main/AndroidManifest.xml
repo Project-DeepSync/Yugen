@@ -44,6 +44,7 @@
 		tools:ignore="AllFilesAccessPolicy,ScopedStorage" />
 
 	<queries>
+		<package android:name="com.discord" />
 		<package android:name="moe.shizuku.privileged.api" />
 		<intent>
 			<action android:name="android.intent.action.VIEW" />
@@ -91,15 +92,362 @@
 			android:name="org.koitharu.kotatsu.main.ui.MainActivity"
 			android:windowSoftInputMode="adjustResize"
 			android:exported="true">
+			<meta-data
+				android:name="android.app.default_searchable"
+				android:value="org.koitharu.kotatsu.search.ui.multi.MultiSearchActivity" />
+		</activity>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultOriginal"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="true" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
 				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
 			</intent-filter>
-			<meta-data
-				android:name="android.app.default_searchable"
-				android:value="org.koitharu.kotatsu.search.ui.multi.MultiSearchActivity" />
-		</activity>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultIris"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/yugen_iris" android:roundIcon="@mipmap/yugen_iris">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultOcean"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/yugen_ocean" android:roundIcon="@mipmap/yugen_ocean">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultJade"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/yugen_jade" android:roundIcon="@mipmap/yugen_jade">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultRose"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/yugen_rose" android:roundIcon="@mipmap/yugen_rose">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultEmber"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/yugen_ember" android:roundIcon="@mipmap/yugen_ember">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultGetsu"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/yugen_getsu" android:roundIcon="@mipmap/yugen_getsu">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DefaultShinYomi"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="@string/app_name" android:icon="@mipmap/yugen_shinyomi" android:roundIcon="@mipmap/yugen_shinyomi">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuOriginal"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuIris"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/yugen_iris" android:roundIcon="@mipmap/yugen_iris">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuOcean"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/yugen_ocean" android:roundIcon="@mipmap/yugen_ocean">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuJade"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/yugen_jade" android:roundIcon="@mipmap/yugen_jade">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuRose"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/yugen_rose" android:roundIcon="@mipmap/yugen_rose">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuEmber"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/yugen_ember" android:roundIcon="@mipmap/yugen_ember">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuGetsu"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/yugen_getsu" android:roundIcon="@mipmap/yugen_getsu">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.GetsuShinYomi"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="Getsu" android:icon="@mipmap/yugen_shinyomi" android:roundIcon="@mipmap/yugen_shinyomi">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncOriginal"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncIris"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/yugen_iris" android:roundIcon="@mipmap/yugen_iris">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncOcean"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/yugen_ocean" android:roundIcon="@mipmap/yugen_ocean">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncJade"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/yugen_jade" android:roundIcon="@mipmap/yugen_jade">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncRose"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/yugen_rose" android:roundIcon="@mipmap/yugen_rose">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncEmber"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/yugen_ember" android:roundIcon="@mipmap/yugen_ember">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncGetsu"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/yugen_getsu" android:roundIcon="@mipmap/yugen_getsu">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.DeepSyncShinYomi"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="DeepSync" android:icon="@mipmap/yugen_shinyomi" android:roundIcon="@mipmap/yugen_shinyomi">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiOriginal"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiIris"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/yugen_iris" android:roundIcon="@mipmap/yugen_iris">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiOcean"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/yugen_ocean" android:roundIcon="@mipmap/yugen_ocean">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiJade"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/yugen_jade" android:roundIcon="@mipmap/yugen_jade">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiRose"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/yugen_rose" android:roundIcon="@mipmap/yugen_rose">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiEmber"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/yugen_ember" android:roundIcon="@mipmap/yugen_ember">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiGetsu"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/yugen_getsu" android:roundIcon="@mipmap/yugen_getsu">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="${applicationId}.launcher.ShinYomiShinYomi"
+			android:targetActivity="org.koitharu.kotatsu.main.ui.MainActivity"
+			android:enabled="false" android:exported="true"
+			android:label="ShinYomi" android:icon="@mipmap/yugen_shinyomi" android:roundIcon="@mipmap/yugen_shinyomi">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
 		<!-- Ends an OAuth sign-in: the browser redirects to db-<app key>://oauth (Dropbox) or msal<client id>://auth (OneDrive). No UI. -->
 		<activity
 			android:name="org.koitharu.kotatsu.sync.ui.SyncAuthRedirectActivity"
@@ -368,10 +716,6 @@
 				<data android:mimeType="image/*" />
 			</intent-filter>
 		</activity>
-		<activity
-			android:name="org.koitharu.kotatsu.scrobbling.discord.ui.DiscordAuthActivity"
-			android:label="@string/discord" />
-
 		<service
 			android:name="androidx.work.impl.foreground.SystemForegroundService"
 			android:foregroundServiceType="dataSync"
@@ -1786,6 +2130,7 @@
 			android:theme="@style/Theme.Kotatsu.Transparent" />
 		<activity
 			android:name="org.koitharu.kotatsu.anime.player.AnimePlayerActivity"
+			android:windowSoftInputMode="adjustResize"
 			android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
 			android:exported="false"
 			android:supportsPictureInPicture="true"

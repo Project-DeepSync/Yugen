@@ -60,7 +60,8 @@ import org.koitharu.kotatsu.core.util.ext.findAppCompatDelegate
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.recyclerView
-import org.koitharu.kotatsu.core.util.ext.setTabsEnabled
+import androidx.core.widget.doAfterTextChanged
+import org.koitharu.kotatsu.core.model.getSummary
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.FragmentExploreBinding
 import org.koitharu.kotatsu.explore.ui.adapter.ExploreAdapter
@@ -113,15 +114,14 @@ class ExploreFragment :
 			callback = this,
 		)
 		val header = binding.header
-		header.textKind.apply {
-			val density = resources.displayMetrics.density
-			val inset = (6 * density).toInt()
-			val pill = org.koitharu.kotatsu.core.ui.widgets.libraryHeaderGradient(context).apply {
-				cornerRadius = density * (if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) 4 else 22)
-				setStroke(density.toInt().coerceAtLeast(1), androidx.core.graphics.ColorUtils.setAlphaComponent(currentTextColor, 46))
+		header.sourceQuery.apply {
+			background = android.graphics.drawable.GradientDrawable().apply {
+				cornerRadius = resources.displayMetrics.density * 24
+				setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(currentTextColor, 18))
 			}
-			background = android.graphics.drawable.InsetDrawable(pill, inset, inset, inset, inset)
 		}
+		header.buttonLanguages.setOnClickListener { showLanguageFilterDialog() }
+		header.buttonLayout.setOnClickListener { appSettings.isSourcesGridMode = !appSettings.isSourcesGridMode }
 		val headerAdapter = ExploreAdapter(
 			this,
 			this,
@@ -149,17 +149,16 @@ class ExploreFragment :
 		binding.pager.updateLayoutParams { height = resources.displayMetrics.heightPixels }
 		// Anime / Manga / Novel is chosen globally from the nav bar's mode button, so Explore has a
 		// single page and no kind tabs.
-		header.tabsKind.visibility = View.GONE
 		// ...but the rail next to "Extensions" names the mode being shown
 		viewModel.modeAndKindFlow.observe(viewLifecycleOwner) { (mode, kind) ->
-			header.textKind.setText(
+			header.textKind.text = getString(
 				when (mode) {
 					// Streaming names the half it is showing: Anime or TV & Movies
 					org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME -> kind.titleRes
 					org.koitharu.kotatsu.home.ui.model.HomeMode.NOVEL -> R.string.ds_mode_novel
 					org.koitharu.kotatsu.home.ui.model.HomeMode.MANGA -> R.string.ds_mode_manga
 				},
-			)
+			) + " · " + getString(R.string.extensions)
 		}
 		setupMetadataTab(binding)
 		actionModeDelegate.addListener(this)
@@ -172,6 +171,8 @@ class ExploreFragment :
 		viewModel.onOpenManga.observeEvent(viewLifecycleOwner, ::onOpenManga)
 		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.pager))
 		viewModel.isGrid.observe(viewLifecycleOwner) { isGrid ->
+			header.buttonLayout.setImageResource(if (isGrid) R.drawable.ic_list else R.drawable.ic_grid)
+			header.buttonLayout.contentDescription = getString(if (isGrid) R.string.list else R.string.grid)
 			pages.forEach { it?.applyLayoutManager(isGrid) }
 		}
 		viewModel.gridColumns.observe(viewLifecycleOwner) { columns ->
@@ -220,7 +221,17 @@ class ExploreFragment :
 		}
 		pages[position] = recyclerView
 		pageAdapters[position] = adapter
-		viewModel.visibleSources.observe(viewLifecycleOwner) { list ->
+		val header = viewBinding?.header ?: return
+		val query = kotlinx.coroutines.flow.MutableStateFlow(header.sourceQuery.text.toString().trim())
+		header.sourceQuery.doAfterTextChanged { query.value = it.toString().trim() }
+		kotlinx.coroutines.flow.combine(viewModel.visibleSources, query) { list, text ->
+			val visible = if (text.isEmpty()) list else list.filterIsInstance<MangaSourceItem>().filter {
+				it.source.getTitle(recyclerView.context).contains(text, true) ||
+					it.source.getSummary(recyclerView.context).orEmpty().contains(text, true)
+			}
+			text to visible
+		}.observe(viewLifecycleOwner) { (text, list) ->
+			header.noMatches.isVisible = text.isNotEmpty() && list.isEmpty()
 			adapter.emit(list)
 			recyclerView.post(::updatePagerHeight)
 		}
@@ -300,6 +311,9 @@ class ExploreFragment :
 			onTrackerLibrary = {
 				org.koitharu.kotatsu.scrobbling.common.ui.SyncLibraryDialog.show(
 					childFragmentManager, viewModel.currentMode == org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME,
+					novel = viewModel.currentMode == org.koitharu.kotatsu.home.ui.model.HomeMode.NOVEL,
+					tv = viewModel.currentMode == org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME &&
+						viewModel.currentKind == org.koitharu.kotatsu.home.ui.model.StreamingKind.TV_MOVIES,
 				)
 			},
 			onOpenExtensionSettings = { router.openExtensionsSettings() },
@@ -443,10 +457,7 @@ class ExploreFragment :
 								},
 								composeRequested = composerTick > 0,
 								onConsumed = { initialCommunityPost = null; feedComposerTick.value = 0 },
-								onDiscover = {
-									selectExploreTab(binding, 1)
-									metaViewModel.selectFeed(org.koitharu.kotatsu.explore.ui.meta.ExploreFeed.DISCOVER)
-								},
+								inMainDock = true,
 							)
 						}
 					}
@@ -488,12 +499,20 @@ class ExploreFragment :
 		}
 		// Keep the Catalogue exactly one screen tall (below the header) whenever the layout changes
 		// (Vertical drags are protected from the outer scroller by TouchOwnerFrameLayout, the Catalogue's host.)
-		binding.exploreHeader.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-			if (metaViewModel.selectedTab.value in 2..3) sizeCatalogue(binding)
+		// Child layout callbacks can run before the scroller and header have their final bounds.
+		// Reconcile after the pass so a stale measurement cannot leave a gap below replies.
+		val resize = Runnable {
+			if (binding.catalogueHost.isAttachedToWindow && binding.catalogueHost.isVisible) sizeCatalogue(binding)
 		}
-		binding.scrollView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-			if (metaViewModel.selectedTab.value in 2..3) sizeCatalogue(binding)
+		val resizeAfterLayout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+			if (binding.catalogueHost.isVisible) {
+				binding.scrollView.removeCallbacks(resize)
+				binding.scrollView.post(resize)
+			}
 		}
+		binding.exploreHeader.addOnLayoutChangeListener(resizeAfterLayout)
+		binding.scrollView.addOnLayoutChangeListener(resizeAfterLayout)
+		binding.catalogueHost.addOnLayoutChangeListener(resizeAfterLayout)
 	}
 
 	/** The Catalogue fills what is left of the screen under the Explore header; it scrolls by itself. */
@@ -506,6 +525,16 @@ class ExploreFragment :
 		// Opening the player (or leaving the app) must silence the preview at once
 		catalogueViewModel.isActive.value = false
 		super.onPause()
+	}
+
+	internal fun showDockDestination(community: Boolean) {
+		val binding = viewBinding ?: return
+		if (community) {
+			selectExploreTab(binding, 3)
+		} else if (metaViewModel.selectedTab.value == 3) {
+			selectExploreTab(binding, 1)
+			metaViewModel.selectFeed(org.koitharu.kotatsu.explore.ui.meta.ExploreFeed.DISCOVER)
+		}
 	}
 
 	internal fun handleExploreReselectedForFeed(): Boolean {
@@ -535,7 +564,8 @@ class ExploreFragment :
 			if (aboveNav > 0) overlap = maxOf(overlap, available - aboveNav)
 		}
 		catalogueBottom.value = overlap
-		if (available > 0 && binding.catalogueHost.layoutParams.height != available) {
+		if (available > 0 && (binding.catalogueHost.layoutParams.height != available ||
+				(binding.catalogueHost.height != available && !binding.catalogueHost.isLayoutRequested))) {
 			binding.catalogueHost.updateLayoutParams { height = available }
 		}
 	}
@@ -636,8 +666,8 @@ class ExploreFragment :
 			} ?: 0
 		}
 		isMeasuringPages = false
-		if (height > 0 && binding.pager.layoutParams.height != height) {
-			binding.pager.updateLayoutParams { this.height = height }
+		if (binding.pager.layoutParams.height != height.coerceAtLeast(1)) {
+			binding.pager.updateLayoutParams { this.height = height.coerceAtLeast(1) }
 		}
 	}
 
@@ -680,12 +710,12 @@ class ExploreFragment :
 
 	override fun onActionModeStarted(mode: ActionMode) {
 		viewBinding?.pager?.isUserInputEnabled = false
-		viewBinding?.header?.tabsKind?.setTabsEnabled(false)
+		viewBinding?.header?.sourceQuery?.isEnabled = false
 	}
 
 	override fun onActionModeFinished(mode: ActionMode) {
 		viewBinding?.pager?.isUserInputEnabled = true
-		viewBinding?.header?.tabsKind?.setTabsEnabled(true)
+		viewBinding?.header?.sourceQuery?.isEnabled = true
 	}
 
 	override fun onListHeaderClick(item: ListHeader, view: View) {

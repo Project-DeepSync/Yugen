@@ -75,6 +75,9 @@ data class SyncLibraryEntry(
 
 	/** The entry to open this title from: the furthest one, but carrying every name the title has. */
 	fun asReadingEntry(): TrackerReadingEntry = leader.copy(
+		rating = leader.rating?.takeIf { it > 0f && it <= 10f }
+			?: entries.values.firstNotNullOfOrNull { entry -> entry.rating?.takeIf { it > 0f && it <= 10f } },
+		releaseStatus = entries.values.firstNotNullOfOrNull { it.releaseStatus?.takeUnless { status -> status.equals("unknown", true) } },
 		adult = entries.values.any { it.adult },
 		terms = entries.values.flatMap { it.terms }.distinct(),
 		title = title,

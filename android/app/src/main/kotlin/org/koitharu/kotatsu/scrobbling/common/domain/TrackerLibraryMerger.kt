@@ -65,21 +65,23 @@ object TrackerLibraryMerger {
 		}
 
 		// 1. The same local manga on two trackers: the strongest evidence there is
-		val byLocal = HashMap<Long, Int>()
+		// A manga adaptation and its source novel often share all names.
+		// Partition both indexes so neither can absorb or sync the other.
+		val byLocal = HashMap<Pair<Boolean, Long>, Int>()
 		for (i in 0 until n) {
 			val e = nodes[i]
 			val local = links[e.service]?.get(e.targetId) ?: continue
-			val first = byLocal[local]
-			if (first == null) byLocal[local] = i else union(first, i)
+			val first = byLocal.putIfAbsent(e.isNovel to local, i)
+			if (first != null) union(first, i)
 		}
 
 		// 2. Primary titles, then 3. every other name
 		fun matchBy(namesOf: (TrackerReadingEntry) -> List<String>) {
-			val index = HashMap<String, Int>()
+			val index = HashMap<Pair<Boolean, String>, Int>()
 			for (i in 0 until n) {
 				for (key in namesOf(nodes[i]).mapNotNull { keyOf(it) }.distinct()) {
-					val other = index[key]
-					if (other == null) index[key] = i else union(other, i)
+					val other = index.putIfAbsent(nodes[i].isNovel to key, i)
+					if (other != null) union(other, i)
 				}
 			}
 		}

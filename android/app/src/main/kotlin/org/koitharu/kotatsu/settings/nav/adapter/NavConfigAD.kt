@@ -32,10 +32,21 @@ fun navConfigAD(
 	binding.imageViewReorder.setOnTouchListener(eventListener)
 
 	bind {
+		val fixed = item.item == NavItem.COMMUNITY
+		binding.imageViewReorder.visibility = if (fixed) View.GONE else View.VISIBLE
+		binding.imageViewRemove.apply {
+			visibility = if (fixed || item.modern && item.item == NavItem.EXPLORE) View.GONE else View.VISIBLE
+			if (item.modern) {
+				setIconResource(R.drawable.ic_grid)
+				iconTint = binding.textViewTitle.textColors
+				contentDescription = context.getString(R.string.replace)
+				tooltipText = contentDescription
+			}
+		}
 		with(binding.textViewTitle) {
-			isEnabled = item.disabledHintResId == 0
+			isEnabled = item.modern || item.disabledHintResId == 0
 			setText(item.item.title)
-			setCompoundDrawablesRelativeWithIntrinsicBounds(item.item.icon, 0, 0, 0)
+			setCompoundDrawablesRelativeWithIntrinsicBounds(if (fixed) R.drawable.ic_yugen_community else item.item.icon, 0, 0, 0)
 		}
 		binding.textViewHint.setTextAndVisible(item.disabledHintResId)
 	}

@@ -77,6 +77,7 @@ private fun collectionFields(anime: Boolean) = """
         siteUrl
         ${if (anime) "chapters: episodes" else "chapters"}
         format
+        status
         averageScore
       }
     }
@@ -476,6 +477,7 @@ class AniListRepository @Inject constructor(
 					coverUrl = media.getJSONObject("coverImage").getStringOrNull("large"),
 					chapter = entry.optInt("progress"),
 					totalChapters = media.optInt("chapters"),
+					releaseStatus = media.getStringOrNull("status"),
 					url = media.getString("siteUrl"),
 					// AniList reports seconds
 					updatedAt = entry.optLong("updatedAt") * 1000L,

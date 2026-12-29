@@ -12,7 +12,7 @@ class HistoryListAdapter(
 	sizeResolver: ItemSizeResolver,
 	titleTapToRead: Boolean = false,
 	onTipClose: ((TipModel) -> Unit)? = null,
-) : MangaListAdapter(listener, sizeResolver, titleTapToRead, onTipClose), FastScroller.SectionIndexer {
+) : MangaListAdapter(listener, sizeResolver, titleTapToRead, onTipClose, libraryFilters = true), FastScroller.SectionIndexer {
 
 	override fun getSectionText(context: Context, position: Int): CharSequence? {
 		return findHeader(position)?.getText(context)

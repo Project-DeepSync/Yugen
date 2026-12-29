@@ -1,9 +1,12 @@
 package org.koitharu.kotatsu.list.ui.adapter
 
 import android.content.res.ColorStateList
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.ShapeDrawable
+import android.graphics.drawable.shapes.RoundRectShape
 import android.view.View
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -18,16 +21,31 @@ internal fun View.styleLibraryRow(title: TextView, detailed: Boolean) {
 	val raised = context.getThemeColor(materialR.attr.colorSurfaceContainer)
 	val foreground = context.getThemeColor(materialR.attr.colorOnSurface)
 	val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-	val panel = GradientDrawable(
-		GradientDrawable.Orientation.LEFT_RIGHT,
-		intArrayOf(ColorUtils.blendARGB(raised, accent, .05f), ColorUtils.blendARGB(surface, raised, .7f)),
-	).apply {
-		cornerRadius = d * when {
-			getsu -> 2f
-			detailed -> 20f
-			else -> 16f
+	val radius = d * when {
+		getsu -> 2f
+		detailed -> 20f
+		else -> 16f
+	}
+	val panel = ShapeDrawable(RoundRectShape(FloatArray(8) { radius }, null, null)).apply {
+		paint.color = raised
+		paint.isAntiAlias = true
+		if (UiPackRuntime.screenGradient) {
+			val rtl = this@styleLibraryRow.layoutDirection == View.LAYOUT_DIRECTION_RTL
+			val base = ColorUtils.blendARGB(surface, raised, .8f)
+			val glow = ColorUtils.blendARGB(raised, accent, .055f)
+			// Dither the small range of dark shades instead of showing vertical colour bands.
+			paint.isDither = true
+			shaderFactory = object : ShapeDrawable.ShaderFactory() {
+				override fun resize(width: Int, height: Int): Shader {
+					val centre = if (rtl) .88f else .12f
+					return RadialGradient(
+						width * centre, height * .5f, (width * .92f).coerceAtLeast(1f),
+						intArrayOf(glow, ColorUtils.blendARGB(glow, base, .72f), base),
+						floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP,
+					)
+				}
+			}
 		}
-		setStroke(d.toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(foreground, 24))
 	}
 	background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 48)), panel, null)
 	if (detailed) {

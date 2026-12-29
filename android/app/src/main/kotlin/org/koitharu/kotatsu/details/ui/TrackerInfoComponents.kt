@@ -91,7 +91,7 @@ private fun TrackerInfoCards(
 				items = info.genres.map { it to it },
 				accent = accent,
 				highlighted = false,
-				onClick = actions.onInfoGenreClick,
+				onClick = { actions.onInfoGenreClick(it, false) },
 			)
 		}
 	}
@@ -102,7 +102,7 @@ private fun TrackerInfoCards(
 				items = info.tags.map { (if (it.rank > 0) "${it.name} ${it.rank}%" else it.name) to it.name },
 				accent = accent,
 				highlighted = true,
-				onClick = actions.onInfoGenreClick,
+				onClick = { actions.onInfoGenreClick(it, true) },
 			)
 		}
 	}

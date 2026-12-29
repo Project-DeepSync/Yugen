@@ -174,6 +174,9 @@ class ReaderActivity :
     private var quickSettingsVisible by mutableStateOf(false)
     private var quickSettingsMode by mutableStateOf(ReaderMode.STANDARD)
     private var mangaUiVisible by mutableStateOf(true)
+    private var pageCapture by mutableStateOf<PageCapture?>(null)
+    private var sectionImage by mutableStateOf<android.graphics.Bitmap?>(null)
+    private var capturing = false
     private var mangaCommentsOpen by mutableStateOf(false)
     private var isMangaReader by mutableStateOf(false)
     private var mangaTarget by mutableStateOf<org.koitharu.kotatsu.community.CommunityTarget?>(null)
@@ -340,6 +343,15 @@ class ReaderActivity :
         novelChrome.onChaptersClick = { router.showChapterPagesSheet() }
         novelChrome.onRotateClick = ::toggleScreenOrientation
         novelChrome.isRotationLocked = { screenOrientationHelper.isLocked }
+        novelChrome.jumpToParagraph = { index ->
+            (readerManager.currentReader as? EpubReaderFragment)?.jumpToParagraph(novelChrome.communityChapter, index) == true
+        }
+        novelChrome.paragraphText = { index ->
+            (readerManager.currentReader as? EpubReaderFragment)?.paragraphText(novelChrome.communityChapter, index).orEmpty()
+        }
+        novelChrome.setParagraphCounts = { chapter, counts ->
+            (readerManager.currentReader as? EpubReaderFragment)?.setParagraphCounts(chapter, counts)
+        }
         novelChrome.onPrevChapter = { (readerManager.currentReader as? EpubReaderFragment)?.skipChapter(-1) }
         novelChrome.onNextChapter = { (readerManager.currentReader as? EpubReaderFragment)?.skipChapter(1) }
         novelChrome.onSeekChapter = { permille -> (readerManager.currentReader as? EpubReaderFragment)?.seekChapterPermille(permille) }
@@ -447,10 +459,23 @@ class ReaderActivity :
                                 }
                             }
                         }
+                        val capture = pageCapture
+                        if (capture != null && !mangaCommentsOpen) {
+                            SectionCapture(capture, close = { pageCapture = null }) { crop ->
+                                sectionImage = crop
+                                mangaCommentsOpen = true
+                            }
+                        }
                         if (mangaCommentsOpen) {
                             org.koitharu.kotatsu.community.CommunityDiscussionSheet(
-                                target = mangaTarget,
-                                onDismiss = { mangaCommentsOpen = false },
+                                target = capture?.target ?: mangaTarget,
+                                passageBlockIndex = capture?.index,
+                                sectionImage = sectionImage,
+                                onDismiss = {
+                                    mangaCommentsOpen = false
+                                    sectionImage = null
+                                    pageCapture = null
+                                },
                             )
                         }
                     }
@@ -611,6 +636,7 @@ class ReaderActivity :
             scrollTimer.onUserInteraction()
         }
         idlingDetector.onUserInteraction()
+        viewModel.presenceWindow.interact()
     }
 
     internal val speechWebtoon get() = readerManager.currentReader is org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonReaderFragment
@@ -654,9 +680,14 @@ class ReaderActivity :
         viewModel.onPause()
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.presenceWindow.start()
+    }
+
     override fun onStop() {
         super.onStop()
-        viewModel.onStop()
+        viewModel.presenceWindow.stop()
     }
 
     override fun onDestroy() {
@@ -677,7 +708,6 @@ class ReaderActivity :
 
     override fun onIdle() {
         viewModel.saveCurrentState(readerManager.currentReader?.getCurrentState())
-        viewModel.onIdle()
     }
 
     override fun onVisibilityChanged(v: View, visibility: Int) {
@@ -767,8 +797,43 @@ class ReaderActivity :
         }
     }
 
+    private fun captureSection(): Boolean {
+        val state = viewModel.uiState.value ?: return false
+        val target = mangaTarget ?: return false
+        val page = readerManager.currentReader?.view ?: return false
+        if (capturing || pageCapture != null || mangaCommentsOpen || state.isEpub || state.isPeek ||
+            state.incognito || settings.inPrivateSpace || state.currentPage !in 0 until state.totalPages ||
+            window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0) return false
+        val bounds = android.graphics.Rect()
+        if (!page.getGlobalVisibleRect(bounds) || bounds.width() < 64 || bounds.height() < 64) return false
+        val scale = minOf(1f, 2048f / maxOf(bounds.width(), bounds.height()))
+        val bitmap = android.graphics.Bitmap.createBitmap((bounds.width() * scale).toInt(),
+            (bounds.height() * scale).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+        capturing = true
+        try {
+            android.view.PixelCopy.request(window, bounds, bitmap, { result ->
+                capturing = false
+                if (isDestroyed || isFinishing || !isReaderResumed() || target != mangaTarget ||
+                    settings.inPrivateSpace || viewModel.uiState.value?.currentPage != state.currentPage) {
+                    bitmap.recycle()
+                } else if (result == android.view.PixelCopy.SUCCESS) {
+                    pageCapture = PageCapture(target, state.currentPage, bitmap)
+                } else {
+                    bitmap.recycle()
+                    android.widget.Toast.makeText(this, "Could not capture this page", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }, android.os.Handler(mainLooper))
+        } catch (_: IllegalArgumentException) {
+            capturing = false
+            bitmap.recycle()
+            return false
+        }
+        return true
+    }
+
     override fun onGridLongTouch(area: TapGridArea): Boolean {
-        val handled = !readerManager.isEpub && isReaderResumed() && controlDelegate.onGridLongTouch(area)
+        val handled = !readerManager.isEpub && isReaderResumed() &&
+            if (settings.isReaderLongPressEnabled) controlDelegate.onGridLongTouch(area) else captureSection()
         // The finger is still down when the long-press action fires (e.g. the config sheet opens),
         // and the ongoing gesture keeps feeding the pager underneath — any drift after the
         // long-press scrolls the page abruptly. Cancel the rest of this gesture for the content.
@@ -789,7 +854,8 @@ class ReaderActivity :
             (quickSettingsVisible && quickSettingsOverlay?.hasGlobalPoint(rawX, rawY) == true) ||
             mangaCommentsOpen ||
             (isMangaReader && mangaUiVisible && commentsFabBounds?.contains(androidx.compose.ui.geometry.Offset(rawX.toFloat(), rawY.toFloat())) == true) ||
-            novelChrome.isOnChrome(rawX, rawY)
+            novelChrome.isOnChrome(rawX, rawY) ||
+            (readerManager.currentReader as? EpubReaderFragment)?.hitsParagraphMarker(rawX, rawY) == true
         ) {
             false
         } else {
@@ -1291,6 +1357,7 @@ class ReaderActivity :
             chapterTitle = uiState.getChapterTitle(resources),
             chapterNumber = uiState.chapterNumber.toFloat(),
         )
+        novelChrome.showableChapter = !uiState.incognito && !uiState.isPeek && manga?.isLocal == false
         novelChrome.communityBook = if (uiState.incognito) "" else manga?.publicUrl.orEmpty()
         novelChrome.communityChapter = if (uiState.incognito) "" else uiState.chapter.url
         novelChrome.communitySource = manga?.source?.name.orEmpty()

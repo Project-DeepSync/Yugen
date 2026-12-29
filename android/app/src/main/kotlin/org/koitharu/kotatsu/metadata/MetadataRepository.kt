@@ -55,7 +55,18 @@ data class DiscoverFilters(
 	/** WINTER, SPRING, SUMMER or FALL; anime on AniList only. */
 	val season: String? = null,
 	val hideAdult: Boolean = true,
+	/** Explicit chip type from Details takes precedence over the Discover alias table. */
+	val isTrackerTag: Boolean? = null,
 ) {
+	internal val aniListGenres: Set<String>
+		get() = include.filterNot { isTrackerTag ?: (DiscoverTags.find(it) != null) }.toSet()
+	internal val aniListTags: Set<String>
+		get() = when (isTrackerTag) {
+			true -> include
+			false -> emptySet()
+			null -> include.mapNotNull { DiscoverTags.find(it)?.anilist }.toSet()
+		}
+
 	/** A non-default sort counts too: picking only "Trending" in the sheet must show a result list. */
 	val isActive: Boolean
 		get() = query.isNotBlank() || include.isNotEmpty() || exclude.isNotEmpty() || status != null ||
@@ -113,6 +124,17 @@ class MetadataRepository @Inject constructor(
 	private val aniList get() = aniListLazy.get()
 	private val mal get() = malLazy.get()
 	private val mangaBaka get() = mangaBakaLazy.get()
+	private data class TvSnapshot(val sort: DiscoverSort, val time: Long, val titles: List<MetadataTitle>)
+	@Volatile private var tvSnapshot: TvSnapshot? = null
+
+	private suspend fun tvTitles(sort: DiscoverSort): List<MetadataTitle> {
+		val now = android.os.SystemClock.elapsedRealtime()
+		tvSnapshot?.takeIf { it.sort == sort && now - it.time < 300_000L }?.let { return it.titles }
+		val titles = simkl.metaList(sort.list.name, true, true, 200)
+		if (titles.isNotEmpty()) tvSnapshot = TvSnapshot(sort, now, titles)
+		return titles
+	}
+
 	private val simkl get() = simklLazy.get()
 
 	private val matches = ConcurrentHashMap<String, MetadataTitle>()
@@ -220,14 +242,13 @@ class MetadataRepository @Inject constructor(
 		if (anime && tv && provider != HomeMetadata.SIMKL) return MetadataPage(emptyList(), false)
 		return when (provider) {
 			HomeMetadata.SOURCES -> MetadataPage(emptyList(), false)
-			// Simkl's lists are one page each; genre, year and format filters are applied to what it returns
-			HomeMetadata.SIMKL -> if (page > 1) {
-				MetadataPage(emptyList(), false)
-			} else {
-				MetadataPage(
-					simkl.metaList(filters.sort.list.name, tv, anime, perPage * 2, search = query).filterLocally(filters).take(perPage),
-					false,
-				)
+			// Simkl returns a ranked snapshot. Filter before slicing so later matches remain reachable.
+			HomeMetadata.SIMKL -> {
+				val titles = if (tv && query == null) tvTitles(filters.sort)
+					else simkl.metaList(filters.sort.list.name, tv, anime, if (tv) 100 else perPage * 2, search = query)
+				val matches = titles.filterNot { filters.hideAdult && it.isAdult }.filterLocally(filters)
+				val offset = (page - 1) * perPage
+				MetadataPage(matches.drop(offset).take(perPage), offset + perPage < matches.size)
 			}
 			HomeMetadata.ANILIST -> aniList.discover(
 				page = page,
@@ -235,9 +256,9 @@ class MetadataRepository @Inject constructor(
 				novel = novel,
 				anime = anime,
 				sort = filters.sort.anilist,
-				include = filters.include.filterNot { DiscoverTags.find(it) != null }.toSet(),
+				include = filters.aniListGenres,
 				exclude = filters.exclude.filterNot { DiscoverTags.find(it) != null }.toSet(),
-				includeTags = filters.include.mapNotNull { DiscoverTags.find(it)?.anilist }.toSet(),
+				includeTags = filters.aniListTags,
 				excludeTags = filters.exclude.mapNotNull { DiscoverTags.find(it)?.anilist }.toSet(),
 				status = filters.status,
 				format = when (filters.format) {
@@ -432,12 +453,12 @@ class MetadataRepository @Inject constructor(
 	}
 
 	/** The tracker page of a title opened from a source, or null when the tracker does not know it. */
-	suspend fun infoFor(manga: Manga): MetadataInfo? {
+	suspend fun infoFor(manga: Manga): Pair<HomeMetadata, MetadataInfo>? {
 		val match = matchFor(manga) ?: return null
 		val provider = keysByManga[manga.id]?.substringBefore(':')
 			?.let { name -> runCatching { HomeMetadata.valueOf(name) }.getOrNull() }
 			?: return null
-		return info(provider, match)
+		return provider to info(provider, match)
 	}
 
 	/** The link key of the tracker title a details screen matched for [mangaId], once it has looked it up. */

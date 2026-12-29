@@ -1,6 +1,9 @@
 package org.koitharu.kotatsu.favourites.ui.list
 
 import android.os.Bundle
+import androidx.lifecycle.Lifecycle
+import org.koitharu.kotatsu.core.util.ext.observe
+import org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerFragment
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -33,6 +36,9 @@ class FavouritesListFragment : MangaListFragment() {
 	override fun onViewBindingCreated(binding: FragmentListBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
 		binding.recyclerView.isVP2BugWorkaroundEnabled = true
+		viewModel.filterRow.observe(viewLifecycleOwner, Lifecycle.State.RESUMED) { row ->
+			(parentFragment as? FavouritesContainerFragment)?.bindFilters(this, row)
+		}
 	}
 
 	override fun onCreateAdapter() = MangaListAdapter(

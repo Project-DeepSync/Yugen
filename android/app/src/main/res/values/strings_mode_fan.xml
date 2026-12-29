@@ -3,4 +3,6 @@
 	<string name="ds_mode_open_details">Open details</string>
 	<string name="ds_mode_fan_hint">Release to select · Hold %1$ss for Details</string>
 	<string name="ds_mode_cycle">Switch mode: %1$s</string>
+	<string name="dock_pick_mode">Tap a mode to switch</string>
+	<string name="dock_release_mode">Release to switch modes</string>
 </resources>

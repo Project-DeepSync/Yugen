@@ -10,24 +10,21 @@ import java.io.File
 class ExploreSourceKindSelectorTest {
 
 	@Test
-	fun `source kind selector fills the header gap with two equal tabs`() {
+	fun `global mode label replaces the redundant source tabs`() {
 		val layout = layout("layout_explore_header.xml")
-
-		assertTrue(layout.contains("""android:id="@+id/tabs_kind""""))
-		assertTrue(layout.contains("""android:layout_width="0dp""""))
-		assertTrue(layout.contains("""android:layout_weight="1""""))
-		assertTrue(layout.contains("""app:tabGravity="fill""""))
-		assertTrue(layout.contains("""app:tabMode="fixed""""))
-		assertFalse(layout.contains("ChipGroup"))
-		assertFalse(layout.contains("chip_kind_manga"))
-		assertFalse(layout.contains("chip_kind_novel"))
+		assertTrue(layout.contains("@+id/text_kind"))
+		assertFalse(layout.contains("@+id/tabs_kind"))
 	}
 
 	@Test
-	fun `source kind selector has no tap highlight`() {
+	fun `source search is single line beside the language filter`() {
 		val layout = layout("layout_explore_header.xml")
-
-		assertTrue(layout.contains("""app:tabRippleColor="@null""""))
+		val field = layout.substringAfter("<EditText").substringBefore("/>")
+		assertTrue(field.contains("@+id/source_query"))
+		assertTrue(field.contains("""android:singleLine="true""""))
+		assertTrue(field.contains("""android:layout_weight="1""""))
+		assertTrue(layout.contains("@+id/button_languages"))
+		assertTrue(layout.contains("@+id/no_matches"))
 	}
 
 	@Test
@@ -38,12 +35,12 @@ class ExploreSourceKindSelectorTest {
 	}
 
 	@Test
-	fun `manage action uses text and balanced header slots`() {
+	fun `manage action uses text and a separate layout switch`() {
 		val layout = layout("layout_explore_header.xml")
 
 		assertTrue(layout.contains("""android:text="@string/manage""""))
 		assertFalse(layout.contains("""app:icon="@drawable/ic_extension_manage""""))
-		assertEquals(2, Regex("""android:layout_width="@dimen/explore_header_side_width"""").findAll(layout).count())
+		assertTrue(layout.contains("@+id/button_layout"))
 	}
 
 	private fun layout(name: String): String {

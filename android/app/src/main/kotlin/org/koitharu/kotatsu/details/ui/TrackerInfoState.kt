@@ -11,5 +11,5 @@ sealed interface TrackerInfoState {
 	/** The tracker is being asked; the cards show placeholders. */
 	data object Loading : TrackerInfoState
 
-	data class Loaded(val info: MetadataInfo) : TrackerInfoState
+	data class Loaded(val info: MetadataInfo, val provider: org.koitharu.kotatsu.home.ui.model.HomeMetadata, val mode: org.koitharu.kotatsu.home.ui.model.HomeMode) : TrackerInfoState
 }

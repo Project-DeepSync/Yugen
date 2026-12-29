@@ -3,7 +3,6 @@ package org.koitharu.kotatsu.home.ui.model
 import androidx.annotation.Keep
 import androidx.annotation.StringRes
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 
 /** Which kind of title Home shows. Switched by the floating toggle. */
 @Keep
@@ -57,11 +56,11 @@ enum class HomeBannerStyle(@StringRes val titleRes: Int, @StringRes val descRes:
 enum class HomeCarousel(val key: String, @StringRes val titleRes: Int, @StringRes val descRes: Int) {
 	BANNER("banner", R.string.ds_carousel_banner, R.string.ds_carousel_banner_desc),
 	UPDATES("updates", R.string.ds_carousel_updates, R.string.ds_carousel_updates_desc),
-	SYNC("sync", R.string.ds_carousel_sync, R.string.ds_carousel_sync_desc),
-	ANILIST("anilist", R.string.ds_carousel_anilist, R.string.ds_carousel_tracker_desc),
-	MAL("mal", R.string.ds_carousel_mal, R.string.ds_carousel_tracker_desc),
-	MANGABAKA("mangabaka", R.string.ds_carousel_mangabaka, R.string.ds_carousel_tracker_desc),
-	SIMKL("simkl", R.string.ds_carousel_simkl, R.string.ds_carousel_tracker_desc),
+	MANGA_LIST("tracker_manga", R.string.tracker_manga_list, R.string.tracker_list_desc),
+	NOVEL_LIST("tracker_novel", R.string.tracker_novel_list, R.string.tracker_list_desc),
+	ANIME_LIST("tracker_anime", R.string.tracker_anime_list, R.string.tracker_list_desc),
+	SHOWS_LIST("tracker_shows", R.string.tracker_shows_list, R.string.tracker_list_desc),
+	MOVIES_LIST("tracker_movies", R.string.tracker_movies_list, R.string.tracker_list_desc),
 	LOCAL("local", R.string.ds_carousel_local, R.string.ds_carousel_local_desc),
 	RECENT("recent", R.string.ds_carousel_recent, R.string.ds_carousel_recent_desc),
 	TRENDING("trending", R.string.ds_carousel_trending, R.string.ds_carousel_trending_desc),
@@ -76,11 +75,7 @@ enum class HomeCarousel(val key: String, @StringRes val titleRes: Int, @StringRe
 		/** The switch that governs the Home row with this id, or null for a row that has none. */
 		fun forRowId(id: String): HomeCarousel? = when {
 			id == "updates" -> UPDATES
-			id == "tracker_sync" -> SYNC
-			id == "tracker_${ScrobblerService.ANILIST.id}" -> ANILIST
-			id == "tracker_${ScrobblerService.MAL.id}" -> MAL
-			id == "tracker_${ScrobblerService.MANGABAKA.id}" -> MANGABAKA
-			id == "tracker_${ScrobblerService.SIMKL.id}" -> SIMKL
+			id.startsWith("tracker_") -> entries.firstOrNull { it.key == id }
 			id == "local" -> LOCAL
 			id == "recent" -> RECENT
 			id == "trending" -> TRENDING

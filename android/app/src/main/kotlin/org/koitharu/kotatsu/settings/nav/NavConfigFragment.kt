@@ -98,14 +98,16 @@ class NavConfigFragment : BaseFragment<FragmentSettingsSourcesBinding>(), Recycl
 		super.onDestroyView()
 	}
 
-	override fun onClick(v: View) {
+	override fun onClick(v: View) = pickSection(v, null)
+
+	private fun pickSection(v: View, old: NavItem?) {
 		var dialog: DialogInterface? = null
 		val listener = OnListItemClickListener<NavItem> { item, _ ->
-			viewModel.addItem(item)
+			if (old == null) viewModel.addItem(item) else viewModel.replaceItem(old, item)
 			dialog?.dismiss()
 		}
 		dialog = buildAlertDialog(v.context) {
-			setTitle(R.string.add)
+			setTitle(if (old == null) R.string.add else R.string.replace)
 			setCancelable(true)
 			setRecyclerViewList(viewModel.availableItems, navAvailableAD(listener))
 			setNegativeButton(android.R.string.cancel, null)
@@ -113,7 +115,7 @@ class NavConfigFragment : BaseFragment<FragmentSettingsSourcesBinding>(), Recycl
 	}
 
 	override fun onItemClick(item: NavItem, view: View) {
-		viewModel.removeItem(item)
+		if (viewModel.modern) pickSection(view, item) else viewModel.removeItem(item)
 	}
 
 	override fun onItemLongClick(item: NavItem, view: View): Boolean {

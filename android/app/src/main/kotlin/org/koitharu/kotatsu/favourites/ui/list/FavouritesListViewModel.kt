@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -117,6 +118,15 @@ class FavouritesListViewModel @Inject constructor(
 		emit(listOf(it.toErrorState(canRetry = false)))
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, listOf(LoadingState))
 
+	// Only the resumed category collects this. Re-evaluate the source picker when
+	// the category contents change, even while its controls are collapsed.
+	val filterRow = combine(
+		quickFilter.appliedOptions.combineWithSettings(),
+		content,
+		settings.observeAsFlow(AppSettings.KEY_QUICK_FILTER) { isQuickFilterEnabled },
+	) { filters, _, enabled -> if (enabled) quickFilter.filterItem(filters) else null }
+		.distinctUntilChanged().flowOn(Dispatchers.Default)
+
 	override fun onRefresh() {
 		refreshTrigger.value = Any()
 	}
@@ -179,14 +189,13 @@ class FavouritesListViewModel @Inject constructor(
 			return if (filters.isEmpty()) {
 				listOf(getEmptyState(hasFilters = false))
 			} else {
-				listOfNotNull(quickFilter.filterItem(filters), getEmptyState(hasFilters = true))
+				listOf(getEmptyState(hasFilters = true))
 			}
 		}
 		val result = ArrayList<ListModel>(size + 2)
 		if (isScalingTipVisible) {
 			result += uiScalingTip
 		}
-		quickFilter.filterItem(filters)?.let(result::add)
 		mangaListMapper.toListModelList(result, this, mode, MangaListMapper.NO_FAVORITE)
 		if (pinned.isNotEmpty()) {
 			val pinnedSet = pinned.toSet()

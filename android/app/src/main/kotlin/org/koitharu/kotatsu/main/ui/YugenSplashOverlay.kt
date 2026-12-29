@@ -27,14 +27,14 @@ object YugenSplashOverlay {
 	private const val HOLD_MS = 650L
 	private const val FADE_OUT_MS = 240L
 
-	fun show(activity: Activity) {
+	internal fun show(activity: Activity, identity: org.koitharu.kotatsu.settings.SplashIdentity) {
 		val decor = activity.window.decorView as? ViewGroup ?: return
 		val res = activity.resources
 		val density = res.displayMetrics.density
 		fun dp(v: Float) = (v * density).toInt()
 
 		val logo = ImageView(activity).apply {
-			setImageResource(R.drawable.ic_yugen_logo)
+			if (identity.custom != null) setImageBitmap(identity.custom) else setImageDrawable(identity.drawable(activity))
 			contentDescription = null
 			scaleType = ImageView.ScaleType.FIT_CENTER
 			layoutParams = LinearLayout.LayoutParams(dp(132f), dp(118f))
@@ -42,7 +42,7 @@ object YugenSplashOverlay {
 			scaleX = 0.35f
 			scaleY = 0.35f
 		}
-		val wordmark = ImageView(activity).apply {
+		val wordmark: View = if (identity.name == "Yugen") ImageView(activity).apply {
 			setImageResource(R.drawable.ic_yugen_wordmark)
 			contentDescription = null
 			scaleType = ImageView.ScaleType.FIT_CENTER
@@ -52,7 +52,22 @@ object YugenSplashOverlay {
 			scaleY = 0.7f
 			translationY = dp(14f).toFloat()
 		}
+		else android.widget.TextView(activity).apply {
+			text = identity.name.uppercase()
+			gravity = Gravity.CENTER
+			setTextColor(android.graphics.Color.WHITE)
+			letterSpacing = .12f
+			setTypeface(typeface, android.graphics.Typeface.BOLD)
+			setSingleLine()
+			setAutoSizeTextTypeUniformWithConfiguration(10, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+			layoutParams = LinearLayout.LayoutParams(dp(280f), dp(42f)).apply { topMargin = dp(18f) }
+			alpha = 0f
+			scaleX = .7f
+			scaleY = .7f
+			translationY = dp(14f).toFloat()
+		}
 		val column = LinearLayout(activity).apply {
+			clipChildren = false
 			orientation = LinearLayout.VERTICAL
 			gravity = Gravity.CENTER_HORIZONTAL
 			addView(logo)

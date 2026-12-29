@@ -302,10 +302,20 @@ class CommunityClient(
 		return JSONObject(request("threads/$threadId/comments", "POST", payload, postKey))
 	}
 
-	internal fun uploadImage(image: UploadImage): String {
+	internal fun messageImage(path: String): ByteArray {
+		require(path.matches(Regex("/api/message-media/dm_[a-zA-Z0-9_-]+")))
+		val request = Request.Builder().url(server.trimEnd('/') + path)
+			.header("Authorization", "Bearer $token").build()
+		return client.newCall(request).execute().use { response ->
+			check(response.isSuccessful)
+			response.body.bytes()
+		}
+	}
+
+	internal fun uploadImage(image: UploadImage, direct: Boolean = false): String {
 		val (bytes, mimeType) = image
 		val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-		val res = JSONObject(request("media/upload", "POST", JSONObject().put("dataBase64", b64).put("mimeType", mimeType)))
+		val res = JSONObject(request(if (direct) "message-media/upload" else "media/upload", "POST", JSONObject().put("dataBase64", b64).put("mimeType", mimeType)))
 		return res.getString("url")
 	}
 
@@ -370,6 +380,7 @@ class CommunityClient(
 		workKey: String,
 		template: String,
 		backdrop: String,
+		blurRadius: Float,
 		fontFamily: String,
 		textAlign: String,
 		italic: Boolean,
@@ -389,6 +400,7 @@ class CommunityClient(
 			.put("workKey", workKey)
 			.put("template", template)
 			.put("backdrop", backdrop)
+			.put("blurRadius", blurRadius.toDouble())
 			.put("fontFamily", fontFamily)
 			.put("textAlign", textAlign)
 			.put("italic", italic)

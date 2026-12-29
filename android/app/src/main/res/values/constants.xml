@@ -14,8 +14,7 @@
 	<string name="simkl_clientId" translatable="false">78084c0f09bc5cfefd51c0f54335dcfd69ddda17f9a3c020cef8e71c0ad2e1bd</string>
 	<string name="mal_clientId" translatable="false">6cd8e6349e9a36bc1fc1ab97703c9fd1</string>
 	<string name="mangabaka_clientId" translatable="false">fYKQAWhMFjYnXOKiIcrPKIZKQMjhAdBJ</string>
-	<string name="discord_app_id" translatable="false">1444242650067894303</string>
-	<string name="app_icon_url" translatable="false">https://raw.githubusercontent.com/HuzaifaKhalid1311/DropSauce/main/assets/icon.png</string>
+	<string name="app_icon_url" translatable="false">https://raw.githubusercontent.com/Project-DeepSync/Yugen/main/android/assets/app-icon.png</string>
 	<string-array name="values_theme" translatable="false">
 		<item>-1</item>
 		<item>1</item>

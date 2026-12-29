@@ -13,6 +13,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -26,6 +32,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
@@ -105,7 +113,7 @@ internal fun CommunityHome(
 	initialPost: JSONObject? = null,
 	composeRequested: Boolean = false,
 	onConsumed: () -> Unit = {},
-	onDiscover: (() -> Unit)? = null,
+	inMainDock: Boolean = false,
 	onThreadChanged: (Boolean) -> Unit = {},
 ) {
 	val context = LocalContext.current
@@ -144,7 +152,9 @@ internal fun CommunityHome(
 		ready = true
 		authMessage = if (saved == null) "Sign in under Settings → Community profile." else "Checking Community account…"
 		if (saved != null) try {
-			myId = CommunityPrefs.verify(saved)
+			myId = if (CommunityPrefs.isLocalPreview(context) && saved.provider == "local test") {
+				CommunityPrefs.verify(CommunityPrefs.localTester(context))
+			} else CommunityPrefs.verify(saved)
 			authMessage = ""
 		} catch (e: kotlinx.coroutines.CancellationException) {
 			throw e
@@ -159,7 +169,11 @@ internal fun CommunityHome(
 		}
 	}
 
-	var filter by remember { mutableStateOf("all") }
+	val categories = listOf("all", "posts", "chapters", "reviews", "saved")
+	var hidden by org.koitharu.kotatsu.settings.compose.rememberStringSetPref("community_hidden_filters", emptySet())
+	val visible = categories.filterNot { it in hidden }.ifEmpty { categories }
+	var filter by remember { mutableStateOf(visible.first()) }
+	LaunchedEffect(visible) { if (filter !in visible) filter = visible.first() }
 	var sort by remember { mutableStateOf("hot") }
 	var sortOpen by remember { mutableStateOf(false) }
 	var screen by remember { mutableStateOf("feed") }
@@ -210,7 +224,7 @@ internal fun CommunityHome(
 		// Ends the pull-to-refresh spinner whether the request succeeded or failed.
 		load(0).invokeOnCompletion { refreshing = false }
 	}
-	LaunchedEffect(myId, reload) {
+	LaunchedEffect(myId, reload, resume) {
 		if (header != null && myId > 0L) api("forum/notifications", "GET", null) {
 			header?.unread = it.optJSONArray("items").objects().count { n -> !n.isNull("seen") && n.optInt("seen") == 0 }
 		}
@@ -223,11 +237,7 @@ internal fun CommunityHome(
 	DisposableEffect(header) {
 		header?.alerts = {
 			if (myId == 0L) showSignIn = true
-			else {
-				open = null
-				screen = "alerts"
-				header?.unread = 0
-			}
+			else openProfile(context,page="Notifications")
 		}
 		onDispose {
 			header?.alerts = {}
@@ -260,17 +270,35 @@ internal fun CommunityHome(
 		(bars?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0).toDp()
 	}
 	val dockPadding = when {
-		focused -> safeBottom + 10.dp
 		searchQuery != null -> safeBottom + 8.dp
-		onDiscover == null -> 96.dp
+		!inMainDock -> 96.dp
 		else -> bottom
 	}
-	if (onDiscover != null) BackHandler(enabled = screen == "feed" && open == null, onBack = onDiscover)
 
-	val behindDock = onDiscover != null && open == null && (screen == "feed" || screen == "social") && searchQuery == null
+	val behindDock = inMainDock && open == null && (screen == "feed" || screen == "social") && searchQuery == null
+	if (behindDock) org.koitharu.kotatsu.core.ui.widgets.ObserveContinueScroll(feedState)
+	// Compose lazy scrolling does not reliably dispatch Android View scroll callbacks.
+	// Refresh the glass from the new layout, including posts resized by incoming media.
+	if (behindDock && org.koitharu.kotatsu.core.prefs.UiPackRuntime.liveDockGlass) {
+		LaunchedEffect(root, feedState) {
+			val dock = root.rootView.findViewById<ViewGroup>(R.id.bottomNav) ?: return@LaunchedEffect
+			snapshotFlow { feedState.layoutInfo }.collect {
+				if (root.isShown && dock.isShown) {
+					org.koitharu.kotatsu.main.ui.nav.refreshDockGlass(dock, false)
+				}
+			}
+		}
+	}
 	val viewportBottom = if (behindDock) 0.dp else dockPadding
 	// Reserve the larger obstruction once. The keyboard covers the floating dock.
-	Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).union(WindowInsets(bottom = viewportBottom)))) {
+	// The host can still deliver dock-height navigation insets during the hide animation.
+	// Replies use only the real system bar from the window root and the keyboard.
+	val viewportInsets = when {
+		behindDock -> WindowInsets.ime
+		focused -> WindowInsets.ime.union(WindowInsets(bottom = safeBottom + 10.dp))
+		else -> WindowInsets.ime.union(WindowInsets.navigationBars).union(WindowInsets(bottom = viewportBottom))
+	}
+	Box(Modifier.fillMaxSize().windowInsetsPadding(viewportInsets)) {
 		AnimatedContent(
 			targetState = open,
 			transitionSpec = {
@@ -290,57 +318,83 @@ internal fun CommunityHome(
 				when {
 					item != null -> Thread(item, myId, api, showBack = header == null, authMessage = authMessage, onBack = back)
 					screen == "new" || screen == "poll" -> Composer(api, back, screen == "poll", header == null)
-					screen == "alerts" -> Alerts(api, back) { open = it }
 					else -> {
-						if (query == null) LazyRow(
-							state = filterState,
-							modifier = Modifier.fillMaxWidth(),
-							contentPadding = PaddingValues(horizontal = 14.dp),
-							horizontalArrangement = Arrangement.spacedBy(6.dp),
+						if (query == null) Row(
+							Modifier.fillMaxWidth().padding(end = 8.dp),
 							verticalAlignment = Alignment.CenterVertically,
 						) {
-							item {
-								Box {
-									Surface(
-										onClick = { sortOpen = true }, shape = CircleShape,
-										color = MaterialTheme.colorScheme.surfaceContainerHigh,
-										modifier = Modifier.size(34.dp),
-									) {
-										Icon(painterResource(R.drawable.ic_filter_funnel), "Sort by $sort", Modifier.padding(9.dp))
+							LazyRow(
+								state = filterState,
+								modifier = Modifier.weight(1f),
+								contentPadding = PaddingValues(horizontal = 14.dp),
+								horizontalArrangement = Arrangement.spacedBy(6.dp),
+								verticalAlignment = Alignment.CenterVertically,
+							) {
+								items(visible) { category ->
+									val selected = filter == category
+									val colors = MaterialTheme.colorScheme
+									val fill by androidx.compose.animation.animateColorAsState(
+										if (selected) colors.primary else Color.Transparent, label = "Filter fill")
+									val ink by androidx.compose.animation.animateColorAsState(
+										if (selected) colors.onPrimary else colors.onSurfaceVariant, label = "Filter text")
+									Box(Modifier.height(46.dp).clip(CircleShape).clickable { filter = category },
+										contentAlignment = Alignment.Center) {
+										Text(if (category == "chapters") mode.discussionFilter else category.replaceFirstChar(Char::uppercase),
+											modifier = Modifier.background(fill, CircleShape).padding(horizontal = 15.dp, vertical = 8.dp),
+											color = ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
 									}
-									DropdownMenu(sortOpen, { sortOpen = false }) {
-										listOf("hot", "new", "top").forEach { option ->
-											DropdownMenuItem(
-												text = { Text(option.replaceFirstChar(Char::uppercase)) },
-												leadingIcon = { RadioButton(selected = sort == option, onClick = null) },
-												onClick = { sort = option; sortOpen = false },
-											)
+								}
+							}
+							Box {
+								val colors = MaterialTheme.colorScheme
+								IconButton(onClick = { sortOpen = true }, modifier = Modifier.size(48.dp)) {
+									Icon(painterResource(R.drawable.ic_filter_menu), "Sort by $sort",
+										Modifier.size(22.dp), tint = if (sortOpen) colors.primary else colors.onSurface)
+								}
+								DropdownMenu(
+									expanded = sortOpen, onDismissRequest = { sortOpen = false },
+									modifier = Modifier.width(206.dp), shape = RoundedCornerShape(24.dp),
+									containerColor = colors.surfaceContainerHigh, shadowElevation = 8.dp,
+									border = BorderStroke(1.dp, colors.onSurface.copy(.10f)),
+								) {
+									Text("SORT POSTS", Modifier.padding(start = 22.dp, top = 9.dp, bottom = 6.dp),
+										color = colors.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 1.2.sp,
+										fontWeight = FontWeight.Bold)
+									for ((option, icon) in listOf("hot" to R.drawable.ic_local_fire,
+										"new" to R.drawable.ic_sort_latest, "top" to R.drawable.ic_trophy)) {
+										val active = sort == option
+										val ink = if (active) colors.primary else colors.onSurface
+										Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
+											.background(if (active) ink.copy(.13f) else Color.Transparent)
+											.clickable { sort = option; sortOpen = false }.semantics { selected = active }
+											.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+											verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+											Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink)
+											Text(option.replaceFirstChar(Char::uppercase), Modifier.weight(1f), color = ink,
+												fontSize = 14.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+											if (active) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = ink)
 										}
 									}
+									HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+									Text("VISIBLE FILTERS", Modifier.padding(start = 22.dp, top = 6.dp, bottom = 6.dp),
+										color = colors.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+									for (key in categories) {
+										val shown = key in visible
+										DropdownMenuItem(
+											text = { Text(if (key == "chapters") mode.discussionFilter else key.replaceFirstChar(Char::uppercase)) },
+											enabled = !shown || visible.size > 1,
+											trailingIcon = { Checkbox(checked = shown, onCheckedChange = null) },
+											onClick = {
+												val nextVisible = if (shown) visible - key else visible + key
+												hidden = (categories - nextVisible.toSet()).toSet()
+												if (filter !in nextVisible) filter = nextVisible.first()
+											},
+										)
+									}
 								}
-							}
-							items(listOf("all", "posts", "chapters", "reviews", "saved")) { category ->
-								val icon = when (category) {
-									"posts" -> R.drawable.ic_feed_normal
-									"chapters" -> R.drawable.ic_novel_comments
-									"reviews" -> R.drawable.ic_star_rate
-									"saved" -> R.drawable.ic_bookmark
-									else -> R.drawable.ic_grid_outline
-								}
-								FilterChip(
-									selected = filter == category, onClick = { filter = category },
-									label = { Text(if (category == "chapters") mode.discussionFilter else category.replaceFirstChar(Char::uppercase)) },
-									leadingIcon = { Icon(painterResource(icon), null, Modifier.size(16.dp)) },
-									shape = CircleShape, border = null,
-									colors = FilterChipDefaults.filterChipColors(
-										containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-										selectedContainerColor = MaterialTheme.colorScheme.primary,
-										selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-										selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-									),
-								)
 							}
 						}
+						HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
 						if (loading && error.isBlank()) LinearProgressIndicator(Modifier.fillMaxWidth())
 						val pullState = rememberPullToRefreshState()
 						PullToRefreshBox(
@@ -353,20 +407,18 @@ internal fun CommunityHome(
 							},
 						) {
 							LazyColumn(
-								Modifier.fillMaxSize().padding(horizontal = 16.dp).clip(
+								Modifier.fillMaxSize().clip(
 									androidx.compose.foundation.shape.RoundedCornerShape(
 										topStart = androidx.compose.ui.res.dimensionResource(R.dimen.cover_corner_large),
 										topEnd = androidx.compose.ui.res.dimensionResource(R.dimen.cover_corner_large),
 									),
 								),
 								state = feedState,
-								verticalArrangement = Arrangement.spacedBy(10.dp),
-								contentPadding = PaddingValues(top = 8.dp, bottom = if (behindDock) bottom + 8.dp else 8.dp),
+								contentPadding = PaddingValues(bottom = if (behindDock) bottom + 8.dp else 8.dp),
 							) {
 								items(feed, key = { "${it.str("kind")}-${it.optLong("id")}" }) { post ->
-									Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-										PostCard(post, myId, api, false, { reload++ }) { open = post }
-									}
+									PostCard(post, myId, api, false, { reload++ }) { open = post }
+									HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
 								}
 								next?.let { offset -> item { TextButton(onClick = { load(offset) }) { Text("Load more") } } }
 								if (!loading && feed.isEmpty()) item { Text("No ${when (filter) { "all" -> "posts"; "chapters" -> mode.discussionFilter.lowercase(); else -> filter }} yet.", Modifier.padding(32.dp)) }
@@ -377,7 +429,7 @@ internal fun CommunityHome(
 			}
 		}
 		if (screen == "social") CommunityFeedScreen(settings, openComposerTick = 1, onComposerClosed = back)
-		if (searchQuery == null && onDiscover == null && open == null && screen == "feed" && session != null) {
+		if (searchQuery == null && !inMainDock && open == null && screen == "feed" && session != null) {
 			ExtendedFloatingActionButton(onClick = { postMenu = true }, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
 				Icon(painterResource(R.drawable.ic_add), null)
 				Spacer(Modifier.width(8.dp))
@@ -387,7 +439,7 @@ internal fun CommunityHome(
 	}
 }
 
-private fun ago(stamp: String): String = runCatching {
+internal fun ago(stamp: String): String = runCatching {
 	val then = java.time.LocalDateTime.parse(stamp.replace(' ', 'T')).toInstant(java.time.ZoneOffset.UTC)
 	val minutes = java.time.Duration.between(then, java.time.Instant.now()).toMinutes()
 	when {
@@ -401,23 +453,28 @@ private fun mediaUrl(context: android.content.Context, url: String) =
 	if (url.startsWith("http")) url else CommunityPrefs.serverUrl(context) + "/" + url.trimStart('/')
 
 @Composable
-private fun Author(item: JSONObject, extra: String = "", op: Boolean = false) = Row(verticalAlignment = Alignment.CenterVertically) {
-	val name = item.str("pseudo").ifBlank { "Reader" }
-	AvatarBadge(name, item.str("avatar_url").ifBlank { item.str("avatarUrl") }, 28)
-	Spacer(Modifier.width(8.dp))
-	val time = ago(item.str("created_at").ifBlank { item.str("createdAt") })
-	Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge,
-		fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-	if (op) {
-		Spacer(Modifier.width(6.dp))
-		Surface(shape = RoundedCornerShape(5.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-			Text("OP", Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-				style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+private fun Author(item: JSONObject, extra: String = "", badge: String? = null) {
+	val context = LocalContext.current
+	val id = item.optLong("user_id", item.optLong("userId"))
+	Row(Modifier.clickable(enabled = id > 0 && item.optInt("deleted") == 0) { openProfile(context,id) },
+		verticalAlignment = Alignment.CenterVertically) {
+		val name = item.str("pseudo").ifBlank { "Reader" }
+		AvatarBadge(name, item.str("avatar_url").ifBlank { item.str("avatarUrl") }, 32)
+		Spacer(Modifier.width(8.dp))
+		val time = ago(item.str("created_at").ifBlank { item.str("createdAt") })
+		Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge,
+			fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+		if (badge != null) {
+			Spacer(Modifier.width(6.dp))
+			Surface(shape = RoundedCornerShape(5.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .09f), contentColor = MaterialTheme.colorScheme.onSurface) {
+				Text(badge, Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+					style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+			}
 		}
-	}
-	for (detail in listOf(extra, time).filter { it.isNotBlank() }) {
-		Text("  ·  $detail", style = MaterialTheme.typography.labelMedium,
-			color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+		for (detail in listOf(extra, time).filter { it.isNotBlank() }) {
+			Text("  ·  $detail", style = MaterialTheme.typography.labelMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+		}
 	}
 }
 
@@ -429,10 +486,10 @@ internal fun VotePill(item: JSONObject, path: String, api: Api) {
 		val target = if (mine == value) 0 else value
 		api(path, "PUT", JSONObject().put("value", target)) { score += target - mine; mine = target }
 	}
-	Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+	Surface(shape = CircleShape, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .065f), contentColor = MaterialTheme.colorScheme.onSurface) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			IconButton(onClick = { vote(1) }, Modifier.size(36.dp)) {
-				Icon(painterResource(R.drawable.ic_arrow_up), "Upvote", Modifier.size(18.dp), tint = if (mine == 1) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+				Icon(painterResource(R.drawable.ic_expand_more), "Upvote", Modifier.rotate(180f), tint = if (mine == 1) MaterialTheme.colorScheme.primary else LocalContentColor.current)
 			}
 			Text("$score", style = MaterialTheme.typography.labelLarge)
 			IconButton(onClick = { vote(-1) }, Modifier.size(36.dp)) {
@@ -472,7 +529,7 @@ internal fun More(mine: Boolean, deletePath: String?, authorId: Long, api: Api, 
 }
 
 @Composable
-private fun PostHeading(post: JSONObject, full: Boolean) {
+private fun PostHeading(post: JSONObject, full: Boolean, sourceRef: JSONObject? = null) {
 	val where = post.str("slug").let { if (it.isNotBlank()) "y/$it" else post.str("work_title") }
 	val spot = when {
 		!post.isNull("timestamp_sec") -> post.optInt("timestamp_sec").let { "at %d:%02d".format(it / 60, it % 60) }
@@ -483,8 +540,9 @@ private fun PostHeading(post: JSONObject, full: Boolean) {
 	val contextLabel = listOf(where, spot).filter { it.isNotBlank() }.joinToString(" · ")
 	if (contextLabel.isNotBlank()) Text(contextLabel, style = MaterialTheme.typography.labelLarge,
 		color = MaterialTheme.colorScheme.primary, maxLines = if (full) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
-	val title = post.str("title")
-	if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+	val title = sourceRef?.str("chapterTitle").orEmpty().ifBlank { post.str("title") }
+	if (sourceRef != null && title.isNotBlank()) ChapterSourceTitle(title, sourceRef)
+	else if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -494,14 +552,20 @@ internal fun PostCard(post: JSONObject, myId: Long, api: Api, full: Boolean, onC
 	val id = post.optLong("id")
 	val author = post.optLong("user_id")
 	var saved by remember(post) { mutableStateOf(post.optInt("saved") == 1) }
-	Column(Modifier.fillMaxWidth().clickable(enabled = !full, onClick = onOpen).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-		Author(post, op = kind != "chapter" && author > 0)
+	Column(Modifier.fillMaxWidth().clickable(enabled = !full, onClick = onOpen).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+		Author(post)
 		PostHeading(post, full)
 		if (!post.isNull("rating")) Text("★".repeat(post.optInt("rating")), color = MaterialTheme.colorScheme.primary)
 		Body(post, if (full) Int.MAX_VALUE else 4, api)
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 			votePath(kind, id)?.let { VotePill(post, it, api) }
-			TextButton(onClick = onOpen) { Text("💬 ${post.optInt("replies", post.optInt("comment_count", post.optInt("reply_count")))}") }
+			Row(Modifier.clip(CircleShape).clickable(enabled = !full, onClick = onOpen)
+				.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+				Icon(painterResource(R.drawable.ic_novel_comments), "Comments", Modifier.size(19.dp))
+				Text(post.optInt("replies", post.optInt("comment_count", post.optInt("reply_count"))).toString(),
+					style = MaterialTheme.typography.labelLarge, maxLines = 1)
+			}
 			Spacer(Modifier.weight(1f))
 			if (kind == "post") IconButton(onClick = { api("forum/posts/$id/save", if (saved) "DELETE" else "PUT", null) { saved = !saved } }) {
 				Icon(painterResource(if (saved) R.drawable.ic_bookmark_added else R.drawable.ic_bookmark), "Save")
@@ -531,7 +595,8 @@ internal fun Body(item: JSONObject, lines: Int = Int.MAX_VALUE, api: Api? = null
 	var shown by remember(item) { mutableStateOf(!(item.optInt("spoiler") == 1 || item.optBoolean("spoiler"))) }
 	if (!shown) AssistChip(onClick = { shown = true }, label = { Text("Spoiler, tap to show") })
 	else {
-		if (item.str("body").isNotBlank()) CommunityText(item.str("body"), lines)
+		if (item.str("body").isNotBlank()) CommunityText(item.str("body"), lines,
+			if (item.str("title").isBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
 		item.optJSONObject("quoteCard")?.let { QuoteCardPreview(quoteDraftFromJson(it)) }
 		if (api != null) {
 			val image = item.str("image_url").ifBlank { item.str("imageUrl") }
@@ -549,34 +614,81 @@ private fun votePath(kind: String, id: Long) = when (kind) {
 }
 
 @Composable
-private fun Alerts(api: Api, onBack: () -> Unit, onOpen: (JSONObject) -> Unit) {
+internal fun Alerts(api: Api, onBack: () -> Unit, me: Long, header: CommunityHeader?, mode: CommunityMediaType, onOpen: (JSONObject) -> Unit) {
 	BackHandler(onBack = onBack)
-	val alerts = remember { mutableStateListOf<JSONObject>() }
-	LaunchedEffect(Unit) {
+	val context = LocalContext.current
+	var filter by remember { mutableStateOf("All") }
+	var alerts by remember { mutableStateOf(emptyList<JSONObject>()) }
+	var following by remember { mutableStateOf(emptyList<JSONObject>()) }
+	var suggested by remember { mutableStateOf(emptyList<JSONObject>()) }
+	var refresh by remember { mutableIntStateOf(0) }
+	var loaded by remember { mutableStateOf(false) }
+	LaunchedEffect(refresh) {
 		api("forum/notifications", "GET", null) {
-			alerts.addAll(it.optJSONArray("items").objects())
-			api("forum/notifications", "PUT", null) {}
+			alerts = it.rows()
+			loaded = true
+			header?.unread = alerts.count { n -> n.optInt("seen")==0 }
 		}
 	}
-	IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
-	LazyColumn {
-		if (alerts.isEmpty()) item { Text("Replies and mentions will show up here.", Modifier.padding(32.dp)) }
-		items(alerts) { n ->
-			ListItem(
-				headlineContent = { Text(n.str("pseudo") + if (n.str("event") == "mention") " mentioned you" else " replied to you") },
-				supportingContent = { Text(ago(n.str("created_at"))) },
-				modifier = Modifier.clickable {
-					if (n.str("kind") in listOf("review", "social")) {
-						api("forum/targets/${n.str("kind")}/${n.optLong("target_id")}", "GET", null, onOpen)
-					} else if (n.str("kind") == "chapter") {
-						onOpen(JSONObject().put("kind", "chapter").put("thread_id", n.optLong("target_id")).put("title", "Discussion"))
-					} else {
-						api("forum/posts/${n.optLong("target_id", n.optLong("post_id"))}", "GET", null) { r ->
-							r.optJSONArray("items").objects().firstOrNull()?.let { onOpen(it.put("kind", "post")) }
+	LaunchedEffect(filter, refresh) {
+		if (filter=="Following") {
+			api("forum/profile/people?type=suggested","GET",null) {
+				suggested=it.rows()
+				api("forum/feed?filter=following&sort=new&mediaType="+mode.apiValue,"GET",null) { result ->
+					following=result.rows()
+				}
+			}
+		}
+	}
+	val unread = alerts.count { it.optInt("seen")==0 }
+	ProfileBar("Notifications",onBack) {
+		ProfileIcon(R.drawable.ic_search,"Search readers") {openProfile(context,page="Readers")}
+		ProfileIcon(R.drawable.ic_novel_comments,"Messages") {openProfile(context,page="Messages")}
+		IconButton(enabled=unread>0,onClick={
+			api("forum/notifications","PUT",null) {
+				alerts=it.rows()
+				header?.unread=0
+			}
+		}) { Icon(painterResource(R.drawable.ic_check),"Mark all as read") }
+	}
+	Box(Modifier.padding(horizontal=16.dp)) {
+		ProfileSections(listOf("All","Unread","Following"),filter,MaterialTheme.colorScheme.primary) {filter=it}
+	}
+	LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(),contentPadding=PaddingValues(horizontal=12.dp)) {
+		if(filter=="Following") {
+			if(following.isEmpty()) item { Text("Posts by people you follow will appear here.",Modifier.padding(16.dp)) }
+			items(following) { post -> PostCard(post,me,api,false,{refresh++}) { onOpen(post) } }
+			if(suggested.isNotEmpty()) item { Text("Suggested readers",Modifier.padding(vertical=12.dp),fontWeight=FontWeight.Bold) }
+			items(suggested,key={it.getLong("id")}) { ReaderRow(it,me) }
+		} else {
+			val visible=alerts.filter { filter=="All" || it.optInt("seen")==0 }
+			if(!loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+			else if(visible.isEmpty()) item { Text(if(filter=="Unread") "You’re all caught up." else "No notifications yet.",Modifier.padding(24.dp)) }
+			items(visible) { n ->
+				val actor=n.optLong("actor_id")
+				val name=n.str("pseudo")
+				val event=when(n.str("event")) {
+					"mention" -> " mentioned you"
+					"follow" -> " followed you"
+					else -> " replied to you"
+				}
+				ListItem(
+					leadingContent={Box(Modifier.clickable {openProfile(context,actor)}) { AvatarBadge(name,n.str("avatar_url"),44) }},
+					headlineContent={Text(name+event,fontWeight=if(n.optInt("seen")==0) FontWeight.Bold else FontWeight.Normal)},
+					supportingContent={Text(ago(n.str("created_at")))},
+					trailingContent={if(n.optInt("seen")==0) Spacer(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary,CircleShape))},
+					modifier=Modifier.clickable {
+						when(val kind=n.str("kind")) {
+							"member" -> openProfile(context,actor)
+							"review","social" -> api("forum/targets/$kind/${n.optLong("target_id")}","GET",null,onOpen)
+							"chapter" -> onOpen(JSONObject().put("kind","chapter").put("thread_id",n.optLong("target_id")).put("title","Discussion"))
+							else -> api("forum/posts/${n.optLong("target_id",n.optLong("post_id"))}","GET",null) {
+								it.rows().firstOrNull()?.let { post -> onOpen(post.put("kind","post")) }
+							}
 						}
-					}
-				},
-			)
+					},
+				)
+			}
 		}
 	}
 }
@@ -584,13 +696,12 @@ private fun Alerts(api: Api, onBack: () -> Unit, onOpen: (JSONObject) -> Unit) {
 internal data class CommentRow(val depth: Int, val comment: JSONObject, val opId: Long = 0)
 
 internal fun commentRows(
-	tree: List<JSONObject>, collapsed: List<Long>, depth: Int = 0, opId: Long? = null,
+	tree: List<JSONObject>, collapsed: List<Long>, depth: Int = 0, opId: Long = 0,
 ): List<CommentRow> = buildList {
 	for (entry in tree) {
-		val original = opId ?: entry.optLong("user_id", entry.optLong("userId"))
-		add(CommentRow(depth, entry, original))
+		add(CommentRow(depth, entry, opId))
 		if (entry.optLong("id") !in collapsed) {
-			addAll(commentRows(entry.optJSONArray("replies").objects(), collapsed, depth + 1, original))
+			addAll(commentRows(entry.optJSONArray("replies").objects(), collapsed, depth + 1, opId))
 		}
 	}
 }
@@ -640,7 +751,7 @@ internal fun CommunityReply(
 	val author = comment.optLong("user_id", comment.optLong("userId"))
 	val deleted = comment.optInt("deleted") == 1 || comment.optBoolean("deleted")
 	val count = comment.optJSONArray("replies")?.length() ?: 0
-	val hidden = id in collapsed
+	val hidden = count > 0 && id in collapsed
 	val base = when (kind) {
 		"chapter" -> "comments/$id"
 		"review" -> "forum/review-replies/$id"
@@ -648,33 +759,44 @@ internal fun CommunityReply(
 		else -> "forum/comments/$id"
 	}
 	val time = comment.optInt("timestampSec", -1)
-	val extra = when {
-		hidden -> if (count == 1) "1 reply" else "$count replies"
-		time >= 0 -> "%d:%02d".format(time / 60, time % 60)
-		else -> ""
-	}
-	Row(Modifier.height(IntrinsicSize.Min).padding(horizontal = if (kind == "chapter") 0.dp else 12.dp)) {
+	val extra = if (time >= 0) "%d:%02d".format(time / 60, time % 60) else ""
+	val toggle = if (count == 0) Modifier else Modifier
+		.clickable(onClickLabel = if (hidden) "Show replies" else "Hide replies") {
+			if (hidden) collapsed.remove(id) else collapsed.add(id)
+		}.semantics { stateDescription = if (hidden) "Collapsed" else "Expanded" }
+	Row(Modifier.fillMaxWidth().then(toggle).height(IntrinsicSize.Min).padding(horizontal = if (kind == "chapter") 0.dp else 12.dp)) {
 		repeat(depth.coerceAtMost(5)) {
 			Box(Modifier.padding(end = 10.dp).width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
 		}
 		Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-			Row(Modifier.fillMaxWidth().clickable(enabled = count > 0) {
-				if (!collapsed.remove(id)) collapsed.add(id)
-			}, verticalAlignment = Alignment.CenterVertically) {
-				Box(Modifier.weight(1f)) { Author(comment, extra, !deleted && author > 0 && author == opId && (kind != "chapter" || depth > 0)) }
-				if (count > 0) Icon(painterResource(R.drawable.ic_expand_more),
-					if (hidden) "Show replies" else "Hide replies", Modifier.size(20.dp).then(
-						if (hidden) Modifier else Modifier.graphicsLayer { rotationZ = 180f }))
+			val badge = when {
+				deleted -> null
+				kind == "chapter" && depth == 0 -> when (comment.optInt("arrivalRank")) {
+					1 -> "1st"
+					2 -> "2nd"
+					3 -> "3rd"
+					else -> null
+				}
+				kind != "chapter" && author > 0 && author == opId -> "OP"
+				else -> null
+			}
+			Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+				Box(Modifier.weight(1f)) { Author(comment, extra, badge) }
+				if (!deleted) More(author == myId, base, author, api, reload) { reportContent(api, base) }
 			}
 			if (deleted) Text("Deleted comment", color = MaterialTheme.colorScheme.onSurfaceVariant)
 			else Body(comment, api = api)
-			if (!deleted) Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-				if (kind == "chapter" || kind == "post") {
+			if (!deleted && (kind == "chapter" || kind == "post")) {
+				Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
 					VotePill(comment, "$base/vote", api)
 					TextButton(onClick = { reply(comment) }) { Text("Reply") }
+					if (kind == "chapter") CommentHeart(comment, base, api)
 				}
-				if (kind == "chapter") CommentHeart(comment, base, api)
-				More(author == myId, base, author, api, reload) { reportContent(api, base) }
+			}
+			if (hidden) {
+				val total = remember(comment) { commentRows(listOf(comment), emptyList()).size - 1 }
+				Text(if (total == 1) "View 1 reply" else "View $total replies",
+					style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
 			}
 		}
 	}
@@ -693,7 +815,7 @@ internal fun Thread(post: JSONObject, myId: Long, api: Api, showBack: Boolean = 
 		else -> "forum/posts/$id/comments"
 	}
 	val nested = kind == "post" || kind == "chapter"
-	val collapsed = remember { mutableStateListOf<Long>() }
+	val collapsed = remember(kind, path) { mutableStateListOf<Long>() }
 	var replyTo by remember { mutableStateOf<JSONObject?>(null) }
 	var draft by remember { mutableStateOf("") }
 	var poll by remember { mutableStateOf(emptyList<String>()) }
@@ -705,13 +827,15 @@ internal fun Thread(post: JSONObject, myId: Long, api: Api, showBack: Boolean = 
 	}
 	val media = rememberDraftMedia(readPath)
 	var loaded by remember(readPath) { mutableStateOf(false) }
+	var sourceRef by remember(readPath) { mutableStateOf<JSONObject?>(null) }
 	var tree by remember(readPath) { mutableStateOf(emptyList<JSONObject>()) }
 	fun load() = api(readPath, "GET", null) {
 		loaded = true
+		sourceRef = it.optJSONObject("sourceRef")
 		tree = it.optJSONArray(if (kind == "chapter") "content" else "items").objects()
 	}
 	LaunchedEffect(readPath) { load() }
-	val comments = commentRows(tree, collapsed, opId = if (kind == "chapter") null else post.optLong("user_id"))
+	val comments = commentRows(tree, collapsed, opId = if (kind == "chapter") 0L else post.optLong("user_id", post.optLong("userId")))
 
 	if (showBack) IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
 	Column(Modifier.fillMaxSize()) {
@@ -722,7 +846,7 @@ internal fun Thread(post: JSONObject, myId: Long, api: Api, showBack: Boolean = 
 				if (kind == "chapter") {
 					Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
 						verticalArrangement = Arrangement.spacedBy(6.dp)) {
-						PostHeading(post, full = true)
+						PostHeading(post, full = true, sourceRef = sourceRef)
 					}
 					HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 				} else PostCard(post, myId, api, true, onBack) {}
@@ -748,7 +872,7 @@ internal fun Thread(post: JSONObject, myId: Long, api: Api, showBack: Boolean = 
 			}
 			Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
 				KeyboardMedia(media) {
-					OutlinedTextField(draft, { draft = it }, Modifier.weight(1f).then(media.receiver()), maxLines = 4, placeholder = { Text(if (poll.isEmpty()) "Add a comment" else "Poll question") }, shape = MaterialTheme.shapes.extraLarge)
+					MentionField(draft, { draft = it }, Modifier.weight(1f).then(media.receiver()), outlined = true, maxLines = 4, placeholder = { Text(if (poll.isEmpty()) "Add a comment" else "Poll question") }, shape = MaterialTheme.shapes.extraLarge)
 				}
 				IconButton(enabled = myId > 0L && !media.uploading && (draft.isNotBlank() || (media.url.isNotEmpty() && poll.isEmpty())), onClick = {
 					val body = JSONObject().put("body", media.body(draft))
@@ -807,14 +931,14 @@ private fun Composer(api: Api, onDone: () -> Unit, isPoll: Boolean, showClose: B
 			Surface(shape = RoundedCornerShape(22.dp), color = c.surfaceContainer) {
 				Column {
 					KeyboardMedia(media) {
-						TextField(title, { if (it.length <= 300) title = it }, Modifier.fillMaxWidth().then(media.receiver()),
+						MentionField(title, { title = it }, Modifier.fillMaxWidth().then(media.receiver()), maxLength = 300,
 							placeholder = { Text(if (isPoll) "Ask a question" else "Give it a title", style = MaterialTheme.typography.titleLarge) },
 							textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
 							colors = editorColors(), maxLines = 3)
 					}
 					HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant.copy(alpha = .5f))
 					KeyboardMedia(media) {
-						TextField(body, { body = it }, Modifier.fillMaxWidth().then(media.receiver()),
+						MentionField(body, { body = it }, Modifier.fillMaxWidth().then(media.receiver()),
 							placeholder = { Text(if (isPoll) "Add context (optional)" else "What’s on your mind?") },
 							colors = editorColors(), minLines = if (isPoll) 2 else 5, maxLines = 10)
 					}

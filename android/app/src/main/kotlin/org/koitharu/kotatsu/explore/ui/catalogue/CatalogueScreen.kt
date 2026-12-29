@@ -183,6 +183,7 @@ private fun EpisodeFeed(
 ) {
 	val context = LocalContext.current
 	val listState = rememberLazyListState()
+	org.koitharu.kotatsu.core.ui.widgets.ObserveContinueScroll(listState)
 	val cards = state.cards
 	val preview = remember { CataloguePreview(context, resolvePreview) }
 	DisposableEffect(Unit) { onDispose { preview.release() } }

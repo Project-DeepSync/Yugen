@@ -200,6 +200,8 @@ abstract class Scrobbler(
 	}
 
 	/** The TV & Movies part of the account (Simkl only). Empty on any failure. */
+	suspend fun fetchTvLibrary(movies: Boolean): List<TrackerReadingEntry> = repository.getTvLibrary(movies)
+
 	suspend fun getTvLibrary(): List<TrackerReadingEntry> {
 		if (!isEnabled) return emptyList()
 		return runCatchingCancellable { repository.getTvLibrary() }.onFailure { it.printStackTraceDebug() }.getOrDefault(emptyList())

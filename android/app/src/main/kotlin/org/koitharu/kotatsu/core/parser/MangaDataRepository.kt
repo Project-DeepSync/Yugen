@@ -154,6 +154,9 @@ class MangaDataRepository @Inject constructor(
 		return db.getMangaDao().find(mangaId)?.toManga(chapters)
 	}
 
+	suspend fun findSourceTitles(source: String, title: String) =
+		db.getMangaDao().findSourceTitles(source, title).map { it.toManga() }
+
 	suspend fun findMangaByPublicUrl(publicUrl: String): Manga? {
 		return db.getMangaDao().findByPublicUrl(publicUrl)?.toManga()
 	}

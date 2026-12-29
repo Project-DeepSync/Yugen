@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.model.FavouriteCategory
+import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.ui.BaseViewModel
@@ -43,53 +43,36 @@ class FavouritesContainerViewModel @Inject constructor(
 	 * The library categories that hold at least one title of the current mode (Manga, Novel or Anime);
 	 * the others are hidden rather than shown as empty tabs. Follows both the mode and the favourites.
 	 */
-	private val modeCategoriesFlow = combine(
+	val categories = combine(
 		categoriesStateFlow.filterNotNull(),
 		settings.observeAsFlow(AppSettings.KEY_HOME_MODE) { homeMode },
 		settings.observeAsFlow(AppSettings.KEY_SHOW_EMPTY_MODE_CATEGORIES) { isShowEmptyModeCategories },
 		settings.observeAsFlow(AppSettings.KEY_STREAMING_KIND) { streamingKind },
-	) { all, mode, showAllModes, kind ->
-		Triple(all.filter { it.mediaTag.matchesMode(mode, kind) }, mode to kind, showAllModes)
-	}.flatMapLatest { (list, selection, showAllModes) ->
-		val (mode, kind) = selection
-		if (list.isEmpty() || showAllModes) {
-			// Option on: never hide a category just because it has nothing in the current mode.
-			flowOf(list)
-		} else {
-			combine(
-				list.map { category ->
-					favouritesRepository.observeAll(category.id, emptySet(), Int.MAX_VALUE)
-						.map { titles -> titles.any { it.source.isInMode(mode, kind) } }
-				},
-			) { hasTitles -> list.filterIndexed { index, _ -> hasTitles[index] } }
+		observeAllFavouritesVisibility().combine(settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { isNsfwContentDisabled }) { all, safe -> all to safe },
+	) { all, mode, showAllModes, kind, options ->
+		val (showAll, safe) = options
+		val filters = if (safe) setOf(ListFilterOption.SFW) else emptySet()
+		val titles = all.associate { it.id to it.title }
+		val matching = all.filter { it.mediaTag.matchesMode(mode, kind) }
+		val tabs = CategoryRules.hierarchy(matching, { it.id }, { it.parentId }).map { (category, _) ->
+			val label = CategoryRules.displayTitle(category.title, titles[category.parentId])
+			favouritesRepository.observeAll(category.id, filters, Int.MAX_VALUE).map { books ->
+				val count = if (showAllModes) books.size else books.count { it.source.isInMode(mode, kind) }
+				FavouriteTabModel(category.id, label, count).takeIf { showAllModes || count > 0 }
+			}
 		}
-	}
+		if (tabs.isEmpty()) return@combine flowOf(emptyList<FavouriteTabModel>())
+		val visible = combine(tabs) { it.filterNotNull() }
+		if (!showAll) return@combine visible
+		// A title can belong to multiple categories. Count the actual All query only once.
+		val total = favouritesRepository.observeAll(settings.allFavoritesSortOrder, filters, Int.MAX_VALUE)
+			.map { books -> if (showAllModes) books.size else books.count { it.source.isInMode(mode, kind) } }
+		visible.combine(total) { rows, count ->
+			if (rows.isEmpty()) rows else listOf(FavouriteTabModel(NO_ID, null, count)) + rows
+		}
+	}.flatMapLatest { it }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, emptyList())
 
-	val categories = combine(
-		modeCategoriesFlow,
-		observeAllFavouritesVisibility(),
-	) { list, showAll ->
-		list.toUi(showAll)
-	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, emptyList())
-
-	val isEmpty = modeCategoriesFlow.map {
-		it.isEmpty()
-	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, false)
-
-	private fun List<FavouriteCategory>.toUi(showAll: Boolean): List<FavouriteTabModel> {
-		if (isEmpty()) {
-			return emptyList()
-		}
-		val result = ArrayList<FavouriteTabModel>(if (showAll) size + 1 else size)
-		if (showAll) {
-			result.add(FavouriteTabModel(NO_ID, null))
-		}
-		val titles = categoriesStateFlow.value.orEmpty().associate { it.id to it.title }
-		CategoryRules.hierarchy(this, { it.id }, { it.parentId }).mapTo(result) { (category, _) ->
-			FavouriteTabModel(category.id, CategoryRules.displayTitle(category.title, titles[category.parentId]))
-		}
-		return result
-	}
+	val isEmpty = categories.map { it.isEmpty() }
 
 	fun hide(categoryId: Long) {
 		launchJob(Dispatchers.Default) {

@@ -31,14 +31,20 @@ class NavConfigViewModel @Inject constructor(
 	private val activityRecreationHandle: ActivityRecreationHandle,
 ) : BaseViewModel() {
 
+	val modern = settings.usesCommunityDock
+	private val middle = modern && (!settings.dockStyle.floating || (settings.showContinueStrip &&
+		settings.continueStripStyle.integrated && settings.continueStripStyle != org.koitharu.kotatsu.core.prefs.ContinueStyle.DUAL))
+	private val reserved = if (!modern) -1 else if (middle) 2 else 4
 	private val items = MutableStateFlow(settings.mainNavItems)
 
 	val content: StateFlow<List<ListModel>> = items.map { snapshot ->
 		buildList(snapshot.size + 1) {
 			snapshot.mapTo(this) {
-				NavItemConfigModel(it, getUnavailabilityHint(it))
+				NavItemConfigModel(it, if (modern && it == NavItem.EXPLORE) R.string.nav_explore_required else getUnavailabilityHint(it), modern)
 			}
-			if (size < NavItem.entries.size - 4) {
+			if (modern) {
+				add(reserved, NavItemConfigModel(NavItem.COMMUNITY, if (middle) R.string.nav_fixed_center else R.string.nav_fixed_side, true))
+			} else if (size < NavItem.entries.size - 4) {
 				add(NavItemAddModel(size < MainNavigationDelegate.MAX_ITEM_COUNT))
 			}
 		}
@@ -56,10 +62,17 @@ class NavConfigViewModel @Inject constructor(
 		}
 
 	fun reorder(fromPos: Int, toPos: Int) {
+		if (fromPos == reserved || toPos == reserved) return
+		fun index(pos: Int) = if (modern && pos > reserved) pos - 1 else pos
 		items.value = items.value.toMutableList().apply {
-			move(fromPos, toPos)
+			move(index(fromPos), index(toPos))
 			commit(this)
 		}
+	}
+
+	fun replaceItem(old: NavItem, replacement: NavItem) {
+		if (!modern || old == NavItem.EXPLORE || old !in items.value || replacement !in availableItems) return
+		items.value = items.value.map { if (it == old) replacement else it }.also { commit(it) }
 	}
 
 	fun addItem(item: NavItem) {

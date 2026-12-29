@@ -19,5 +19,10 @@ fun searchSuggestionTagsAD(
 
 	bind {
 		binding.chipsGenres.setChips(item.tags)
+		with(binding.chipsGenres) {
+			for (i in 0 until childCount) {
+				(getChildAt(i) as? com.google.android.material.chip.Chip)?.chipStrokeWidth = 0f
+			}
+		}
 	}
 }

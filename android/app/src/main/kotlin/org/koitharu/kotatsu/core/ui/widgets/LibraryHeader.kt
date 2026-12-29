@@ -8,16 +8,17 @@ import org.koitharu.kotatsu.core.util.ext.getThemeColor
 internal fun libraryHeaderGradient(context: Context): GradientDrawable {
 	val surface = context.getThemeColor(com.google.android.material.R.attr.colorSurface)
 	val accent = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-	val strength = if (ColorUtils.calculateLuminance(surface) < .5) org.koitharu.kotatsu.core.prefs.UiPackRuntime.tint else org.koitharu.kotatsu.core.prefs.UiPackRuntime.tint * .62f
+	val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+	val strength = when {
+		!pack.screenGradient -> 0f
+		ColorUtils.calculateLuminance(surface) < .5 -> pack.tint
+		else -> pack.tint * .62f
+	}
 	return GradientDrawable(
 		GradientDrawable.Orientation.TOP_BOTTOM,
 		intArrayOf(ColorUtils.blendARGB(surface, accent, strength), surface),
 	)
 }
-
-/** Alphas of the accent glass when the top controls are frosted: lower, so the blur behind shows through. */
-internal const val FROST_TOP_ALPHA = 185
-internal const val FROST_BOTTOM_ALPHA = 165
 
 internal fun themedGlass(
 	context: Context,
@@ -29,20 +30,27 @@ internal fun themedGlass(
 	val primary = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
 	val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
 	fun shade(amount: Float, alpha: Int) = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(base, primary, amount), alpha)
-	return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-		intArrayOf(shade(pack.tint, topAlpha), shade(pack.tint * .42f, bottomAlpha))).apply {
+	val background = if (pack.screenGradient) {
+		GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+			intArrayOf(shade(pack.tint, topAlpha), shade(pack.tint * .42f, bottomAlpha)))
+	} else {
+		GradientDrawable().apply { setColor(shade(pack.tint * .7f, (topAlpha + bottomAlpha) / 2)) }
+	}
+	return background.apply {
 		if (circle) shape = GradientDrawable.OVAL else cornerRadius = pack.radius * context.resources.displayMetrics.density
 		setStroke(context.resources.displayMetrics.density.toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(primary, 90))
 	}
 }
 
-/**
- * The accent glass for a top control. With frosted glass on, it is the same glass the blurred controls use,
- * so a control drawn without the blur (Explore, the tab transition) cannot look different from one with it.
- */
-internal fun topControlTint(context: Context, circle: Boolean = false): GradientDrawable =
-	if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.topFrostActive) {
-		themedGlass(context, FROST_TOP_ALPHA, FROST_BOTTOM_ALPHA, circle)
-	} else {
-		themedGlass(context, circle = circle)
+/** Share the dock surface and rim, including the black surface on AMOLED. */
+internal fun topControlTint(context: Context, circle: Boolean = false, outlined: Boolean = false): GradientDrawable {
+	val pack = org.koitharu.kotatsu.core.prefs.UiPackRuntime
+	val frost = pack.topFrostActive
+	val palette = dockColors(context, org.koitharu.kotatsu.core.prefs.DockFinish.SOLID)
+	return GradientDrawable().apply {
+		setColor(if (frost) ColorUtils.setAlphaComponent(palette.container, 153) else palette.container)
+		if (circle) shape = GradientDrawable.OVAL else cornerRadius = pack.radius * context.resources.displayMetrics.density
+		if (outlined) setStroke(context.resources.displayMetrics.density.toInt().coerceAtLeast(1),
+			ColorUtils.setAlphaComponent(palette.unselectedContent, if (frost) 48 else 36))
 	}
+}

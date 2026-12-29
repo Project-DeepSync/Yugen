@@ -1,6 +1,10 @@
 package org.koitharu.kotatsu.community
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -168,23 +172,38 @@ internal fun PollResults(initial: JSONObject, api: Api) {
 	val options = poll.getJSONArray("options")
 	val total = (0 until counts.length()).sumOf { counts.getInt(it) }
 	val c = MaterialTheme.colorScheme
-	Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-		repeat(options.length()) { i ->
-			val selected = poll.optInt("choice", -1) == i
-			val fraction = counts.getInt(i).toFloat() / total.coerceAtLeast(1)
-			Surface(onClick = {
-				api("forum/polls/${poll.getLong("id")}/vote", "PUT", JSONObject().put("choice", i)) { poll = it }
-			}, shape = MaterialTheme.shapes.medium, color = if (selected) c.primaryContainer else c.surfaceContainerHighest,
-				contentColor = if (selected) c.onPrimaryContainer else c.onSurface) {
-				Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						Text((if (selected) "✓  " else "") + options.getString(i), Modifier.weight(1f))
-						Text("%.0f%%".format(fraction * 100), style = MaterialTheme.typography.labelLarge)
+	val line = c.outlineVariant.copy(alpha = .52f)
+	val shape = RoundedCornerShape(16.dp)
+	Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+		Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, line, shape)) {
+			repeat(options.length()) { i ->
+				if (i > 0) HorizontalDivider(color = line)
+				val selected = poll.optInt("choice", -1) == i
+				val fraction = counts.getInt(i).toFloat() / total.coerceAtLeast(1)
+				val progress by androidx.compose.animation.core.animateFloatAsState(fraction, label = "Poll share")
+				Box(Modifier.fillMaxWidth().clickable {
+					api("forum/polls/${poll.getLong("id")}/vote", "PUT", JSONObject().put("choice", i)) { poll = it }
+				}) {
+					Box(Modifier.matchParentSize()) {
+						Spacer(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f))
+							.background(if (selected) c.primary.copy(alpha = .14f) else c.onSurface.copy(alpha = .045f)))
 					}
-					LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+					Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 15.dp, vertical = 12.dp),
+						verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+						if (selected) Icon(painterResource(R.drawable.ic_check), "Selected", Modifier.size(18.dp), tint = c.primary)
+						else Spacer(Modifier.size(17.dp).border(1.dp, c.outline, CircleShape))
+						val weight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+						val ink = if (selected) c.onSurface else c.onSurfaceVariant
+						Text(options.getString(i), Modifier.weight(1f), color = ink, fontWeight = weight, style = MaterialTheme.typography.bodyMedium)
+						Text("%.0f%%".format(fraction * 100), color = ink, fontWeight = weight, style = MaterialTheme.typography.labelLarge)
+					}
 				}
 			}
 		}
-		Text(if (total == 1) "1 vote" else "$total votes", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+			Text(if (total == 1) "1 vote" else "$total votes", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+			Text(if (poll.optInt("choice", -1) >= 0) "Tap to change your vote" else "Tap an option to vote",
+				style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+		}
 	}
 }

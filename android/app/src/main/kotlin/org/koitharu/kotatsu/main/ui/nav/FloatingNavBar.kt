@@ -381,7 +381,7 @@ private fun smoothstep(x: Float): Float {
 
 @Composable
 fun FloatingNavBar(
-    dockUrl: String? = null,
+    liveGlass: Boolean = false,
 	items: List<FloatingNavBarItem>,
 	selectedId: Int,
 	showLabels: Boolean,
@@ -999,30 +999,11 @@ fun FloatingNavBar(
 							}
 						},
 				) {
-					if (glassDock) DockGlass(dockUrl, BarShape, Modifier.matchParentSize())
+					if (glassDock) DockGlass(liveGlass, BarShape, Modifier.matchParentSize())
                     // Draw the pill bar background and outline on a sibling backdrop rather than
 					// Material Surface so the magnified selector pill can swell cleanly up to/past
 					// the rim without Surface's RoundedCornerShape clip slicing its corners.
-					Spacer(
-						modifier = Modifier
-							.matchParentSize()
-							.background(color = barColor, shape = BarShape)
-							.border(
-								width = 1.dp,
-								color = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularNavigation) cs.outlineVariant else cs.primary.copy(alpha = if (glassDock) .20f else .14f),
-								shape = BarShape,
-							)
-							.drawBehind {
-								if (glassDock) {
-									drawLine(
-										color = Color.White.copy(alpha = .16f),
-										start = Offset(22.dp.toPx(), 1.dp.toPx()),
-										end = Offset(size.width - 22.dp.toPx(), 1.dp.toPx()),
-										strokeWidth = 1.dp.toPx(),
-									)
-								}
-							},
-					)
+					Spacer(Modifier.matchParentSize().dockSurface(barColor, BarShape, glassDock))
 					Row(
 						modifier = Modifier
 							.heightIn(min = if (compact) 56.dp else 64.dp)
@@ -1226,7 +1207,7 @@ fun FloatingNavBar(
 				postMode = postMode,
 				onNewPost = onNewPost,
                 dockColors = colors,
-                dockUrl = if (glassDock) dockUrl else null,
+                liveGlass = glassDock && liveGlass,
 				mode = mode,
 				streamingKind = streamingKind,
 				streamingDefault = streamingDefault,

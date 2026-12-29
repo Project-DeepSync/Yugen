@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.reader.ui
 
 import android.graphics.*
+import org.koitharu.kotatsu.reader.ui.lemon.LemonReader
 import android.graphics.drawable.Drawable
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -41,7 +42,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private data class Source(val uri: android.net.Uri, val crop: Rect?)
     private data class Band(val id: Long, val row: Int, val width: Int, val height: Int)
-    private data class Bubble(val area: RectF, val text: String, val paper: Int)
+    private data class Bubble(val area: RectF, val text: String, val paper: Int, val clean: Bitmap? = null)
     private val prefs = activity.getSharedPreferences("reader_languages", 0)
     var active by mutableStateOf(false)
     var translating by mutableStateOf(false)
@@ -70,24 +71,59 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     private val promotion = Regex(
         """(?i)\b(?:https?://|www\.|discord\s*\.\s*gg|[\w-]+\.(?:com|net|org|xyz|io|gg|me|to)\b|(?:join|visit) (?:our |us on )?discord|follow us on|support us on|download (?:our|the) app|read (?:more|ahead|early chapters|the latest chapters) (?:on|at)|scan (?:the |this )?qr code|paid advertisement|sponsored by)"""
     )
+    var advanced by mutableStateOf(prefs.getBoolean("lemon_advanced", false))
+        private set
+
     fun configured(t: Boolean) = prefs.contains("script_$t")
     fun savedScript(t: Boolean) = prefs.getString("script_$t", prefs.getString("script","auto")) ?: "auto"
     fun savedLanguage(t: Boolean) = prefs.getString("language_$t", prefs.getString("language","en")) ?: "en"
     fun savedLayout(t: Boolean) = prefs.getString("layout_$t", prefs.getString("layout","auto")) ?: "auto"
+    fun needsJapanese(source: String, layout: String) =
+        source == "ja" || source == "auto" && !activity.speechWebtoon && layout != "webtoon"
+
     fun startSaved(t: Boolean) = run(savedScript(t), savedLanguage(t), t, savedLayout(t))
 
-    fun run(source: String, target: String, translate: Boolean, layout: String = readingLayout) {
+    fun run(source: String, target: String, translate: Boolean, layout: String = readingLayout, useAdvanced: Boolean = advanced) {
         clear()
         script = source
         language = target
         readingLayout = layout
         prefs.edit().putString("script_$translate", source).putString("language_$translate", target).putString("layout_$translate", layout).apply()
+        if (translate) {
+            advanced = useAdvanced
+            prefs.edit().putBoolean("lemon_advanced", advanced).apply()
+        }
+        val lemon = translate && useAdvanced
         translating = translate
         active = true
         status = "Reading text…"
         job = activity.lifecycleScope.launch {
+            var cleanup: LemonInpaint? = null
+            var localPipeline: LemonReader? = null
             try {
-                val vision = ReaderVision.load(activity, translate)
+                val provider = ReaderVision.load(activity, translate)
+                val vision = if (lemon) null else provider
+                val inpaint = if (lemon) {
+                    status = "Preparing LemonMTL cleanup…"
+                    try { LemonInpaint.prepare(activity.noBackupFilesDir, client) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) {
+                        clear()
+                        android.widget.Toast.makeText(activity, "Cleanup model unavailable. Check connection or use Simple.", android.widget.Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                } else null
+                cleanup = inpaint
+                val japanese = needsJapanese(source, layout)
+                val detector = if (lemon) try {
+                    LemonReader.prepare(activity.noBackupFilesDir, client, japanese) { status = it }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    clear()
+                    android.widget.Toast.makeText(activity, "LemonMTL model download failed. Check connection or use Simple.", android.widget.Toast.LENGTH_LONG).show()
+                    return@launch
+                } else null
+                localPipeline = detector
                 var speechFallback: String? = null
                 val visionSlot = kotlinx.coroutines.sync.Semaphore(1)
                 fun switchToLocal(reason: String) {
@@ -98,19 +134,20 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                 val localOcr = source != "auto" && source.substringBefore('-') in setOf("en", "es", "fr", "de", "it", "pt", "nl", "tr", "id", "ms", "vi", "pl", "ro", "sv", "cs", "da", "fi", "no", "hu", "hr", "sk", "sl", "et", "lv", "lt", "mt", "is", "sq", "sw", "uz", "az", "ca", "eu", "gl", "af", "zu", "cy", "ga", "mi", "sq", "ja", "zh", "ko", "hi")
                 val reader = if (localOcr) recognizer(source.substringBefore('-')) else null
                 val extraReader = when {
+                    lemon && !localOcr -> recognizer(if (japanese) "ja" else if (source == "auto") "ko" else source)
                     localOcr -> null
                     !translate -> recognizer((if (source == "auto") target else source).substringBefore('-'))
                     source != "auto" -> null
                     translate && activity.speechWebtoon -> recognizer("ko")
                     else -> null
                 }
-                val cache = android.util.LruCache<Band, List<Bubble>>(24)
+                val cache = android.util.LruCache<Band, List<Bubble>>(if (lemon) 5 else 24)
                 val attached = mutableMapOf<Band, Pair<SubsamplingScaleImageView, Drawable>>()
                 var read = emptySet<Triple<Long,Int,Int>>()
                 var batch = 0
                 var wasPaused = false
                 val webScroll = activity.speechWebtoon
-                val parallel = kotlinx.coroutines.sync.Semaphore(3)
+                val parallel = kotlinx.coroutines.sync.Semaphore(if (lemon) 1 else 3)
                 val running = mutableMapOf<Band, Job>()
                 val lookAhead = kotlinx.coroutines.sync.Semaphore(1)
                 val retryAfter = mutableMapOf<Band, Long>()
@@ -156,7 +193,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                             val last = if (webScroll && !offscreen) minOf((height - 1) / step, lastVisible + 1) else lastVisible
                             for (row in start.y.toInt().coerceAtLeast(0)/step..last) {
                                 val ahead = offscreen || row > lastVisible
-                                if (ahead && preload.size >= 3) continue
+                                if (ahead && (lemon || preload.size >= 3)) continue
                                 val band = Band(id, row, width, height)
                                 seen.add(band)
                                 if (attached[band]?.first === v) continue
@@ -173,83 +210,117 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                 suspend fun processBand() {
                                     if (pages[v] != id || !v.isShown) return
                                     try {
-                                        var bubbles = cache.get(band) ?: if (translate && vision == null) loadPageBand(v, band, source, target) else null
+                                        var bubbles = cache.get(band) ?: if (translate && !lemon && vision == null) loadPageBand(v, band, source, target) else null
                                         if (bubbles == null) {
                                             status = "Reading text…"
                                             val image = render(v, slice)
                                             if (pages[v] != id) { image.recycle(); return }
                                             val sx = width.toFloat() / image.width
                                             val sy = slice.height().toFloat() / image.height
-                                            val blocks = try {
-                                                suspend fun onDevice(): List<Bubble> =
-                                                    recognizePanel(image, reader ?: extraReader, null, true, sx, sy, slice, top, step)
-                                                suspend fun fromModel(): List<Bubble> =
-                                                    checkNotNull(vision).read(image, source, if (translate) target else null, if (webScroll) "webtoon" else readingLayout)
-                                                        .mapNotNull { (rect, text) ->
-                                                            val cy = slice.top + rect.centerY() * sy
-                                                            if (cy < top || cy >= top + step) return@mapNotNull null
-                                                            Bubble(RectF(rect.left*sx, slice.top + rect.top*sy, rect.right*sx, slice.top + rect.bottom*sy),
-                                                                text, if (!translate) 0 else surround(image, Rect(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt())))
-                                                        }
-                                                when {
-                                                    vision == null && !translate -> onDevice()
-                                                    vision == null -> recognizePanel(image, reader, extraReader, false, sx, sy, slice, top, step)
-                                                    translate -> fromModel()
-                                                    else -> {
-                                                        val result = visionSlot.withPermit {
-                                                            if (speechFallback != null) null else try {
-                                                                withTimeoutOrNull(4500L) { fromModel() }
-                                                                    ?: throw VisionFailure("AI timed out")
-                                                            } catch (e: CancellationException) { throw e }
-                                                            catch (e: Exception) {
-                                                                switchToLocal(visionFailureReason(e))
-                                                                null
+                                            try {
+                                                val blocks = run {
+                                                    suspend fun onDevice(): List<Bubble> =
+                                                        recognizePanel(image, reader ?: extraReader, null, true, sx, sy, slice, top, step)
+                                                    suspend fun fromModel(): List<Bubble> =
+                                                        checkNotNull(vision).read(image, source, if (translate) target else null, if (webScroll) "webtoon" else readingLayout)
+                                                            .mapNotNull { (rect, text) ->
+                                                                val cy = slice.top + rect.centerY() * sy
+                                                                if (cy < top || cy >= top + step) return@mapNotNull null
+                                                                Bubble(RectF(rect.left*sx, slice.top + rect.top*sy, rect.right*sx, slice.top + rect.bottom*sy),
+                                                                    text, if (!translate) 0 else surround(image, Rect(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt())))
                                                             }
+                                                    when {
+                                                        vision == null && !translate -> onDevice()
+                                                        vision == null -> recognizePanel(image, reader, extraReader, false, sx, sy, slice, top, step, detector)
+                                                        translate -> fromModel()
+                                                        else -> {
+                                                            val result = visionSlot.withPermit {
+                                                                if (speechFallback != null) null else try {
+                                                                    withTimeoutOrNull(4500L) { fromModel() }
+                                                                        ?: throw VisionFailure("AI timed out")
+                                                                } catch (e: CancellationException) { throw e }
+                                                                catch (e: Exception) {
+                                                                    switchToLocal(visionFailureReason(e))
+                                                                    null
+                                                                }
+                                                            }
+                                                            if (result.isNullOrEmpty()) onDevice() else result
                                                         }
-                                                        if (result.isNullOrEmpty()) onDevice() else result
                                                     }
                                                 }
+                                                // Lens can report each vertical Japanese/Chinese line as a separate
+                                                // paragraph. Join adjacent columns into one speech balloon in the
+                                                // traditional right-to-left order before translating it.
+                                                val webtoon = readingLayout == "webtoon" || readingLayout == "auto" &&
+                                                    (activity.readerMode == ReaderMode.WEBTOON ||
+                                                        activity.readerMode == null && height.toFloat() / width.toFloat() >= 2.2f)
+                                                val detected = blocks.filterNot { promotion.containsMatchIn(it.text) }
+                                                val cjkPage = detected.any { item -> item.text.any(::isJapaneseCharacter) }
+                                                val alreadyGrouped = lemon
+                                                val grouped = if (cjkPage && !alreadyGrouped) mergeVerticalColumns(detected) else detected
+                                                val verticalCjk = detected.any { item ->
+                                                    item.text.any(::isJapaneseCharacter) && item.area.height() >= item.area.width() * 1.15f
+                                                }
+                                                val japaneseDirection = when (readingLayout) {
+                                                    "rtl" -> true
+                                                    "ltr", "webtoon" -> false
+                                                    else -> source == "ja" || detected.any { item -> item.text.any { it in '\u3040'..'\u30ff' } } || verticalCjk
+                                                }
+                                                val raw = grouped.sortedWith(compareBy<Bubble>({ it.area.top }, {
+                                                    when {
+                                                        webtoon -> it.area.left
+                                                        japaneseDirection -> -it.area.right
+                                                        else -> it.area.left
+                                                    }
+                                                }))
+                                                if (translate && !ahead) status = when {
+                                                    webtoon -> "Translating · webtoon order (top to bottom)"
+                                                    japaneseDirection -> "Translating · right-to-left page order"
+                                                    else -> "Translating · left-to-right page order"
+                                                }
+                                                if (pages[v] != id || !v.isShown) return
+                                                bubbles = if (inpaint != null && raw.isNotEmpty()) {
+                                                    val areas = raw.map { item ->
+                                                        val box = item.area
+                                                        RectF(box.left / sx, (box.top - slice.top) / sy, box.right / sx, (box.bottom - slice.top) / sy).apply {
+                                                            val bleed = (minOf(width(), height()) * .08f).coerceIn(2f, 5f)
+                                                            inset(-bleed, -bleed)
+                                                            check(intersect(0f, 0f, image.width.toFloat(), image.height.toFloat()))
+                                                        }
+                                                    }
+                                                    status = "Cleaning and translating…"
+                                                    val lines = raw.map { it.text }
+                                                    val requests = kotlinx.coroutines.sync.Semaphore(2)
+                                                    val (patches, translated) = coroutineScope {
+                                                        val repair = async { inpaint.repair(image, areas) }
+                                                        val output = if (provider != null) {
+                                                            provider.translateSegments(lines, source, target)
+                                                        } else lines.chunked(12).map { chunk ->
+                                                            async {
+                                                                val (text, detectedCode) = requests.withPermit { translateLines(chunk, target, source, retryCjk = true) }
+                                                                detectedCode?.let { detectedLanguage = org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages.nameOf(it) }
+                                                                text
+                                                            }
+                                                        }.awaitAll().flatten()
+                                                        repair.await() to output
+                                                    }
+                                                    check(translated.size == raw.size)
+                                                    raw.mapIndexed { i, bubble ->
+                                                        val a = areas[i]
+                                                        bubble.copy(area = RectF(a.left*sx, slice.top+a.top*sy, a.right*sx, slice.top+a.bottom*sy),
+                                                            text = translated[i], paper = if (patches[i].width == 1) Color.WHITE else bubble.paper, clean = patches[i])
+                                                    }
+                                                } else if (translate && vision == null && raw.isNotEmpty()) {
+                                                    status = "Translating…"
+                                                    raw.chunked(12).flatMap { group ->
+                                                        val result = translateLines(group.map { it.text }, target, source)
+                                                        detectedLanguage = result.second?.let(org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages::nameOf)
+                                                        group.mapIndexed { i, item -> item.copy(text = result.first[i]) }
+                                                    }
+                                                } else raw
+                                                if (pages[v] != id) return
+                                                if (!lemon && translate && vision == null && bubbles.isNotEmpty() && (target.startsWith("ko") || bubbles.none { hangul.containsMatchIn(it.text) })) savePageBand(v, band, source, target, bubbles)
                                             } finally { image.recycle() }
-                                            // Lens can report each vertical Japanese/Chinese line as a separate
-                                            // paragraph. Join adjacent columns into one speech balloon in the
-                                            // traditional right-to-left order before translating it.
-                                            val webtoon = readingLayout == "webtoon" || readingLayout == "auto" &&
-                                                (activity.readerMode == ReaderMode.WEBTOON ||
-                                                    activity.readerMode == null && height.toFloat() / width.toFloat() >= 2.2f)
-                                            val detected = blocks.filterNot { promotion.containsMatchIn(it.text) }
-                                            val cjkPage = detected.any { item -> item.text.any(::isJapaneseCharacter) }
-                                            val grouped = if (cjkPage) mergeVerticalColumns(detected) else detected
-                                            val verticalCjk = detected.any { item ->
-                                                item.text.any(::isJapaneseCharacter) && item.area.height() >= item.area.width() * 1.15f
-                                            }
-                                            val japaneseDirection = when (readingLayout) {
-                                                "rtl" -> true
-                                                "ltr", "webtoon" -> false
-                                                else -> source == "ja" || detected.any { item -> item.text.any { it in '\u3040'..'\u30ff' } } || verticalCjk
-                                            }
-                                            val raw = grouped.sortedWith(compareBy<Bubble>({ it.area.top }, {
-                                                when {
-                                                    webtoon -> it.area.left
-                                                    japaneseDirection -> -it.area.right
-                                                    else -> it.area.left
-                                                }
-                                            }))
-                                            if (translate && !ahead) status = when {
-                                                webtoon -> "Translating · webtoon order (top to bottom)"
-                                                japaneseDirection -> "Translating · right-to-left page order"
-                                                else -> "Translating · left-to-right page order"
-                                            }
-                                            if (pages[v] != id || !v.isShown) return
-                                            bubbles = if (translate && vision == null && raw.isNotEmpty()) {
-                                                status = "Translating…"
-                                                raw.chunked(12).flatMap { group ->
-                                                    val result = translateLines(group.map { it.text }, target, source)
-                                                    detectedLanguage = result.second?.let(org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages::nameOf)
-                                                    group.mapIndexed { i, item -> item.copy(text = result.first[i]) }
-                                                }
-                                            } else raw
-                                            if (pages[v] != id) return
-                                            if (translate && vision == null && bubbles.isNotEmpty() && (target.startsWith("ko") || bubbles.none { hangul.containsMatchIn(it.text) })) savePageBand(v, band, source, target, bubbles)
                                         }
                                         cache.put(band, bubbles)
                                         if (translate && pages[v] == id && v.isShown) {
@@ -263,10 +334,10 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                                         }
                                     } catch (e: CancellationException) { throw e }
                                     catch (e: Exception) {
-                                        if (vision != null && translate) {
+                                        if ((lemon || vision != null) && translate) {
                                             // A bad preload must never cancel other pages or loop through paid retries.
                                             retryAfter[band] = Long.MAX_VALUE
-                                            status = visionFailureReason(e) + ". Restart Translate to retry."
+                                            status = (if (lemon && e !is VisionFailure) "Advanced translation failed" else visionFailureReason(e)) + ". Restart Translate to retry."
                                             return
                                         }
                                         status = "Could not read this panel. Check the script or connection."
@@ -394,6 +465,11 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             catch (_: Exception) {
                 clear()
                 status = "Check the selected script, voice or translation connection."
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    localPipeline?.close()
+                    cleanup?.close()
+                }
             }
         }
     }
@@ -513,7 +589,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private val hangul = Regex("[가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᇿ]")
 
-    private suspend fun translateLines(lines: List<String>, target: String, source: String): Pair<List<String>, String?> {
+    private suspend fun translateLines(lines: List<String>, target: String, source: String, retryCjk: Boolean = false): Pair<List<String>, String?> {
         val korean = lines.any { hangul.containsMatchIn(it) }
         val lang = when {
             source != "auto" -> source
@@ -521,6 +597,24 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             else -> null
         }
         val result = request(lines, target, lang)
+        if (retryCjk && target.substringBefore('-') !in setOf("ja", "zh", "ko")) {
+            val remaining = lines.indices.filter { i ->
+                lines[i].any(::isJapaneseCharacter) && result.first[i].any(::isJapaneseCharacter)
+            }
+            if (remaining.isNotEmpty()) {
+                val code = if (source.startsWith("zh") || result.second?.startsWith("zh") == true) "zh-CN" else "ja"
+                try {
+                    val retry = request(remaining.map { lines[it].replace(" ", "") }, target, code)
+                    val corrected = result.first.toMutableList()
+                    remaining.forEachIndexed { i, index ->
+                        if (retry.first[i].count(::isJapaneseCharacter) < corrected[index].count(::isJapaneseCharacter))
+                            corrected[index] = retry.first[i]
+                    }
+                    return corrected to code
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { return result }
+            }
+        }
         if (!korean || target.startsWith("ko")) return result
         val remaining = result.first.indices.filter { hangul.containsMatchIn(result.first[it]) && hangul.containsMatchIn(lines[it]) }
         if (remaining.isEmpty()) return result
@@ -533,7 +627,7 @@ internal class PageAssistance(private val activity: ReaderActivity) {
     private suspend fun recognizePanel(
         image: Bitmap, local: com.google.mlkit.vision.text.TextRecognizer?,
         supplement: com.google.mlkit.vision.text.TextRecognizer?, speech: Boolean,
-        sx: Float, sy: Float, slice: Rect, top: Int, step: Int,
+        sx: Float, sy: Float, slice: Rect, top: Int, step: Int, pipeline: LemonReader? = null,
     ): List<Bubble> {
         val results = mutableListOf<Bubble>()
         fun add(rect: RectF, text: String) {
@@ -586,6 +680,15 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (local != null && results.isEmpty()) throw e }
         }
+        if (pipeline != null) {
+            val local = results.map { bubble ->
+                val r = bubble.area
+                RectF(r.left / sx, (r.top - slice.top) / sy, r.right / sx, (r.bottom - slice.top) / sy) to bubble.text
+            }
+            results.clear()
+            pipeline.read(image, local).forEach { (box, words) -> add(box, words) }
+            return results
+        }
         val confident = if (speech) results.any { it.text.count(Char::isLetter) >= 3 } else results.any { hangul.containsMatchIn(it.text) }
         if (local == null && !confident) {
             val fallback = try {
@@ -635,18 +738,20 @@ internal class PageAssistance(private val activity: ReaderActivity) {
 
     private class Letters(val view: SubsamplingScaleImageView, val page: Long, val labels: List<Bubble>) : Drawable() {
         private val paper = Paint().apply { color = Color.WHITE }
-        private data class Patch(val area: RectF, val layout: StaticLayout, val color: Int)
+        private data class Patch(val area: RectF, val layout: StaticLayout, val color: Int, val clean: Bitmap? = null)
         private var patches = emptyList<Patch>()
         private var lastWidth = 0
 
         // Lay out at fit-to-width once. Panning and zooming then move the text with the artwork.
+        private fun isCjkGlyph(ch: Char) = ch.code in 0x3000..0x9fff || ch.code in 0xac00..0xd7af
+
         private fun typeset(): List<Patch> {
             val pageWidth = view.width.toFloat()
             val scale = pageWidth / view.sWidth
             val pageHeight = view.sHeight * scale
             val unit = minOf(view.resources.displayMetrics.density, pageWidth / 320f)
             val occupied = mutableListOf<Patch>()
-            for ((box, raw, ground) in labels) {
+            for ((box, raw, ground, clean) in labels) {
                 val text = raw.replace(Regex("\\s+"), " ").trim()
                 if (text.isEmpty()) continue
                 val original = RectF(box.left*scale,box.top*scale,box.right*scale,box.bottom*scale)
@@ -654,6 +759,27 @@ internal class PageAssistance(private val activity: ReaderActivity) {
                     color = if (androidx.core.graphics.ColorUtils.calculateLuminance(ground) > .38) Color.BLACK else Color.WHITE
                     typeface = Typeface.DEFAULT_BOLD
                     textSize = 13f*unit
+                }
+                if (clean != null) {
+                    val inner = (original.width() * .96f).toInt().coerceAtLeast(1)
+                    val wordWidth = text.split(' ').filter { word -> word.length <= 12 && word.none(::isCjkGlyph) }
+                        .maxOfOrNull { ink.measureText(it) } ?: 0f
+                    fun fit(size: Float): StaticLayout {
+                        ink.textSize = size
+                        return StaticLayout.Builder.obtain(text, 0, text.length, ink, inner)
+                            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+                            .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED)
+                            .setIncludePad(false).build()
+                    }
+                    var low = 1f
+                    var high = if (wordWidth > 0f) minOf(17f * unit, ink.textSize * inner / wordWidth)
+                        .coerceAtLeast(1f) else 17f * unit
+                    repeat(8) {
+                        val mid = (high + low) / 2
+                        if (fit(mid).height <= original.height() * .96f) low = mid else high = mid
+                    }
+                    occupied.add(Patch(original, fit(low), ground, clean))
+                    continue
                 }
                 val longest = Regex("[\\p{L}\\p{N}'’-]+").findAll(text)
                     .filter { token -> token.value.none { it.code in 0x3000..0x9fff } }
@@ -705,10 +831,15 @@ internal class PageAssistance(private val activity: ReaderActivity) {
             canvas.save()
             canvas.translate(origin.x,origin.y)
             canvas.scale(zoom,zoom)
-            for ((area,layout,ground) in patches) {
+            // Paint every repair before drawing lettering so overlapping mask margins
+            // cannot erase the end of a neighbouring translation.
+            for ((area,_,ground,clean) in patches) {
                 paper.color=ground
                 val radius=minOf(area.width(),area.height())*.14f
-                canvas.drawRoundRect(area,radius,radius,paper)
+                if (clean == null) canvas.drawRoundRect(area,radius,radius,paper)
+                else canvas.drawBitmap(clean, null, area, paper.apply { isFilterBitmap = true })
+            }
+            for ((area,layout) in patches) {
                 canvas.save()
                 canvas.translate(area.centerX()-layout.width/2f,area.centerY()-layout.height/2f)
                 layout.draw(canvas)

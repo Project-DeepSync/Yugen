@@ -49,7 +49,8 @@ class MetadataSearchActivity : AppCompatActivity() {
 	@Inject lateinit var opener: MetadataOpener
 	@Inject lateinit var settings: AppSettings
 
-	private val mode by lazy { settings.homeMode }
+	private val mode by lazy { intent.getStringExtra("filterMode")?.let { HomeMode.valueOf(it) } ?: settings.homeMode }
+	private val term by lazy { intent.getStringExtra("filterTerm") }
 	private val lockProvider by lazy { intent.getBooleanExtra(EXTRA_LOCK, false) }
 	private lateinit var dialog: BottomSheetDialog
 	private val density get() = resources.displayMetrics.density
@@ -69,7 +70,7 @@ class MetadataSearchActivity : AppCompatActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val providers = HomeMetadata.values().filter { it != HomeMetadata.SOURCES && metadataRepository.supports(it, mode) }
-		provider = settings.homeMetadataProvider.takeIf { it in providers } ?: providers.firstOrNull()
+		provider = intent.getStringExtra("filterProvider")?.let { HomeMetadata.valueOf(it) } ?: settings.homeMetadataProvider.takeIf { it in providers } ?: providers.firstOrNull()
 		var queryText = intent.getStringExtra(EXTRA_QUERY).orEmpty()
 		val initialQuery = queryText
 
@@ -92,7 +93,7 @@ class MetadataSearchActivity : AppCompatActivity() {
 		}
 		root.addView(heading)
 		root.addView(TextView(this).apply {
-			text = modeName
+			text = listOfNotNull(modeName, term).joinToString(" · ")
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
 			setTextColor(primary)
 			setPadding(dp(24), 0, dp(24), dp(8))
@@ -123,7 +124,7 @@ class MetadataSearchActivity : AppCompatActivity() {
 				}
 			}
 		}
-		root.addView(field)
+		if (term == null) root.addView(field)
 		if (!lockProvider && providers.size > 1) {
 			val chips = LinearLayout(this).apply {
 				orientation = LinearLayout.HORIZONTAL
@@ -183,13 +184,23 @@ class MetadataSearchActivity : AppCompatActivity() {
 			showStatus(getString(R.string.ds_no_tracker_for_mode))
 			return
 		}
-		if (query.isBlank()) return
+		if (query.isBlank() && term == null) return
 		progress.visibility = View.VISIBLE
 		status.visibility = View.GONE
 		adapter.submit(emptyList())
 		lifecycleScope.launch {
 			runCatching {
-				metadataRepository.search(p, query.trim(), mode, hideAdult = settings.isNsfwContentDisabled)
+				val filter = term
+				if (filter == null) metadataRepository.search(p, query.trim(), mode, hideAdult = settings.isNsfwContentDisabled)
+				else {
+					val tag = intent.getBooleanExtra("filterTag", false)
+					val filters = DiscoverFilters(
+						include = setOf(filter),
+						isTrackerTag = tag,
+						hideAdult = settings.isNsfwContentDisabled,
+					)
+					metadataRepository.discover(p, mode, filters, 1, 48).items.filterNot { filters.hideAdult && it.isAdult }
+				}
 			}.onSuccess {
 				progress.visibility = View.GONE
 				results = it
@@ -283,6 +294,10 @@ class MetadataSearchActivity : AppCompatActivity() {
 
 		private const val EXTRA_QUERY = "query"
 		private const val EXTRA_LOCK = "lock_provider"
+
+		fun filterIntent(context: Context, provider: HomeMetadata, mode: HomeMode, term: String, tag: Boolean): Intent =
+			intent(context, "", true).putExtra("filterProvider", provider.name).putExtra("filterMode", mode.name)
+				.putExtra("filterTerm", term).putExtra("filterTag", tag)
 
 		fun intent(context: Context, query: String, lockProvider: Boolean = false): Intent =
 			Intent(context, MetadataSearchActivity::class.java)

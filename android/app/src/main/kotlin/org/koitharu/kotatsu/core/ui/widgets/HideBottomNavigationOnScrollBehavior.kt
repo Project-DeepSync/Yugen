@@ -60,7 +60,7 @@ class HideBottomNavigationOnScrollBehavior @JvmOverloads constructor(
 		axes: Int,
 		type: Int,
 	): Boolean {
-		if (isPinned || axes != ViewCompat.SCROLL_AXIS_VERTICAL) {
+		if ((isPinned && (child as? FloatingBottomNavigationView)?.tracksContinueScroll != true) || axes and ViewCompat.SCROLL_AXIS_VERTICAL == 0) {
 			return false
 		}
 		lastStartedType = type
@@ -83,12 +83,22 @@ class HideBottomNavigationOnScrollBehavior @JvmOverloads constructor(
 		}
 	}
 
+	override fun onNestedScroll(
+		coordinatorLayout: CoordinatorLayout, child: NavigationBarView, target: View,
+		dxConsumed: Int, dyConsumed: Int, dxUnconsumed: Int, dyUnconsumed: Int,
+		type: Int, consumed: IntArray,
+	) {
+		// Observe only movement actually consumed by the list. Leave overscroll untouched.
+		if (dyConsumed != 0) (child as? FloatingBottomNavigationView)?.continueScrolling()
+	}
+
 	override fun onStopNestedScroll(
 		coordinatorLayout: CoordinatorLayout,
 		child: NavigationBarView,
 		target: View,
 		type: Int,
 	) {
+		(child as? FloatingBottomNavigationView)?.continueIdle()
 		if (!isPinned && (lastStartedType == ViewCompat.TYPE_TOUCH || type == ViewCompat.TYPE_NON_TOUCH)) {
 			animateBottomNavigationVisibility(child, child.translationY < child.height / 2)
 		}
