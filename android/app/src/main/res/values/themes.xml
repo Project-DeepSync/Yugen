@@ -245,6 +245,29 @@
 		<item name="popupMenuBackground">@drawable/m3_menu_background</item>
 	</style>
 
+	<!-- True dynamic colour: Expressive styling without the neutral palette overrides -->
+	<style name="ThemeOverlay.Kotatsu.Dynamic" parent="ThemeOverlay.Material3Expressive.DynamicColors.DayNight">
+		<item name="appBarLayoutStyle">@style/Widget.Kotatsu.AppBarLayout</item>
+		<item name="collapsingToolbarLayoutStyle">@style/Widget.Kotatsu.CollapsingToolbar</item>
+		<item name="collapsingToolbarLayoutMediumStyle">@style/Widget.Kotatsu.CollapsingToolbar.Medium</item>
+		<item name="collapsingToolbarLayoutLargeStyle">@style/Widget.Kotatsu.CollapsingToolbar.Large</item>
+		<item name="materialSearchBarStyle">@style/Widget.Kotatsu.SearchBar</item>
+		<item name="materialSearchViewStyle">@style/Widget.Kotatsu.SearchView</item>
+		<item name="materialSearchViewToolbarHeight">@dimen/search_bar_min_height</item>
+		<item name="toolbarStyle">@style/Widget.Kotatsu.Toolbar</item>
+		<item name="toolbarSurfaceStyle">@style/Widget.Material3Expressive.Toolbar.Surface</item>
+		<item name="android:popupMenuStyle">@style/Widget.Kotatsu.PopupMenu</item>
+		<item name="popupMenuStyle">@style/Widget.Kotatsu.PopupMenu</item>
+		<item name="android:actionOverflowMenuStyle">@style/Widget.Kotatsu.PopupMenu.Overflow</item>
+		<item name="actionOverflowMenuStyle">@style/Widget.Kotatsu.PopupMenu.Overflow</item>
+		<item name="android:listPopupWindowStyle">@style/Widget.Kotatsu.PopupMenu.ListPopupWindow</item>
+		<item name="listPopupWindowStyle">@style/Widget.Kotatsu.PopupMenu.ListPopupWindow</item>
+		<item name="android:dropDownListViewStyle">@style/Widget.Kotatsu.PopupMenu.ListView</item>
+		<item name="dropDownListViewStyle">@style/Widget.Kotatsu.PopupMenu.ListView</item>
+		<item name="android:popupBackground">@drawable/m3_menu_background</item>
+		<item name="popupMenuBackground">@drawable/m3_menu_background</item>
+	</style>
+
 	<!-- Changes only for night -->
 	<style name="ThemeOverlay.Kotatsu.Amoled" parent="" />
 
