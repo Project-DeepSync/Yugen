@@ -5,4 +5,6 @@ data class ScrobblerUser(
 	val nickname: String,
 	val avatar: String?,
 	val service: ScrobblerService,
+	/** Profile banner image, when the service has one (AniList). */
+	val banner: String? = null,
 )
