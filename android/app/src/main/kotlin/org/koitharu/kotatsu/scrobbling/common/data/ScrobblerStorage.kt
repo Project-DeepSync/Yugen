@@ -26,7 +26,7 @@ class ScrobblerStorage(context: Context, service: ScrobblerService) {
 	var user: ScrobblerUser?
 		get() = prefs.getString(KEY_USER, null)?.let {
 			val lines = it.lines()
-			if (lines.size != 4) {
+			if (lines.size !in 4..5) {
 				return@let null
 			}
 			ScrobblerUser(
@@ -34,6 +34,7 @@ class ScrobblerStorage(context: Context, service: ScrobblerService) {
 				nickname = lines[1],
 				avatar = lines[2].nullIfEmpty(),
 				service = ScrobblerService.valueOf(lines[3]),
+				banner = lines.getOrNull(4)?.nullIfEmpty(),
 			)
 		}
 		set(value) = prefs.edit {
@@ -46,6 +47,7 @@ class ScrobblerStorage(context: Context, service: ScrobblerService) {
 				.add(value.nickname)
 				.add(value.avatar.orEmpty())
 				.add(value.service.name)
+				.add(value.banner.orEmpty())
 				.complete()
 			putString(KEY_USER, str)
 		}
