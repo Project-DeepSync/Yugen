@@ -65,9 +65,11 @@ private const val META_FIELDS = """
 private fun collectionFields(anime: Boolean) = """
   lists {
     entries {
+      id
       progress
       updatedAt
       status
+      score(format: POINT_10_DECIMAL)
       media {
         id
         title { userPreferred romaji english native }
@@ -183,8 +185,10 @@ class AniListRepository @Inject constructor(
 					id
 					name
 					avatar {
+						large
 						medium
 					}
+					bannerImage
 					mediaListOptions {
 						scoreFormat
 					}
@@ -411,6 +415,37 @@ class AniListRepository @Inject constructor(
 		return true
 	}
 
+	override suspend fun updateEntry(entry: TrackerReadingEntry, status: String?, userRating: Float?): Boolean {
+		val args = buildString {
+			append("mediaId: ").append(entry.targetId)
+			when (status) {
+				"READING" -> append(", status: CURRENT")
+				"REPEATING" -> append(", status: REPEATING")
+				"COMPLETED" -> append(", status: COMPLETED")
+				"PLANNING" -> append(", status: PLANNING")
+				"PAUSED" -> append(", status: PAUSED")
+				"DROPPED" -> append(", status: DROPPED")
+			}
+			if (userRating != null) {
+				append(", scoreRaw: ").append((userRating * 10).toInt().coerceIn(0, 100))
+			}
+		}
+		doRequest(
+			REQUEST_MUTATION,
+			"SaveMediaListEntry($args) { id status score }",
+		)
+		return true
+	}
+
+	override suspend fun removeEntry(entry: TrackerReadingEntry): Boolean {
+		if (entry.entryId <= 0) return false
+		doRequest(
+			REQUEST_MUTATION,
+			"DeleteMediaListEntry(id: ${entry.entryId}) { deleted }",
+		)
+		return true
+	}
+
 	override suspend fun getMangaInfo(id: Long): ScrobblerMangaInfo {
 		val response = doRequest(
 			REQUEST_QUERY,
@@ -438,7 +473,7 @@ class AniListRepository @Inject constructor(
 		val perChunk = limit.coerceIn(1, 100)
 		val response = doRequest(
 			REQUEST_QUERY,
-			"MediaListCollection(userId: $userId, type: ${if (anime) "ANIME" else "MANGA"}, status: CURRENT, sort: UPDATED_TIME_DESC, chunk: 1, perChunk: $perChunk) { ${collectionFields(anime)} }",
+			"MediaListCollection(userId: $userId, type: ${if (anime) "ANIME" else "MANGA"}, status_in: [CURRENT, REPEATING], sort: UPDATED_TIME_DESC, chunk: 1, perChunk: $perChunk) { ${collectionFields(anime)} }",
 		)
 		val lists = response.getJSONObject("data").getJSONObject("MediaListCollection").getJSONArray("lists")
 		return parseEntries(lists, anime).sortedByDescending { it.updatedAt }.take(limit)
@@ -482,7 +517,8 @@ class AniListRepository @Inject constructor(
 					// AniList reports seconds
 					updatedAt = entry.optLong("updatedAt") * 1000L,
 					status = when (entry.optString("status")) {
-						"CURRENT", "REPEATING" -> "READING"
+						"CURRENT" -> "READING"
+						"REPEATING" -> "REPEATING"
 						"PLANNING" -> "PLANNING"
 						"COMPLETED" -> "COMPLETED"
 						"PAUSED" -> "PAUSED"
@@ -496,6 +532,8 @@ class AniListRepository @Inject constructor(
 					isNovel = !anime && media.optString("format") == "NOVEL",
 					isAnime = anime,
 					rating = media.optInt("averageScore", 0).takeIf { it > 0 }?.let { it / 10f },
+					userRating = entry.optDouble("score", 0.0).takeIf { it > 0 && it <= 10 }?.toFloat(),
+					entryId = entry.optLong("id"),
 					format = media.optString("format").takeIf { it.isNotBlank() && it != "null" },
 				)
 			}
@@ -852,8 +890,9 @@ class AniListRepository @Inject constructor(
 	private fun AniListUser(json: JSONObject) = ScrobblerUser(
 		id = json.getLong("id"),
 		nickname = json.getString("name"),
-		avatar = json.getJSONObject("avatar").getStringOrNull("medium"),
+		avatar = json.optJSONObject("avatar")?.let { it.getStringOrNull("large") ?: it.getStringOrNull("medium") },
 		service = ScrobblerService.ANILIST,
+		banner = json.getStringOrNull("bannerImage"),
 	)
 
 	data class EpisodePreview(val image: String, val title: String?, val duration: Long)
