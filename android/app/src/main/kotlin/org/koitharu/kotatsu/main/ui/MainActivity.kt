@@ -290,7 +290,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			)
 			// The avatar/app icon circle uses the same glass as the buttons beside it
 			viewBinding.libraryBrand?.let { brand ->
-				if (simple) brand.background = null
+				if (simple || (getsuHeader && settings.profileLeft)) brand.background = null
 				else if (glass) brand.background = org.koitharu.kotatsu.core.ui.widgets.topControlGlass(brand, circle = true)
 					?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(this@MainActivity, circle = true)
 			}

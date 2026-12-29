@@ -273,13 +273,14 @@ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
 private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, threadBack: (() -> Unit)?, left: Boolean, open: Boolean, preferences: () -> Unit) {
 	val profileContext = LocalContext.current
 	val openProfile: () -> Unit = { org.koitharu.kotatsu.community.openProfile(profileContext) }
+	val bareAvatar = angularLibrary && threadBack == null && (tab == 3 || left)
 	val brandLabel = if (threadBack == null) "Open profile" else null
 	var expanded by remember { mutableStateOf(false) }
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 		Box(Modifier.size(44.dp).onGloballyPositioned {
 			val b = it.boundsInRoot()
 			bounds.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
-		}.then(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.dockStyle == null) Modifier.headerPill() else Modifier).combinedClickable(
+		}.then(if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.dockStyle == null && !bareAvatar) Modifier.headerPill() else Modifier).combinedClickable(
 			onClick = threadBack ?: if (tab == 3) openProfile else if (left) preferences else actions.onOpenSettings,
 			onLongClick = if (left && tab != 3) openProfile else null,
 		), contentAlignment = Alignment.Center) {

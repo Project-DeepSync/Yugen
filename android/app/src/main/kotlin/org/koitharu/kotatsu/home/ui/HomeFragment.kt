@@ -562,9 +562,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		}
 		binding.ambientCover.imageTintMode = android.graphics.PorterDuff.Mode.SRC_ATOP
 		binding.ambientCover.imageTintList = android.content.res.ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 48))
-		if (getsu) binding.header.headerBrand.background = androidx.core.content.ContextCompat.getDrawable(
-			requireContext(), if (getsu) R.drawable.bg_getsu_header_mark else R.drawable.bg_yugen_frost_circle,
-		)
 		binding.header.headerMode.setTextColor(if (getsu) requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface) else accent)
 		binding.header.headerMode.icon = androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_expand_more)
 		binding.header.headerMode.iconTint = android.content.res.ColorStateList.valueOf(accent)
@@ -584,7 +581,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerActions, outlined = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.themedGlass(requireContext())
 		}
-		if (!getsu) binding.header.headerBrand.background =
+		binding.header.headerBrand.background = if (getsu) null else
 			org.koitharu.kotatsu.core.ui.widgets.topControlGlass(binding.header.headerBrand, circle = true, outlined = true)
 				?: org.koitharu.kotatsu.core.ui.widgets.topControlTint(requireContext(), circle = true)
 		listOf(binding.header.headerSettings, binding.header.headerBell, binding.header.headerSearch).forEach { button ->
