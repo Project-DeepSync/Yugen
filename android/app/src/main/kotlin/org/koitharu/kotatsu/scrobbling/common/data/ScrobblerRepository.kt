@@ -88,4 +88,20 @@ interface ScrobblerRepository {
 	 * @return `false` when this service cannot do it (it is then simply skipped by synchronisation).
 	 */
 	suspend fun setProgress(entry: TrackerReadingEntry, chapter: Int): Boolean = false
+
+	/**
+	 * Writes [status] (library vocabulary: READING, REPEATING, COMPLETED, PLANNING, PAUSED, DROPPED)
+	 * and/or the user's own [userRating] (0..10, 0 clears the score) for one library [entry], by the
+	 * tracker's own id, so no local manga is needed. A null argument is left as it is on the tracker.
+	 *
+	 * @return `false` when this service cannot write either field that way.
+	 */
+	suspend fun updateEntry(entry: TrackerReadingEntry, status: String?, userRating: Float?): Boolean = false
+
+	/**
+	 * Removes [entry] from the account's list on the tracker itself (not just the local link).
+	 *
+	 * @return `false` when this service has no known remove endpoint.
+	 */
+	suspend fun removeEntry(entry: TrackerReadingEntry): Boolean = false
 }
