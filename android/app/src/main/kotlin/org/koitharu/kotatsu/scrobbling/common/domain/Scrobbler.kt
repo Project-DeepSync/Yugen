@@ -222,6 +222,18 @@ abstract class Scrobbler(
 		return repository.setProgress(entry, chapter)
 	}
 
+	/** Writes status and/or the user's score for a library [entry]; see [ScrobblerRepository.updateEntry]. */
+	suspend fun updateEntry(entry: TrackerReadingEntry, status: String?, userRating: Float?): Boolean {
+		if (!isEnabled) return false
+		return repository.updateEntry(entry, status, userRating)
+	}
+
+	/** Removes a library [entry] from the tracker account itself; see [ScrobblerRepository.removeEntry]. */
+	suspend fun removeEntry(entry: TrackerReadingEntry): Boolean {
+		if (!isEnabled) return false
+		return repository.removeEntry(entry)
+	}
+
 	/**
 	 * Sets the progress of an already linked [mangaId] to [chapter] (a chapter or episode number, not a
 	 * chapter id). Same rules as [scrobble]: a "planned" entry that gets progress becomes "reading".
