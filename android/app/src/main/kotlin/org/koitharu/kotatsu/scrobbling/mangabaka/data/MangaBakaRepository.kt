@@ -210,17 +210,41 @@ class MangaBakaRepository @Inject constructor(
 
 	override suspend fun setProgress(entry: TrackerReadingEntry, chapter: Int): Boolean {
 		// Only the two keys we own are sent: MangaBaka nulls out any key present in the PUT body, so
-		// rating, dates and privacy stay as the user set them. "rereading" is reported as READING by
-		// the library list and is written back as plain "reading".
+		// rating, dates and privacy stay as the user set them.
 		val state = when (entry.status) {
 			"COMPLETED" -> "completed"
 			"PAUSED" -> "paused"
 			"DROPPED" -> "dropped"
+			"REPEATING" -> "rereading"
 			else -> "reading"
 		}
 		val json = JSONObject()
 			.put("state", state)
 			.put("progress_chapter", chapter)
+		val request = Request.Builder()
+			.url("$BASE_API_URL/my/library/${entry.targetId}")
+			.put(json.toString().toJsonBody())
+			.build()
+		okHttp.newCall(request).await().parseJson()
+		return true
+	}
+
+	override suspend fun updateEntry(entry: TrackerReadingEntry, status: String?, userRating: Float?): Boolean {
+		// Only the keys we own are sent, so progress, dates and privacy stay as they are
+		val json = JSONObject()
+		when (status) {
+			"READING" -> json.put("state", "reading")
+			"REPEATING" -> json.put("state", "rereading")
+			"COMPLETED" -> json.put("state", "completed")
+			"PLANNING" -> json.put("state", "plan_to_read")
+			"PAUSED" -> json.put("state", "paused")
+			"DROPPED" -> json.put("state", "dropped")
+		}
+		if (userRating != null) {
+			val rating = (userRating * 10).toInt().coerceIn(0, 100)
+			json.put("rating", if (rating > 0) rating else JSONObject.NULL)
+		}
+		if (json.length() == 0) return false
 		val request = Request.Builder()
 			.url("$BASE_API_URL/my/library/${entry.targetId}")
 			.put(json.toString().toJsonBody())
@@ -323,7 +347,7 @@ class MangaBakaRepository @Inject constructor(
 	override suspend fun getReadingList(limit: Int, anime: Boolean): List<TrackerReadingEntry> =
 		// MangaBaka has no anime
 		if (anime) emptyList() else
-		fetchLibrary().filter { it.status == "READING" }.take(limit)
+		fetchLibrary().filter { it.status == "READING" || it.status == "REPEATING" }.take(limit)
 
 	override suspend fun getLibrary(anime: Boolean): List<TrackerReadingEntry> =
 		if (anime) emptyList() else fetchLibrary()
@@ -353,7 +377,8 @@ class MangaBakaRepository @Inject constructor(
 				// the list has no activity timestamp we can rely on; keep the server's order
 				updatedAt = (rows.length() - i).toLong(),
 				status = when (row.getStringOrNull("state")) {
-					"reading", "rereading" -> "READING"
+					"reading" -> "READING"
+					"rereading" -> "REPEATING"
 					"completed" -> "COMPLETED"
 					"paused", "on_hold" -> "PAUSED"
 					"dropped" -> "DROPPED"
@@ -364,6 +389,7 @@ class MangaBakaRepository @Inject constructor(
 				format = series.getStringOrNull("type"),
 				releaseStatus = series.getStringOrNull("status"),
 				rating = series.optDouble("rating").takeIf { it > 0 && it <= 100 }?.let { (it / 10).toFloat() },
+				userRating = row.optDouble("rating", 0.0).takeIf { it > 0 && it <= 100 }?.let { (it / 10).toFloat() },
 				adult = series.optString("content_rating") in setOf("pornographic", "erotica"),
 				terms = series.optJSONArray("genres").strings() + series.optJSONArray("tags").strings(),
 			)
