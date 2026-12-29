@@ -2,6 +2,13 @@ package org.koitharu.kotatsu.scrobbling.common.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,8 +61,13 @@ internal fun TrackerLibraryScreen(
 	onMovies: (Boolean) -> Unit, onMode: (HomeMode) -> Unit, retry: () -> Unit, close: () -> Unit,
 	open: (LibraryTitle, Boolean) -> Unit,
 	export: (String, List<LibraryTitle>, List<LibraryTitle>) -> Unit, sync: () -> Unit,
+	editProgress: suspend (TrackerReadingEntry, Int) -> Boolean,
+	editEntry: suspend (TrackerReadingEntry, String?, Float?) -> Boolean,
+	removeEntry: suspend (LibraryTitle, TrackerReadingEntry) -> Boolean,
+	edited: () -> Unit,
 ) {
 	val c = MaterialTheme.colorScheme
+	val context = LocalContext.current
 	val page = result?.getOrNull()
 	val visual = mode == HomeMode.ANIME
 	val name = stringResource(when {
@@ -70,9 +82,18 @@ internal fun TrackerLibraryScreen(
 	val subtitle = stringResource(tracker?.titleResId ?: R.string.ds_sync_filter_all)
 	var query by rememberSaveable(mode, movies) { mutableStateOf("") }
 	var search by rememberSaveable(mode, movies) { mutableStateOf(false) }
-	var sort by rememberSaveable { mutableIntStateOf(0) }
-	var layout by rememberSaveable { mutableIntStateOf(0) }
-	var reversed by rememberSaveable { mutableStateOf(false) }
+	val prefs = remember {
+		context.getSharedPreferences("tracker_library", android.content.Context.MODE_PRIVATE)
+	}
+	var sort by rememberSaveable { mutableIntStateOf(prefs.getInt("sort", 0).coerceIn(0, sorts.lastIndex)) }
+	var layout by rememberSaveable { mutableIntStateOf(prefs.getInt("layout", 0).coerceIn(0, layouts.lastIndex)) }
+	var reversed by rememberSaveable { mutableStateOf(prefs.getBoolean("reversed", false)) }
+	LaunchedEffect(sort, layout, reversed) {
+		prefs.edit().putInt("sort", sort).putInt("layout", layout).putBoolean("reversed", reversed).apply()
+	}
+	var quickEdit by remember { mutableStateOf<LibraryTitle?>(null) }
+	var quickEditDirty by remember { mutableStateOf(false) }
+	var profile by remember { mutableStateOf(false) }
 	var genre by rememberSaveable(mode, movies, tracker) { mutableStateOf<String?>(null) }
 	var menu by remember { mutableStateOf(false) }
 	var genres by remember { mutableStateOf(false) }
@@ -90,11 +111,16 @@ internal fun TrackerLibraryScreen(
 	}
 	val tabs = linkedMapOf(
 		"READING" to if (visual) "Watching" else stringResource(R.string.ds_status_reading),
+	)
+	if (rows.any { it.entry.status == "REPEATING" }) {
+		tabs["REPEATING"] = stringResource(if (visual) R.string.status_re_watching else R.string.status_re_reading)
+	}
+	tabs.putAll(linkedMapOf(
 		"COMPLETED" to stringResource(R.string.ds_status_completed),
 		"PLANNING" to stringResource(R.string.ds_status_planning),
 		"PAUSED" to stringResource(R.string.ds_status_paused),
 		"DROPPED" to stringResource(R.string.ds_status_dropped),
-	)
+	))
 	if (service == null && (page?.trackers?.size ?: 0) > 1) tabs["SYNC"] = stringResource(R.string.ds_sync_out_of_sync)
 	var selection by rememberSaveable(mode, movies, tracker) { mutableStateOf<String?>(null) }
 	val status = selection?.takeIf { it in tabs } ?: remember(rows) { tabs.keys.firstOrNull { key -> rows.any { it.entry.status == key } } ?: "READING" }
@@ -106,18 +132,18 @@ internal fun TrackerLibraryScreen(
 				e.altTitles.any { it.contains(q, true) } || e.terms.any { it.contains(q, true) })
 		}
 	}
-	val counts = remember(filtered) { filtered.groupingBy { it.entry.status }.eachCount() + ("SYNC" to filtered.count { it.behind }) }
+	val counts = remember(rows) { rows.groupingBy { it.entry.status }.eachCount() + ("SYNC" to rows.count { it.behind }) }
 	val shown = remember(filtered, status, sort) {
 		val pool = filtered.filter { if (status == "SYNC") it.behind else it.entry.status == status }
 		when (sort) {
 			1 -> pool.sortedBy { it.entry.title.lowercase() }
-			2 -> pool.sortedByDescending { it.entry.rating ?: -1f }
+			2 -> pool.sortedByDescending { it.entry.userRating ?: it.entry.rating ?: -1f }
 			3 -> pool.sortedByDescending { it.entry.chapter }
 			else -> pool.sortedByDescending { it.entry.updatedAt }
 		}
 	}
 	val resume = remember(rows) {
-		rows.asSequence().filter { it.entry.status == "READING" && it.entry.chapter > 0 &&
+		rows.asSequence().filter { (it.entry.status == "READING" || it.entry.status == "REPEATING") && it.entry.chapter > 0 &&
 			(it.entry.totalChapters <= 0 || it.entry.chapter < it.entry.totalChapters) }
 			.maxByOrNull { it.entry.updatedAt }
 	}?.takeIf { showResume && !search }
@@ -132,7 +158,7 @@ internal fun TrackerLibraryScreen(
 		val canSync = service == null && (page?.trackers?.size ?: 0) > 1
 		val options = if (canSync) 6 else 5
 		val icons = listOf(R.drawable.ic_sort_by_date, R.drawable.ic_sort_by_name, R.drawable.ic_star_rate, R.drawable.ic_sort_asc)
-		val hints = listOf("Latest activity first", "Alphabetical order", "Highest rated first", "Furthest along first")
+		val hints = listOf("Latest activity first", "Alphabetical order", "Your highest scores first", "Furthest along first")
 		ModalBottomSheet(
 			onDismissRequest = { menu = false },
 			sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
@@ -181,6 +207,12 @@ internal fun TrackerLibraryScreen(
 			}
 		}
 	}
+	val headerUsers = remember(page, tracker) {
+		val all = page?.trackers.orEmpty().mapNotNull { page?.users?.get(it) }
+		val first = tracker?.let { page?.users?.get(it) }
+		if (first == null) all else listOf(first) + all.filter { it.service != first.service }
+	}
+	val greetingUser = headerUsers.singleOrNull() ?: tracker?.let { page?.users?.get(it) }
 	val backdrop = if (gradient) Modifier.background(Brush.verticalGradient(listOf(c.primary.copy(.105f), Color.Transparent), endY = 800f)) else Modifier
 	Column(Modifier.fillMaxSize().background(c.background).then(backdrop).safeDrawingPadding().imePadding()) {
 		Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -193,8 +225,23 @@ internal fun TrackerLibraryScreen(
 				TextButton(::stopSearch) { Text(stringResource(R.string.close)) }
 			} else {
 				LibraryButton(R.drawable.ic_arrow_back, stringResource(R.string.close), close)
+				if (headerUsers.isNotEmpty()) {
+					Row(
+						Modifier.clickable { profile = true }
+							.semantics { contentDescription = "Tracker profile" }
+							.padding(horizontal = 2.dp),
+					) {
+						headerUsers.take(3).forEachIndexed { index, user ->
+							TrackerAvatar(user, 38.dp, Modifier.offset(x = (-10 * index).dp))
+						}
+					}
+				}
 				Box(Modifier.weight(1f)) {
 					Column(Modifier.fillMaxWidth().clickable(enabled = (service == null || tv) && !syncing) { accounts = true }.padding(horizontal = 6.dp)) {
+						greetingUser?.let { user ->
+							Text(greetingFor(user.nickname), color = c.primary, fontSize = 11.sp,
+								fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+						}
 						Text(name, color = c.onBackground, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 						Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
 							val unit = when {
@@ -240,13 +287,20 @@ internal fun TrackerLibraryScreen(
 				LibraryButton(R.drawable.ic_more_vert, "Library options") { menu = true }
 			}
 		}
-		LazyRow(state = strip, contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			items(keys) { key ->
+		LazyRow(state = strip, contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+			itemsIndexed(keys) { index, key ->
 				val active = status == key
 				val bg by animateColorAsState(if (active) c.primary else c.onSurface.copy(.065f), label = "Status")
 				val ink = if (active) c.onPrimary else c.onSurfaceVariant
-				Row(Modifier.clip(CircleShape).background(bg).border(1.dp, c.onSurface.copy(.08f), CircleShape).clickable { selection = key }
-					.semantics { selected = active }.padding(horizontal = 13.dp, vertical = 7.dp),
+				val shape = when {
+					keys.size == 1 -> RoundedCornerShape(20.dp)
+					index == 0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+					index == keys.lastIndex -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+					else -> RoundedCornerShape(8.dp)
+				}
+				val pad by animateDpAsState(if (active) 16.dp else 12.dp, label = "StatusPad")
+				Row(Modifier.clip(shape).background(bg).border(1.dp, c.onSurface.copy(.08f), shape).clickable { selection = key }
+					.semantics { selected = active }.padding(horizontal = pad, vertical = 8.dp),
 					verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
 					Text(tabs.getValue(key).uppercase(), color = ink, fontSize = 11.sp, letterSpacing = .35.sp, fontWeight = FontWeight.SemiBold)
 					Text((counts[key] ?: 0).toString(), Modifier.background(ink.copy(.1f), CircleShape).padding(horizontal = 6.dp),
@@ -277,6 +331,13 @@ internal fun TrackerLibraryScreen(
 			Text(stringResource(R.string.ds_sync_unreachable, stringResource(it.titleResId)), Modifier.clickable { retry() }.padding(horizontal = 14.dp), color = c.error)
 		}
 		if (syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
+		var refreshing by remember { mutableStateOf(false) }
+		LaunchedEffect(result) { if (result != null) refreshing = false }
+		PullToRefreshBox(
+			isRefreshing = refreshing,
+			onRefresh = { refreshing = true; retry() },
+			modifier = Modifier.fillMaxSize(),
+		) {
 		Box(Modifier.fillMaxSize()) {
 			when {
 				result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -295,7 +356,9 @@ internal fun TrackerLibraryScreen(
 					),
 					contentPadding = PaddingValues(bottom = if (resume == null) 20.dp else 100.dp),
 					horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-					items(shown) { row -> LibraryCardView(row, layout) { open(row, false) } }
+					gridItems(shown) { row ->
+						LibraryCardView(row, layout, click = { open(row, false) }, longClick = { quickEdit = row })
+					}
 				}
 			}
 			if (resume != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -303,6 +366,32 @@ internal fun TrackerLibraryScreen(
 				ResumeTitle(resume.entry) { open(resume, true) }
 			}
 		}
+		}
+	}
+	quickEdit?.let { title ->
+		QuickEditSheet(
+			title = title,
+			visual = visual,
+			editProgress = editProgress,
+			editEntry = editEntry,
+			removeEntry = removeEntry,
+			onChanged = { quickEditDirty = true },
+			onDismiss = {
+				quickEdit = null
+				if (quickEditDirty) {
+					quickEditDirty = false
+					edited()
+				}
+			},
+		)
+	}
+	if (profile && headerUsers.isNotEmpty()) {
+		TrackerProfileSheet(
+			users = headerUsers,
+			rows = rows,
+			visual = visual,
+			onDismiss = { profile = false },
+		)
 	}
 }
 
@@ -356,20 +445,36 @@ private fun ProgressLine(entry: TrackerReadingEntry, color: Color, track: Color)
 
 @Composable
 private fun Score(entry: TrackerReadingEntry, modifier: Modifier = Modifier) {
-	val score = entry.rating?.takeIf { it > 0f && it <= 10f }
-	Row(modifier.background(Color.Black.copy(.68f), CircleShape).padding(horizontal = 6.dp, vertical = 3.dp),
-		verticalAlignment = Alignment.CenterVertically) {
-		Text("★ ", color = Color(0xFFFFC453), fontSize = 11.sp, lineHeight = 13.sp)
-		Text(score?.let { "%.1f".format(it) } ?: "—", color = Color.White, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold)
+	val c = MaterialTheme.colorScheme
+	val user = entry.userRating?.takeIf { it > 0f && it <= 10f }
+	val score = user ?: entry.rating?.takeIf { it > 0f && it <= 10f }
+	Row(
+		modifier
+			.background(if (user != null) c.primary else Color.Black.copy(.68f), CircleShape)
+			.semantics {
+				contentDescription = when {
+					user != null -> "Your score ${"%.1f".format(user)}"
+					score != null -> "Average score ${"%.1f".format(score)}"
+					else -> "Not scored"
+				}
+			}
+			.padding(horizontal = 6.dp, vertical = 3.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Text("★ ", color = if (user != null) c.onPrimary else Color(0xFFFFC453), fontSize = 11.sp, lineHeight = 13.sp)
+		Text(score?.let { "%.1f".format(it) } ?: "—", color = if (user != null) c.onPrimary else Color.White,
+			fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold)
 	}
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LibraryCardView(row: LibraryTitle, layout: Int, click: () -> Unit) {
+private fun LibraryCardView(row: LibraryTitle, layout: Int, click: () -> Unit, longClick: () -> Unit = {}) {
 	val e = row.entry
 	val c = MaterialTheme.colorScheme
 	val shape = RoundedCornerShape(14.dp)
-	val card = Modifier.fillMaxWidth().clip(shape).background(c.surfaceContainer).clickable(onClick = click)
+	val card = Modifier.fillMaxWidth().clip(shape).background(c.surfaceContainer)
+		.combinedClickable(onClick = click, onLongClick = longClick)
 	if (layout == 2) {
 		Row(card.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			AsyncImage(e.coverUrl, null, Modifier.size(50.dp, 72.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
@@ -442,5 +547,347 @@ private fun ResumeTitle(entry: TrackerReadingEntry, click: () -> Unit) {
 		}
 		Icon(rememberAnyDrawablePainter(if (entry.isAnime) R.drawable.ic_play else R.drawable.ic_book_page), null,
 			Modifier.size(36.dp).background(c.primary, CircleShape).padding(8.dp), tint = c.onPrimary)
+	}
+}
+
+private fun greetingFor(nickname: String): String {
+	val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+	val part = when (hour) {
+		in 5..11 -> "Good morning"
+		in 12..16 -> "Good afternoon"
+		in 17..21 -> "Good evening"
+		else -> "Good night"
+	}
+	return "$part, $nickname"
+}
+
+@Composable
+private fun TrackerAvatar(user: ScrobblerUser, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+	val c = MaterialTheme.colorScheme
+	Box(
+		modifier.size(size).clip(CircleShape).background(c.primaryContainer)
+			.border(2.dp, c.background, CircleShape),
+		contentAlignment = Alignment.Center,
+	) {
+		if (!user.avatar.isNullOrBlank()) {
+			AsyncImage(user.avatar, user.nickname, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+		} else {
+			Text(
+				user.nickname.firstOrNull()?.uppercase() ?: "?",
+				color = c.onPrimaryContainer, fontWeight = FontWeight.Bold,
+				fontSize = (size.value * 0.42f).sp,
+			)
+		}
+	}
+}
+
+private fun statusLabel(status: String, visual: Boolean): String = when (status) {
+	"READING" -> if (visual) "Watching" else "Reading"
+	"REPEATING" -> if (visual) "Re-watching" else "Re-reading"
+	"COMPLETED" -> "Completed"
+	"PLANNING" -> "Planning"
+	"PAUSED" -> "Paused"
+	"DROPPED" -> "Dropped"
+	else -> status
+}
+
+private val EDITABLE_STATUSES = listOf("READING", "REPEATING", "COMPLETED", "PLANNING", "PAUSED", "DROPPED")
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun QuickEditSheet(
+	title: LibraryTitle,
+	visual: Boolean,
+	editProgress: suspend (TrackerReadingEntry, Int) -> Boolean,
+	editEntry: suspend (TrackerReadingEntry, String?, Float?) -> Boolean,
+	removeEntry: suspend (LibraryTitle, TrackerReadingEntry) -> Boolean,
+	onChanged: () -> Unit,
+	onDismiss: () -> Unit,
+) {
+	val c = MaterialTheme.colorScheme
+	val scope = rememberCoroutineScope()
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+		containerColor = c.surface, contentColor = c.onSurface,
+	) {
+		Column(
+			Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+				.padding(horizontal = 20.dp).padding(bottom = 28.dp),
+			verticalArrangement = Arrangement.spacedBy(16.dp),
+		) {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+				AsyncImage(
+					title.entry.coverUrl, null,
+					Modifier.size(52.dp, 74.dp).clip(RoundedCornerShape(10.dp)),
+					contentScale = ContentScale.Crop,
+				)
+				Column(Modifier.weight(1f)) {
+					Text(title.entry.title, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+						maxLines = 2, overflow = TextOverflow.Ellipsis)
+					Text(
+						"Quick edit · saves to your tracker right away",
+						color = c.onSurfaceVariant, fontSize = 12.sp,
+					)
+				}
+			}
+			title.group.forEach { entry ->
+				QuickEditEntry(
+					title = title,
+					entry = entry,
+					visual = visual,
+					editProgress = editProgress,
+					editEntry = editEntry,
+					removeEntry = removeEntry,
+					onChanged = onChanged,
+					onRemoved = onDismiss,
+					scope = scope,
+				)
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickEditEntry(
+	title: LibraryTitle,
+	entry: TrackerReadingEntry,
+	visual: Boolean,
+	editProgress: suspend (TrackerReadingEntry, Int) -> Boolean,
+	editEntry: suspend (TrackerReadingEntry, String?, Float?) -> Boolean,
+	removeEntry: suspend (LibraryTitle, TrackerReadingEntry) -> Boolean,
+	onChanged: () -> Unit,
+	onRemoved: () -> Unit,
+	scope: kotlinx.coroutines.CoroutineScope,
+) {
+	val c = MaterialTheme.colorScheme
+	var status by remember(entry.service, entry.targetId) { mutableStateOf(entry.status) }
+	var progress by remember(entry.service, entry.targetId) { mutableIntStateOf(entry.chapter) }
+	var rating by remember(entry.service, entry.targetId) { mutableStateOf(entry.userRating ?: 0f) }
+	var busy by remember(entry.service, entry.targetId) { mutableStateOf(false) }
+	var confirmRemove by remember(entry.service, entry.targetId) { mutableStateOf(false) }
+	val canRemove = entry.service == ScrobblerService.MAL ||
+		(entry.service == ScrobblerService.ANILIST && entry.entryId > 0)
+	val ratingStep = if (entry.service == ScrobblerService.MAL || entry.service == ScrobblerService.SIMKL) 1f else 0.5f
+
+	fun run(write: suspend () -> Boolean, revert: () -> Unit) {
+		if (busy) return
+		busy = true
+		scope.launch {
+			if (write()) onChanged() else revert()
+			busy = false
+		}
+	}
+
+	Column(
+		Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surfaceContainer)
+			.padding(16.dp),
+		verticalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Text(stringResource(entry.service.titleResId), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+			Spacer(Modifier.weight(1f))
+			if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+		}
+		FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+			EDITABLE_STATUSES.forEach { candidate ->
+				val active = status == candidate
+				val bg by animateColorAsState(if (active) c.primary else c.onSurface.copy(.07f), label = "EditStatus")
+				Text(
+					statusLabel(candidate, visual),
+					color = if (active) c.onPrimary else c.onSurfaceVariant,
+					fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+					modifier = Modifier.clip(CircleShape).background(bg)
+						.clickable(enabled = !busy && !active) {
+							val before = status
+							status = candidate
+							run({ editEntry(entry, candidate, null) }) { status = before }
+						}
+						.semantics { selected = active }
+						.padding(horizontal = 12.dp, vertical = 7.dp),
+				)
+			}
+		}
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			Text(if (entry.isAnime) "Episode" else "Chapter", color = c.onSurfaceVariant, fontSize = 13.sp,
+				modifier = Modifier.weight(1f))
+			StepperButton("−", enabled = !busy && progress > 0) {
+				val before = progress
+				progress = (progress - 1).coerceAtLeast(0)
+				run({ editProgress(entry, progress) }) { progress = before }
+			}
+			Text(
+				if (entry.totalChapters > 0) "$progress / ${entry.totalChapters}" else "$progress",
+				fontWeight = FontWeight.Bold, fontSize = 15.sp,
+			)
+			StepperButton("+", enabled = !busy) {
+				val before = progress
+				progress += 1
+				run({ editProgress(entry, progress) }) { progress = before }
+			}
+		}
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+			Text("Your score", color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.weight(1f))
+			StepperButton("−", enabled = !busy && rating > 0f) {
+				val before = rating
+				rating = (rating - ratingStep).coerceAtLeast(0f)
+				run({ editEntry(entry, null, rating) }) { rating = before }
+			}
+			Text(
+				if (rating > 0f) "★ ${"%.1f".format(rating)}" else "★ —",
+				color = if (rating > 0f) c.primary else c.onSurfaceVariant,
+				fontWeight = FontWeight.Bold, fontSize = 15.sp,
+			)
+			StepperButton("+", enabled = !busy && rating < 10f) {
+				val before = rating
+				rating = (rating + ratingStep).coerceAtMost(10f)
+				run({ editEntry(entry, null, rating) }) { rating = before }
+			}
+		}
+		if (canRemove) {
+			if (confirmRemove) {
+				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					Text("Remove from ${stringResource(entry.service.titleResId)}?", color = c.error,
+						fontSize = 13.sp, modifier = Modifier.weight(1f))
+					TextButton(onClick = { confirmRemove = false }, enabled = !busy) { Text("Keep") }
+					TextButton(
+						onClick = {
+							run({ removeEntry(title, entry).also { if (it) onRemoved() } }) { }
+						},
+						enabled = !busy,
+					) { Text("Remove", color = c.error) }
+				}
+			} else {
+				TextButton(onClick = { confirmRemove = true }, enabled = !busy) {
+					Text("Remove from list", color = c.error)
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun StepperButton(label: String, enabled: Boolean, click: () -> Unit) {
+	val c = MaterialTheme.colorScheme
+	Box(
+		Modifier.size(38.dp).clip(CircleShape)
+			.background(if (enabled) c.primaryContainer else c.onSurface.copy(.06f))
+			.clickable(enabled = enabled, onClick = click)
+			.semantics { contentDescription = if (label == "+") "Increase" else "Decrease" },
+		contentAlignment = Alignment.Center,
+	) {
+		Text(label, color = if (enabled) c.onPrimaryContainer else c.onSurfaceVariant,
+			fontSize = 18.sp, fontWeight = FontWeight.Bold)
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrackerProfileSheet(
+	users: List<ScrobblerUser>,
+	rows: List<LibraryTitle>,
+	visual: Boolean,
+	onDismiss: () -> Unit,
+) {
+	val c = MaterialTheme.colorScheme
+	var chosen by remember(users) { mutableStateOf(users.first()) }
+	val mine = remember(rows, chosen) {
+		rows.mapNotNull { row -> row.group.firstOrNull { it.service == chosen.service } }
+	}
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+		shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+		containerColor = c.surface, contentColor = c.onSurface,
+	) {
+		Column(Modifier.fillMaxWidth().padding(bottom = 28.dp)) {
+			Box(Modifier.fillMaxWidth().height(132.dp)) {
+				if (!chosen.banner.isNullOrBlank()) {
+					AsyncImage(chosen.banner, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+					Spacer(
+						Modifier.matchParentSize().background(
+							Brush.verticalGradient(listOf(Color.Transparent, c.surface.copy(.55f), c.surface)),
+						),
+					)
+				} else {
+					Spacer(
+						Modifier.matchParentSize().background(
+							Brush.linearGradient(listOf(c.primary.copy(.35f), c.tertiary.copy(.25f), Color.Transparent)),
+						),
+					)
+				}
+				Row(
+					Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp),
+					verticalAlignment = Alignment.Bottom,
+					horizontalArrangement = Arrangement.spacedBy(14.dp),
+				) {
+					TrackerAvatar(chosen, 72.dp)
+					Column(Modifier.padding(bottom = 6.dp)) {
+						Text(chosen.nickname, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+							maxLines = 1, overflow = TextOverflow.Ellipsis)
+						Text(stringResource(chosen.service.titleResId), color = c.onSurfaceVariant, fontSize = 13.sp)
+					}
+				}
+			}
+			if (users.size > 1) {
+				LazyRow(
+					contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp),
+				) {
+					items(users) { user ->
+						val active = user.service == chosen.service
+						Row(
+							Modifier.clip(CircleShape)
+								.background(if (active) c.primary else c.onSurface.copy(.07f))
+								.clickable { chosen = user }
+								.semantics { selected = active }
+								.padding(horizontal = 12.dp, vertical = 7.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(7.dp),
+						) {
+							TrackerAvatar(user, 22.dp)
+							Text(user.nickname, color = if (active) c.onPrimary else c.onSurfaceVariant,
+								fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+						}
+					}
+				}
+			}
+			val scored = mine.mapNotNull { it.userRating?.takeIf { score -> score > 0f } }
+			val stats = listOf(
+				"Titles" to mine.size.toString(),
+				statusLabel("READING", visual) to mine.count { it.status == "READING" || it.status == "REPEATING" }.toString(),
+				"Completed" to mine.count { it.status == "COMPLETED" }.toString(),
+				"Planning" to mine.count { it.status == "PLANNING" }.toString(),
+				"Mean score" to if (scored.isEmpty()) "—" else "%.1f".format(scored.average()),
+				(if (visual) "Episodes" else "Chapters") to mine.sumOf { it.chapter }.toString(),
+			)
+			Column(
+				Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+				verticalArrangement = Arrangement.spacedBy(10.dp),
+			) {
+				stats.chunked(3).forEach { chunk ->
+					Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+						chunk.forEach { (label, value) ->
+							Column(
+								Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+									.background(c.surfaceContainer).padding(vertical = 12.dp),
+								horizontalAlignment = Alignment.CenterHorizontally,
+							) {
+								Text(value, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = c.primary)
+								Text(label.uppercase(), color = c.onSurfaceVariant, fontSize = 10.sp,
+									letterSpacing = .6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							}
+						}
+						repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
+					}
+				}
+				Text(
+					"Stats from the list loaded here · tap a cover and hold to quick-edit status, progress and score",
+					color = c.onSurfaceVariant, fontSize = 12.sp,
+				)
+			}
+		}
 	}
 }
