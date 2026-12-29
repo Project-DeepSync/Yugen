@@ -347,3 +347,8 @@
 -keep,includedescriptorclasses interface androidx.fragment.app.** { public *; }
 -keep class androidx.appcompat.app.AppCompatActivity { public *; protected *; }
 -keep class com.google.android.material.bottomsheet.BottomSheetDialogFragment { public *; protected *; }
+
+# ONNX Runtime builds TensorInfo and other results through JNI by name/signature.
+# Its bundled rules only protect telemetry. R8 must also retain these constructors.
+-keep class ai.onnxruntime.** { *; }
+-keep interface ai.onnxruntime.** { *; }

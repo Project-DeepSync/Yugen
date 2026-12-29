@@ -1,0 +1,1400 @@
+More|🀄|1f004|mahjong tile red dragon
+More|🃏|1f0cf|playing card black joker
+More|🅰|1f170|negative squared latin capital letter a
+More|🅱|1f171|negative squared latin capital letter b
+More|🅾|1f17e|negative squared latin capital letter o
+More|🅿|1f17f|negative squared latin capital letter p
+More|🆎|1f18e|negative squared ab
+More|🆑|1f191|squared cl
+More|🆒|1f192|squared cool
+More|🆓|1f193|squared free
+More|🆔|1f194|squared id
+More|🆕|1f195|squared new
+More|🆖|1f196|squared ng
+More|🆗|1f197|squared ok
+More|🆘|1f198|squared sos
+More|🆙|1f199|squared up with exclamation mark
+More|🆚|1f19a|squared vs
+More|🇦|1f1e6|regional indicator symbol letter a
+More|🇧|1f1e7|regional indicator symbol letter b
+More|🇨|1f1e8|regional indicator symbol letter c
+More|🇩|1f1e9|regional indicator symbol letter d
+More|🇪|1f1ea|regional indicator symbol letter e
+More|🇫|1f1eb|regional indicator symbol letter f
+More|🇬|1f1ec|regional indicator symbol letter g
+More|🇭|1f1ed|regional indicator symbol letter h
+More|🇮|1f1ee|regional indicator symbol letter i
+More|🇯|1f1ef|regional indicator symbol letter j
+More|🇰|1f1f0|regional indicator symbol letter k
+More|🇱|1f1f1|regional indicator symbol letter l
+More|🇲|1f1f2|regional indicator symbol letter m
+More|🇳|1f1f3|regional indicator symbol letter n
+More|🇴|1f1f4|regional indicator symbol letter o
+More|🇵|1f1f5|regional indicator symbol letter p
+More|🇶|1f1f6|regional indicator symbol letter q
+More|🇷|1f1f7|regional indicator symbol letter r
+More|🇸|1f1f8|regional indicator symbol letter s
+More|🇹|1f1f9|regional indicator symbol letter t
+More|🇺|1f1fa|regional indicator symbol letter u
+More|🇻|1f1fb|regional indicator symbol letter v
+More|🇼|1f1fc|regional indicator symbol letter w
+More|🇽|1f1fd|regional indicator symbol letter x
+More|🇾|1f1fe|regional indicator symbol letter y
+More|🇿|1f1ff|regional indicator symbol letter z
+More|🈁|1f201|squared katakana koko
+More|🈂|1f202|squared katakana sa
+More|🈚|1f21a|squared cjk unified ideograph-7121
+More|🈯|1f22f|squared cjk unified ideograph-6307
+More|🈲|1f232|squared cjk unified ideograph-7981
+More|🈳|1f233|squared cjk unified ideograph-7a7a
+More|🈴|1f234|squared cjk unified ideograph-5408
+More|🈵|1f235|squared cjk unified ideograph-6e80
+More|🈶|1f236|squared cjk unified ideograph-6709
+More|🈷|1f237|squared cjk unified ideograph-6708
+More|🈸|1f238|squared cjk unified ideograph-7533
+More|🈹|1f239|squared cjk unified ideograph-5272
+More|🈺|1f23a|squared cjk unified ideograph-55b6
+More|🉐|1f250|circled ideograph advantage
+More|🉑|1f251|circled ideograph accept
+Nature|🌀|1f300|cyclone
+Nature|🌁|1f301|foggy
+Nature|🌂|1f302|closed umbrella
+Nature|🌃|1f303|night with stars
+Nature|🌄|1f304|sunrise over mountains
+Nature|🌅|1f305|sunrise
+Nature|🌆|1f306|cityscape at dusk
+Nature|🌇|1f307|sunset over buildings
+Nature|🌈|1f308|rainbow
+Nature|🌉|1f309|bridge at night
+Nature|🌊|1f30a|water wave
+Nature|🌋|1f30b|volcano
+Nature|🌌|1f30c|milky way
+Nature|🌍|1f30d|earth globe europe-africa
+Nature|🌎|1f30e|earth globe americas
+Nature|🌏|1f30f|earth globe asia-australia
+Nature|🌐|1f310|globe with meridians
+Nature|🌑|1f311|new moon symbol
+Nature|🌒|1f312|waxing crescent moon symbol
+Nature|🌓|1f313|first quarter moon symbol
+Nature|🌔|1f314|waxing gibbous moon symbol
+Nature|🌕|1f315|full moon symbol
+Nature|🌖|1f316|waning gibbous moon symbol
+Nature|🌗|1f317|last quarter moon symbol
+Nature|🌘|1f318|waning crescent moon symbol
+Nature|🌙|1f319|crescent moon
+Faces|🌚|1f31a|new moon with face
+Faces|🌛|1f31b|first quarter moon with face
+Faces|🌜|1f31c|last quarter moon with face
+Faces|🌝|1f31d|full moon with face
+Faces|🌞|1f31e|sun with face
+Nature|🌟|1f31f|glowing star
+Nature|🌠|1f320|shooting star
+Nature|🌡|1f321|thermometer
+Nature|🌤|1f324|white sun with small cloud
+Nature|🌥|1f325|white sun behind cloud
+Nature|🌦|1f326|white sun behind cloud with rain
+Nature|🌧|1f327|cloud with rain
+Nature|🌨|1f328|cloud with snow
+Nature|🌩|1f329|cloud with lightning
+Nature|🌪|1f32a|cloud with tornado
+Nature|🌫|1f32b|fog
+Faces|🌬|1f32c|wind blowing face
+Nature|🌭|1f32d|hot dog
+Nature|🌮|1f32e|taco
+Nature|🌯|1f32f|burrito
+Nature|🌰|1f330|chestnut
+Nature|🌱|1f331|seedling
+Nature|🌲|1f332|evergreen tree
+Nature|🌳|1f333|deciduous tree
+Nature|🌴|1f334|palm tree
+Nature|🌵|1f335|cactus
+Nature|🌶|1f336|hot pepper
+Nature|🌷|1f337|tulip
+Nature|🌸|1f338|cherry blossom
+Nature|🌹|1f339|rose
+Nature|🌺|1f33a|hibiscus
+Nature|🌻|1f33b|sunflower
+Nature|🌼|1f33c|blossom
+Nature|🌽|1f33d|ear of maize
+Nature|🌾|1f33e|ear of rice
+Nature|🌿|1f33f|herb
+Nature|🍀|1f340|four leaf clover
+Nature|🍁|1f341|maple leaf
+Nature|🍂|1f342|fallen leaf
+Nature|🍃|1f343|leaf fluttering in wind
+Food|🍄|1f344|mushroom
+Food|🍅|1f345|tomato
+Food|🍆|1f346|aubergine
+Food|🍇|1f347|grapes
+Food|🍈|1f348|melon
+Food|🍉|1f349|watermelon
+Food|🍊|1f34a|tangerine
+Food|🍋|1f34b|lemon
+Food|🍌|1f34c|banana
+Food|🍍|1f34d|pineapple
+Food|🍎|1f34e|red apple
+Food|🍏|1f34f|green apple
+Food|🍐|1f350|pear
+Food|🍑|1f351|peach
+Food|🍒|1f352|cherries
+Food|🍓|1f353|strawberry
+Food|🍔|1f354|hamburger
+Food|🍕|1f355|slice of pizza
+Food|🍖|1f356|meat on bone
+Food|🍗|1f357|poultry leg
+Food|🍘|1f358|rice cracker
+Food|🍙|1f359|rice ball
+Food|🍚|1f35a|cooked rice
+Food|🍛|1f35b|curry and rice
+Food|🍜|1f35c|steaming bowl
+Food|🍝|1f35d|spaghetti
+Food|🍞|1f35e|bread
+Food|🍟|1f35f|french fries
+Food|🍠|1f360|roasted sweet potato
+Food|🍡|1f361|dango
+Food|🍢|1f362|oden
+Food|🍣|1f363|sushi
+Food|🍤|1f364|fried shrimp
+Food|🍥|1f365|fish cake with swirl design
+Food|🍦|1f366|soft ice cream
+Food|🍧|1f367|shaved ice
+Food|🍨|1f368|ice cream
+Food|🍩|1f369|doughnut
+Food|🍪|1f36a|cookie
+Food|🍫|1f36b|chocolate bar
+Food|🍬|1f36c|candy
+Food|🍭|1f36d|lollipop
+Food|🍮|1f36e|custard
+Food|🍯|1f36f|honey pot
+Food|🍰|1f370|shortcake
+Food|🍱|1f371|bento box
+Food|🍲|1f372|pot of food
+Food|🍳|1f373|cooking
+Food|🍴|1f374|fork and knife
+Hands|🍵|1f375|teacup without handle
+Food|🍶|1f376|sake bottle and cup
+Food|🍷|1f377|wine glass
+Food|🍸|1f378|cocktail glass
+Food|🍹|1f379|tropical drink
+Food|🍺|1f37a|beer mug
+Food|🍻|1f37b|clinking beer mugs
+Food|🍼|1f37c|baby bottle
+Food|🍽|1f37d|fork and knife with plate
+Food|🍾|1f37e|bottle with popping cork
+Food|🍿|1f37f|popcorn
+More|🎀|1f380|ribbon
+More|🎁|1f381|wrapped present
+More|🎂|1f382|birthday cake
+More|🎃|1f383|jack-o-lantern
+More|🎄|1f384|christmas tree
+More|🎅|1f385|father christmas
+More|🎆|1f386|fireworks
+More|🎇|1f387|firework sparkler
+More|🎈|1f388|balloon
+More|🎉|1f389|party popper
+More|🎊|1f38a|confetti ball
+More|🎋|1f38b|tanabata tree
+More|🎌|1f38c|crossed flags
+More|🎍|1f38d|pine decoration
+More|🎎|1f38e|japanese dolls
+More|🎏|1f38f|carp streamer
+More|🎐|1f390|wind chime
+More|🎑|1f391|moon viewing ceremony
+More|🎒|1f392|school satchel
+More|🎓|1f393|graduation cap
+More|🎖|1f396|military medal
+More|🎗|1f397|reminder ribbon
+More|🎙|1f399|studio microphone
+More|🎚|1f39a|level slider
+More|🎛|1f39b|control knobs
+More|🎞|1f39e|film frames
+More|🎟|1f39f|admission tickets
+More|🎠|1f3a0|carousel horse
+More|🎡|1f3a1|ferris wheel
+More|🎢|1f3a2|roller coaster
+More|🎣|1f3a3|fishing pole and fish
+More|🎤|1f3a4|microphone
+More|🎥|1f3a5|movie camera
+More|🎦|1f3a6|cinema
+More|🎧|1f3a7|headphone
+More|🎨|1f3a8|artist palette
+More|🎩|1f3a9|top hat
+More|🎪|1f3aa|circus tent
+More|🎫|1f3ab|ticket
+More|🎬|1f3ac|clapper board
+More|🎭|1f3ad|performing arts
+More|🎮|1f3ae|video game
+More|🎯|1f3af|direct hit
+More|🎰|1f3b0|slot machine
+More|🎱|1f3b1|billiards
+More|🎲|1f3b2|game die
+More|🎳|1f3b3|bowling
+More|🎴|1f3b4|flower playing cards
+More|🎵|1f3b5|musical note
+More|🎶|1f3b6|multiple musical notes
+More|🎷|1f3b7|saxophone
+More|🎸|1f3b8|guitar
+More|🎹|1f3b9|musical keyboard
+More|🎺|1f3ba|trumpet
+More|🎻|1f3bb|violin
+More|🎼|1f3bc|musical score
+More|🎽|1f3bd|running shirt with sash
+More|🎾|1f3be|tennis racquet and ball
+More|🎿|1f3bf|ski and ski boot
+More|🏀|1f3c0|basketball and hoop
+More|🏁|1f3c1|chequered flag
+More|🏂|1f3c2|snowboarder
+More|🏃|1f3c3|runner
+More|🏄|1f3c4|surfer
+More|🏅|1f3c5|sports medal
+More|🏆|1f3c6|trophy
+More|🏇|1f3c7|horse racing
+More|🏈|1f3c8|american football
+More|🏉|1f3c9|rugby football
+More|🏊|1f3ca|swimmer
+More|🏋|1f3cb|weight lifter
+More|🏌|1f3cc|golfer
+More|🏍|1f3cd|racing motorcycle
+More|🏎|1f3ce|racing car
+More|🏏|1f3cf|cricket bat and ball
+More|🏐|1f3d0|volleyball
+More|🏑|1f3d1|field hockey stick and ball
+More|🏒|1f3d2|ice hockey stick and puck
+More|🏓|1f3d3|table tennis paddle and ball
+More|🏔|1f3d4|snow capped mountain
+More|🏕|1f3d5|camping
+More|🏖|1f3d6|beach with umbrella
+More|🏗|1f3d7|building construction
+More|🏘|1f3d8|house buildings
+More|🏙|1f3d9|cityscape
+More|🏚|1f3da|derelict house building
+More|🏛|1f3db|classical building
+More|🏜|1f3dc|desert
+More|🏝|1f3dd|desert island
+More|🏞|1f3de|national park
+More|🏟|1f3df|stadium
+More|🏠|1f3e0|house building
+More|🏡|1f3e1|house with garden
+More|🏢|1f3e2|office building
+More|🏣|1f3e3|japanese post office
+More|🏤|1f3e4|european post office
+More|🏥|1f3e5|hospital
+More|🏦|1f3e6|bank
+More|🏧|1f3e7|automated teller machine
+More|🏨|1f3e8|hotel
+More|🏩|1f3e9|love hotel
+More|🏪|1f3ea|convenience store
+More|🏫|1f3eb|school
+More|🏬|1f3ec|department store
+More|🏭|1f3ed|factory
+More|🏮|1f3ee|izakaya lantern
+More|🏯|1f3ef|japanese castle
+More|🏰|1f3f0|european castle
+More|🏳|1f3f3|waving white flag
+More|🏴|1f3f4|waving black flag
+More|🏵|1f3f5|rosette
+More|🏷|1f3f7|label
+More|🏸|1f3f8|badminton racquet and shuttlecock
+More|🏹|1f3f9|bow and arrow
+More|🏺|1f3fa|amphora
+Nature|🐀|1f400|rat
+Nature|🐁|1f401|mouse
+Nature|🐂|1f402|ox
+Nature|🐃|1f403|water buffalo
+Nature|🐄|1f404|cow
+Nature|🐅|1f405|tiger
+Nature|🐆|1f406|leopard
+Nature|🐇|1f407|rabbit
+Nature|🐈|1f408|cat
+Nature|🐉|1f409|dragon
+Nature|🐊|1f40a|crocodile
+Nature|🐋|1f40b|whale
+Nature|🐌|1f40c|snail
+Nature|🐍|1f40d|snake
+Nature|🐎|1f40e|horse
+Nature|🐏|1f40f|ram
+Nature|🐐|1f410|goat
+Nature|🐑|1f411|sheep
+Nature|🐒|1f412|monkey
+Nature|🐓|1f413|rooster
+Nature|🐔|1f414|chicken
+Nature|🐕|1f415|dog
+Nature|🐖|1f416|pig
+Nature|🐗|1f417|boar
+Nature|🐘|1f418|elephant
+Nature|🐙|1f419|octopus
+Nature|🐚|1f41a|spiral shell
+Nature|🐛|1f41b|bug
+Nature|🐜|1f41c|ant
+Nature|🐝|1f41d|honeybee
+Nature|🐞|1f41e|lady beetle
+Nature|🐟|1f41f|fish
+Nature|🐠|1f420|tropical fish
+Nature|🐡|1f421|blowfish
+Nature|🐢|1f422|turtle
+Nature|🐣|1f423|hatching chick
+Nature|🐤|1f424|baby chick
+Nature|🐥|1f425|front-facing baby chick
+Nature|🐦|1f426|bird
+Nature|🐧|1f427|penguin
+Nature|🐨|1f428|koala
+Nature|🐩|1f429|poodle
+Nature|🐪|1f42a|dromedary camel
+Nature|🐫|1f42b|bactrian camel
+Nature|🐬|1f42c|dolphin
+Faces|🐭|1f42d|mouse face
+Faces|🐮|1f42e|cow face
+Faces|🐯|1f42f|tiger face
+Faces|🐰|1f430|rabbit face
+Faces|🐱|1f431|cat face
+Faces|🐲|1f432|dragon face
+Nature|🐳|1f433|spouting whale
+Faces|🐴|1f434|horse face
+Faces|🐵|1f435|monkey face
+Faces|🐶|1f436|dog face
+Faces|🐷|1f437|pig face
+Faces|🐸|1f438|frog face
+Faces|🐹|1f439|hamster face
+Faces|🐺|1f43a|wolf face
+Faces|🐻|1f43b|bear face
+Faces|🐼|1f43c|panda face
+Nature|🐽|1f43d|pig nose
+Nature|🐾|1f43e|paw prints
+Nature|🐿|1f43f|chipmunk
+More|👀|1f440|eyes
+More|👁|1f441|eye
+More|👂|1f442|ear
+More|👃|1f443|nose
+More|👄|1f444|mouth
+More|👅|1f445|tongue
+Hands|👆|1f446|white up pointing backhand index
+Hands|👇|1f447|white down pointing backhand index
+Hands|👈|1f448|white left pointing backhand index
+Hands|👉|1f449|white right pointing backhand index
+Hands|👊|1f44a|fisted hand sign
+Hands|👋|1f44b|waving hand sign
+Hands|👌|1f44c|ok hand sign
+Hands|👍|1f44d|thumbs up sign
+Hands|👎|1f44e|thumbs down sign
+Hands|👏|1f44f|clapping hands sign
+Hands|👐|1f450|open hands sign
+More|👑|1f451|crown
+More|👒|1f452|womans hat
+More|👓|1f453|eyeglasses
+More|👔|1f454|necktie
+More|👕|1f455|t-shirt
+More|👖|1f456|jeans
+More|👗|1f457|dress
+More|👘|1f458|kimono
+More|👙|1f459|bikini
+More|👚|1f45a|womans clothes
+More|👛|1f45b|purse
+Hands|👜|1f45c|handbag
+More|👝|1f45d|pouch
+More|👞|1f45e|mans shoe
+More|👟|1f45f|athletic shoe
+More|👠|1f460|high-heeled shoe
+More|👡|1f461|womans sandal
+More|👢|1f462|womans boots
+More|👣|1f463|footprints
+More|👤|1f464|bust in silhouette
+More|👥|1f465|busts in silhouette
+More|👦|1f466|boy
+More|👧|1f467|girl
+More|👨|1f468|man
+More|👩|1f469|woman
+More|👪|1f46a|family
+Hands|👫|1f46b|man and woman holding hands
+Hands|👬|1f46c|two men holding hands
+Hands|👭|1f46d|two women holding hands
+More|👮|1f46e|police officer
+More|👯|1f46f|woman with bunny ears
+More|👰|1f470|bride with veil
+More|👱|1f471|person with blond hair
+More|👲|1f472|man with gua pi mao
+More|👳|1f473|man with turban
+More|👴|1f474|older man
+More|👵|1f475|older woman
+More|👶|1f476|baby
+More|👷|1f477|construction worker
+More|👸|1f478|princess
+More|👹|1f479|japanese ogre
+More|👺|1f47a|japanese goblin
+More|👻|1f47b|ghost
+More|👼|1f47c|baby angel
+More|👽|1f47d|extraterrestrial alien
+More|👾|1f47e|alien monster
+More|👿|1f47f|imp
+More|💀|1f480|skull
+More|💁|1f481|information desk person
+More|💂|1f482|guardsman
+More|💃|1f483|dancer
+More|💄|1f484|lipstick
+More|💅|1f485|nail polish
+Faces|💆|1f486|face massage
+More|💇|1f487|haircut
+More|💈|1f488|barber pole
+More|💉|1f489|syringe
+More|💊|1f48a|pill
+More|💋|1f48b|kiss mark
+More|💌|1f48c|love letter
+More|💍|1f48d|ring
+More|💎|1f48e|gem stone
+More|💏|1f48f|kiss
+More|💐|1f490|bouquet
+Hearts|💑|1f491|couple with heart
+More|💒|1f492|wedding
+Hearts|💓|1f493|beating heart
+Hearts|💔|1f494|broken heart
+Hearts|💕|1f495|two hearts
+Hearts|💖|1f496|sparkling heart
+Hearts|💗|1f497|growing heart
+Hearts|💘|1f498|heart with arrow
+Hearts|💙|1f499|blue heart
+Hearts|💚|1f49a|green heart
+Hearts|💛|1f49b|yellow heart
+Hearts|💜|1f49c|purple heart
+Hearts|💝|1f49d|heart with ribbon
+Hearts|💞|1f49e|revolving hearts
+Hearts|💟|1f49f|heart decoration
+More|💠|1f4a0|diamond shape with a dot inside
+More|💡|1f4a1|electric light bulb
+More|💢|1f4a2|anger symbol
+More|💣|1f4a3|bomb
+More|💤|1f4a4|sleeping symbol
+More|💥|1f4a5|collision symbol
+More|💦|1f4a6|splashing sweat symbol
+More|💧|1f4a7|droplet
+More|💨|1f4a8|dash symbol
+More|💩|1f4a9|pile of poo
+More|💪|1f4aa|flexed biceps
+More|💫|1f4ab|dizzy symbol
+More|💬|1f4ac|speech balloon
+More|💭|1f4ad|thought balloon
+More|💮|1f4ae|white flower
+More|💯|1f4af|hundred points symbol
+More|💰|1f4b0|money bag
+More|💱|1f4b1|currency exchange
+More|💲|1f4b2|heavy dollar sign
+More|💳|1f4b3|credit card
+More|💴|1f4b4|banknote with yen sign
+More|💵|1f4b5|banknote with dollar sign
+More|💶|1f4b6|banknote with euro sign
+More|💷|1f4b7|banknote with pound sign
+More|💸|1f4b8|money with wings
+More|💹|1f4b9|chart with upwards trend and yen sign
+More|💺|1f4ba|seat
+More|💻|1f4bb|personal computer
+More|💼|1f4bc|briefcase
+More|💽|1f4bd|minidisc
+More|💾|1f4be|floppy disk
+More|💿|1f4bf|optical disc
+More|📀|1f4c0|dvd
+More|📁|1f4c1|file folder
+More|📂|1f4c2|open file folder
+More|📃|1f4c3|page with curl
+More|📄|1f4c4|page facing up
+More|📅|1f4c5|calendar
+More|📆|1f4c6|tear-off calendar
+More|📇|1f4c7|card index
+More|📈|1f4c8|chart with upwards trend
+More|📉|1f4c9|chart with downwards trend
+More|📊|1f4ca|bar chart
+More|📋|1f4cb|clipboard
+More|📌|1f4cc|pushpin
+More|📍|1f4cd|round pushpin
+More|📎|1f4ce|paperclip
+More|📏|1f4cf|straight ruler
+More|📐|1f4d0|triangular ruler
+More|📑|1f4d1|bookmark tabs
+More|📒|1f4d2|ledger
+More|📓|1f4d3|notebook
+More|📔|1f4d4|notebook with decorative cover
+More|📕|1f4d5|closed book
+More|📖|1f4d6|open book
+More|📗|1f4d7|green book
+More|📘|1f4d8|blue book
+More|📙|1f4d9|orange book
+More|📚|1f4da|books
+More|📛|1f4db|name badge
+More|📜|1f4dc|scroll
+More|📝|1f4dd|memo
+More|📞|1f4de|telephone receiver
+More|📟|1f4df|pager
+More|📠|1f4e0|fax machine
+More|📡|1f4e1|satellite antenna
+More|📢|1f4e2|public address loudspeaker
+More|📣|1f4e3|cheering megaphone
+More|📤|1f4e4|outbox tray
+More|📥|1f4e5|inbox tray
+More|📦|1f4e6|package
+More|📧|1f4e7|e-mail symbol
+More|📨|1f4e8|incoming envelope
+More|📩|1f4e9|envelope with downwards arrow above
+More|📪|1f4ea|closed mailbox with lowered flag
+More|📫|1f4eb|closed mailbox with raised flag
+More|📬|1f4ec|open mailbox with raised flag
+More|📭|1f4ed|open mailbox with lowered flag
+More|📮|1f4ee|postbox
+More|📯|1f4ef|postal horn
+More|📰|1f4f0|newspaper
+More|📱|1f4f1|mobile phone
+More|📲|1f4f2|mobile phone with rightwards arrow at left
+More|📳|1f4f3|vibration mode
+More|📴|1f4f4|mobile phone off
+More|📵|1f4f5|no mobile phones
+More|📶|1f4f6|antenna with bars
+More|📷|1f4f7|camera
+More|📸|1f4f8|camera with flash
+More|📹|1f4f9|video camera
+More|📺|1f4fa|television
+More|📻|1f4fb|radio
+More|📼|1f4fc|videocassette
+More|📽|1f4fd|film projector
+More|📿|1f4ff|prayer beads
+More|🔀|1f500|twisted rightwards arrows
+More|🔁|1f501|clockwise rightwards and leftwards open circle arrows
+More|🔂|1f502|clockwise rightwards and leftwards open circle arrows with circled one overlay
+More|🔃|1f503|clockwise downwards and upwards open circle arrows
+More|🔄|1f504|anticlockwise downwards and upwards open circle arrows
+More|🔅|1f505|low brightness symbol
+More|🔆|1f506|high brightness symbol
+More|🔇|1f507|speaker with cancellation stroke
+More|🔈|1f508|speaker
+More|🔉|1f509|speaker with one sound wave
+More|🔊|1f50a|speaker with three sound waves
+More|🔋|1f50b|battery
+More|🔌|1f50c|electric plug
+More|🔍|1f50d|left-pointing magnifying glass
+More|🔎|1f50e|right-pointing magnifying glass
+More|🔏|1f50f|lock with ink pen
+More|🔐|1f510|closed lock with key
+More|🔑|1f511|key
+More|🔒|1f512|lock
+More|🔓|1f513|open lock
+More|🔔|1f514|bell
+More|🔕|1f515|bell with cancellation stroke
+More|🔖|1f516|bookmark
+More|🔗|1f517|link symbol
+More|🔘|1f518|radio button
+More|🔙|1f519|back with leftwards arrow above
+More|🔚|1f51a|end with leftwards arrow above
+More|🔛|1f51b|on with exclamation mark with left right arrow above
+More|🔜|1f51c|soon with rightwards arrow above
+More|🔝|1f51d|top with upwards arrow above
+More|🔞|1f51e|no one under eighteen symbol
+More|🔟|1f51f|keycap ten
+More|🔠|1f520|input symbol for latin capital letters
+More|🔡|1f521|input symbol for latin small letters
+More|🔢|1f522|input symbol for numbers
+More|🔣|1f523|input symbol for symbols
+More|🔤|1f524|input symbol for latin letters
+More|🔥|1f525|fire
+More|🔦|1f526|electric torch
+More|🔧|1f527|wrench
+More|🔨|1f528|hammer
+More|🔩|1f529|nut and bolt
+More|🔪|1f52a|hocho
+More|🔫|1f52b|pistol
+More|🔬|1f52c|microscope
+More|🔭|1f52d|telescope
+More|🔮|1f52e|crystal ball
+More|🔯|1f52f|six pointed star with middle dot
+More|🔰|1f530|japanese symbol for beginner
+More|🔱|1f531|trident emblem
+More|🔲|1f532|black square button
+More|🔳|1f533|white square button
+More|🔴|1f534|large red circle
+More|🔵|1f535|large blue circle
+More|🔶|1f536|large orange diamond
+More|🔷|1f537|large blue diamond
+More|🔸|1f538|small orange diamond
+More|🔹|1f539|small blue diamond
+More|🔺|1f53a|up-pointing red triangle
+More|🔻|1f53b|down-pointing red triangle
+More|🔼|1f53c|up-pointing small red triangle
+More|🔽|1f53d|down-pointing small red triangle
+More|🕉|1f549|om symbol
+More|🕊|1f54a|dove of peace
+More|🕋|1f54b|kaaba
+More|🕌|1f54c|mosque
+More|🕍|1f54d|synagogue
+More|🕎|1f54e|menorah with nine branches
+More|🕐|1f550|clock face one oclock
+More|🕑|1f551|clock face two oclock
+More|🕒|1f552|clock face three oclock
+More|🕓|1f553|clock face four oclock
+More|🕔|1f554|clock face five oclock
+More|🕕|1f555|clock face six oclock
+More|🕖|1f556|clock face seven oclock
+More|🕗|1f557|clock face eight oclock
+More|🕘|1f558|clock face nine oclock
+More|🕙|1f559|clock face ten oclock
+More|🕚|1f55a|clock face eleven oclock
+More|🕛|1f55b|clock face twelve oclock
+More|🕜|1f55c|clock face one-thirty
+More|🕝|1f55d|clock face two-thirty
+More|🕞|1f55e|clock face three-thirty
+More|🕟|1f55f|clock face four-thirty
+More|🕠|1f560|clock face five-thirty
+More|🕡|1f561|clock face six-thirty
+More|🕢|1f562|clock face seven-thirty
+More|🕣|1f563|clock face eight-thirty
+More|🕤|1f564|clock face nine-thirty
+More|🕥|1f565|clock face ten-thirty
+More|🕦|1f566|clock face eleven-thirty
+More|🕧|1f567|clock face twelve-thirty
+More|🕯|1f56f|candle
+More|🕰|1f570|mantelpiece clock
+More|🕳|1f573|hole
+More|🕴|1f574|man in business suit levitating
+More|🕵|1f575|sleuth or spy
+More|🕶|1f576|dark sunglasses
+More|🕷|1f577|spider
+More|🕸|1f578|spider web
+More|🕹|1f579|joystick
+More|🕺|1f57a|man dancing
+More|🖇|1f587|linked paperclips
+More|🖊|1f58a|lower left ballpoint pen
+More|🖋|1f58b|lower left fountain pen
+More|🖌|1f58c|lower left paintbrush
+More|🖍|1f58d|lower left crayon
+Hands|🖐|1f590|raised hand with fingers splayed
+Hands|🖕|1f595|reversed hand with middle finger extended
+Hands|🖖|1f596|raised hand with part between middle and ring fingers
+Hearts|🖤|1f5a4|black heart
+More|🖥|1f5a5|desktop computer
+More|🖨|1f5a8|printer
+More|🖱|1f5b1|three button mouse
+More|🖲|1f5b2|trackball
+More|🖼|1f5bc|frame with picture
+More|🗂|1f5c2|card index dividers
+More|🗃|1f5c3|card file box
+More|🗄|1f5c4|file cabinet
+More|🗑|1f5d1|wastebasket
+More|🗒|1f5d2|spiral note pad
+More|🗓|1f5d3|spiral calendar pad
+More|🗜|1f5dc|compression
+More|🗝|1f5dd|old key
+More|🗞|1f5de|rolled-up newspaper
+More|🗡|1f5e1|dagger knife
+More|🗣|1f5e3|speaking head in silhouette
+More|🗨|1f5e8|left speech bubble
+More|🗯|1f5ef|right anger bubble
+More|🗳|1f5f3|ballot box with ballot
+More|🗺|1f5fa|world map
+More|🗻|1f5fb|mount fuji
+More|🗼|1f5fc|tokyo tower
+More|🗽|1f5fd|statue of liberty
+More|🗾|1f5fe|silhouette of japan
+More|🗿|1f5ff|moyai
+Faces|😀|1f600|grinning face
+Faces|😁|1f601|grinning face with smiling eyes
+Faces|😂|1f602|face with tears of joy
+Faces|😃|1f603|smiling face with open mouth
+Faces|😄|1f604|smiling face with open mouth and smiling eyes
+Faces|😅|1f605|smiling face with open mouth and cold sweat
+Faces|😆|1f606|smiling face with open mouth and tightly-closed eyes
+Faces|😇|1f607|smiling face with halo
+Faces|😈|1f608|smiling face with horns
+Faces|😉|1f609|winking face
+Faces|😊|1f60a|smiling face with smiling eyes
+Faces|😋|1f60b|face savouring delicious food
+Faces|😌|1f60c|relieved face
+Faces|😍|1f60d|smiling face with heart-shaped eyes
+Faces|😎|1f60e|smiling face with sunglasses
+Faces|😏|1f60f|smirking face
+Faces|😐|1f610|neutral face
+Faces|😑|1f611|expressionless face
+Faces|😒|1f612|unamused face
+Faces|😓|1f613|face with cold sweat
+Faces|😔|1f614|pensive face
+Faces|😕|1f615|confused face
+Faces|😖|1f616|confounded face
+Faces|😗|1f617|kissing face
+Faces|😘|1f618|face throwing a kiss
+Faces|😙|1f619|kissing face with smiling eyes
+Faces|😚|1f61a|kissing face with closed eyes
+Faces|😛|1f61b|face with stuck-out tongue
+Faces|😜|1f61c|face with stuck-out tongue and winking eye
+Faces|😝|1f61d|face with stuck-out tongue and tightly-closed eyes
+Faces|😞|1f61e|disappointed face
+Faces|😟|1f61f|worried face
+Faces|😠|1f620|angry face
+Faces|😡|1f621|pouting face
+Faces|😢|1f622|crying face
+Faces|😣|1f623|persevering face
+Faces|😤|1f624|face with look of triumph
+Faces|😥|1f625|disappointed but relieved face
+Faces|😦|1f626|frowning face with open mouth
+Faces|😧|1f627|anguished face
+Faces|😨|1f628|fearful face
+Faces|😩|1f629|weary face
+Faces|😪|1f62a|sleepy face
+Faces|😫|1f62b|tired face
+Faces|😬|1f62c|grimacing face
+Faces|😭|1f62d|loudly crying face
+Faces|😮|1f62e|face with open mouth
+Faces|😯|1f62f|hushed face
+Faces|😰|1f630|face with open mouth and cold sweat
+Faces|😱|1f631|face screaming in fear
+Faces|😲|1f632|astonished face
+Faces|😳|1f633|flushed face
+Faces|😴|1f634|sleeping face
+Faces|😵|1f635|dizzy face
+Faces|😶|1f636|face without mouth
+Faces|😷|1f637|face with medical mask
+Faces|😸|1f638|grinning cat face with smiling eyes
+Faces|😹|1f639|cat face with tears of joy
+Faces|😺|1f63a|smiling cat face with open mouth
+Faces|😻|1f63b|smiling cat face with heart-shaped eyes
+Faces|😼|1f63c|cat face with wry smile
+Faces|😽|1f63d|kissing cat face with closed eyes
+Faces|😾|1f63e|pouting cat face
+Faces|😿|1f63f|crying cat face
+Faces|🙀|1f640|weary cat face
+Faces|🙁|1f641|slightly frowning face
+Faces|🙂|1f642|slightly smiling face
+Faces|🙃|1f643|upside-down face
+Faces|🙄|1f644|face with rolling eyes
+Faces|🙅|1f645|face with no good gesture
+Faces|🙆|1f646|face with ok gesture
+Faces|🙇|1f647|person bowing deeply
+Faces|🙈|1f648|see-no-evil monkey
+Faces|🙉|1f649|hear-no-evil monkey
+Faces|🙊|1f64a|speak-no-evil monkey
+Faces|🙋|1f64b|happy person raising one hand
+Faces|🙌|1f64c|person raising both hands in celebration
+Faces|🙍|1f64d|person frowning
+Faces|🙎|1f64e|person with pouting face
+Faces|🙏|1f64f|person with folded hands
+More|🚀|1f680|rocket
+More|🚁|1f681|helicopter
+More|🚂|1f682|steam locomotive
+More|🚃|1f683|railway car
+More|🚄|1f684|high-speed train
+More|🚅|1f685|high-speed train with bullet nose
+More|🚆|1f686|train
+More|🚇|1f687|metro
+More|🚈|1f688|light rail
+More|🚉|1f689|station
+More|🚊|1f68a|tram
+More|🚋|1f68b|tram car
+More|🚌|1f68c|bus
+More|🚍|1f68d|oncoming bus
+More|🚎|1f68e|trolleybus
+More|🚏|1f68f|bus stop
+More|🚐|1f690|minibus
+More|🚑|1f691|ambulance
+More|🚒|1f692|fire engine
+More|🚓|1f693|police car
+More|🚔|1f694|oncoming police car
+More|🚕|1f695|taxi
+More|🚖|1f696|oncoming taxi
+More|🚗|1f697|automobile
+More|🚘|1f698|oncoming automobile
+More|🚙|1f699|recreational vehicle
+More|🚚|1f69a|delivery truck
+More|🚛|1f69b|articulated lorry
+More|🚜|1f69c|tractor
+More|🚝|1f69d|monorail
+More|🚞|1f69e|mountain railway
+More|🚟|1f69f|suspension railway
+More|🚠|1f6a0|mountain cableway
+More|🚡|1f6a1|aerial tramway
+More|🚢|1f6a2|ship
+More|🚣|1f6a3|rowboat
+More|🚤|1f6a4|speedboat
+More|🚥|1f6a5|horizontal traffic light
+More|🚦|1f6a6|vertical traffic light
+More|🚧|1f6a7|construction sign
+More|🚨|1f6a8|police cars revolving light
+More|🚩|1f6a9|triangular flag on post
+More|🚪|1f6aa|door
+More|🚫|1f6ab|no entry sign
+More|🚬|1f6ac|smoking symbol
+More|🚭|1f6ad|no smoking symbol
+More|🚮|1f6ae|put litter in its place symbol
+More|🚯|1f6af|do not litter symbol
+More|🚰|1f6b0|potable water symbol
+More|🚱|1f6b1|non-potable water symbol
+More|🚲|1f6b2|bicycle
+More|🚳|1f6b3|no bicycles
+More|🚴|1f6b4|bicyclist
+More|🚵|1f6b5|mountain bicyclist
+More|🚶|1f6b6|pedestrian
+More|🚷|1f6b7|no pedestrians
+More|🚸|1f6b8|children crossing
+More|🚹|1f6b9|mens symbol
+More|🚺|1f6ba|womens symbol
+More|🚻|1f6bb|restroom
+More|🚼|1f6bc|baby symbol
+More|🚽|1f6bd|toilet
+More|🚾|1f6be|water closet
+More|🚿|1f6bf|shower
+More|🛀|1f6c0|bath
+More|🛁|1f6c1|bathtub
+More|🛂|1f6c2|passport control
+More|🛃|1f6c3|customs
+More|🛄|1f6c4|baggage claim
+More|🛅|1f6c5|left luggage
+More|🛋|1f6cb|couch and lamp
+More|🛌|1f6cc|sleeping accommodation
+More|🛍|1f6cd|shopping bags
+More|🛎|1f6ce|bellhop bell
+More|🛏|1f6cf|bed
+More|🛐|1f6d0|place of worship
+More|🛑|1f6d1|octagonal sign
+More|🛒|1f6d2|shopping trolley
+More|🛕|1f6d5|hindu temple
+More|🛖|1f6d6|hut
+More|🛗|1f6d7|elevator
+More|🛜|1f6dc|wireless
+More|🛝|1f6dd|playground slide
+More|🛞|1f6de|wheel
+More|🛟|1f6df|ring buoy
+More|🛠|1f6e0|hammer and wrench
+More|🛡|1f6e1|shield
+More|🛢|1f6e2|oil drum
+More|🛣|1f6e3|motorway
+More|🛤|1f6e4|railway track
+More|🛥|1f6e5|motor boat
+More|🛩|1f6e9|small airplane
+More|🛫|1f6eb|airplane departure
+More|🛬|1f6ec|airplane arriving
+More|🛰|1f6f0|satellite
+More|🛳|1f6f3|passenger ship
+More|🛴|1f6f4|scooter
+More|🛵|1f6f5|motor scooter
+More|🛶|1f6f6|canoe
+More|🛷|1f6f7|sled
+More|🛸|1f6f8|flying saucer
+More|🛹|1f6f9|skateboard
+More|🛺|1f6fa|auto rickshaw
+More|🛻|1f6fb|pickup truck
+More|🛼|1f6fc|roller skate
+More|🟠|1f7e0|large orange circle
+More|🟡|1f7e1|large yellow circle
+More|🟢|1f7e2|large green circle
+More|🟣|1f7e3|large purple circle
+More|🟤|1f7e4|large brown circle
+More|🟥|1f7e5|large red square
+More|🟦|1f7e6|large blue square
+More|🟧|1f7e7|large orange square
+More|🟨|1f7e8|large yellow square
+More|🟩|1f7e9|large green square
+More|🟪|1f7ea|large purple square
+More|🟫|1f7eb|large brown square
+More|🟰|1f7f0|heavy equals sign
+Hands|🤌|1f90c|pinched fingers
+Hearts|🤍|1f90d|white heart
+Hearts|🤎|1f90e|brown heart
+Hands|🤏|1f90f|pinching hand
+Faces|🤐|1f910|zipper-mouth face
+Faces|🤑|1f911|money-mouth face
+Faces|🤒|1f912|face with thermometer
+Faces|🤓|1f913|nerd face
+Faces|🤔|1f914|thinking face
+Faces|🤕|1f915|face with head-bandage
+Faces|🤖|1f916|robot face
+Faces|🤗|1f917|hugging face
+More|🤘|1f918|sign of the horns
+Hands|🤙|1f919|call me hand
+Hands|🤚|1f91a|raised back of hand
+Hands|🤛|1f91b|left-facing fist
+Hands|🤜|1f91c|right-facing fist
+Hands|🤝|1f91d|handshake
+Hands|🤞|1f91e|hand with index and middle fingers crossed
+Hands|🤟|1f91f|i love you hand sign
+Faces|🤠|1f920|face with cowboy hat
+Faces|🤡|1f921|clown face
+Faces|🤢|1f922|nauseated face
+More|🤣|1f923|rolling on the floor laughing
+Faces|🤤|1f924|drooling face
+Faces|🤥|1f925|lying face
+Faces|🤦|1f926|face palm
+Faces|🤧|1f927|sneezing face
+Faces|🤨|1f928|face with one eyebrow raised
+Faces|🤩|1f929|grinning face with star eyes
+Faces|🤪|1f92a|grinning face with one large and one small eye
+Faces|🤫|1f92b|face with finger covering closed lips
+Faces|🤬|1f92c|serious face with symbols covering mouth
+Faces|🤭|1f92d|smiling face with smiling eyes and hand covering mouth
+Faces|🤮|1f92e|face with open mouth vomiting
+Faces|🤯|1f92f|shocked face with exploding head
+More|🤰|1f930|pregnant woman
+More|🤱|1f931|breast-feeding
+Hands|🤲|1f932|palms up together
+More|🤳|1f933|selfie
+More|🤴|1f934|prince
+More|🤵|1f935|man in tuxedo
+More|🤶|1f936|mother christmas
+More|🤷|1f937|shrug
+More|🤸|1f938|person doing cartwheel
+More|🤹|1f939|juggling
+More|🤺|1f93a|fencer
+More|🤼|1f93c|wrestlers
+More|🤽|1f93d|water polo
+Hands|🤾|1f93e|handball
+More|🤿|1f93f|diving mask
+More|🥀|1f940|wilted flower
+More|🥁|1f941|drum with drumsticks
+More|🥂|1f942|clinking glasses
+More|🥃|1f943|tumbler glass
+More|🥄|1f944|spoon
+More|🥅|1f945|goal net
+More|🥇|1f947|first place medal
+More|🥈|1f948|second place medal
+More|🥉|1f949|third place medal
+More|🥊|1f94a|boxing glove
+More|🥋|1f94b|martial arts uniform
+More|🥌|1f94c|curling stone
+More|🥍|1f94d|lacrosse stick and ball
+More|🥎|1f94e|softball
+More|🥏|1f94f|flying disc
+Food|🥐|1f950|croissant
+Food|🥑|1f951|avocado
+Food|🥒|1f952|cucumber
+Food|🥓|1f953|bacon
+Food|🥔|1f954|potato
+Food|🥕|1f955|carrot
+Food|🥖|1f956|baguette bread
+Food|🥗|1f957|green salad
+Food|🥘|1f958|shallow pan of food
+Food|🥙|1f959|stuffed flatbread
+Food|🥚|1f95a|egg
+Food|🥛|1f95b|glass of milk
+Food|🥜|1f95c|peanuts
+Food|🥝|1f95d|kiwifruit
+Food|🥞|1f95e|pancakes
+Food|🥟|1f95f|dumpling
+Food|🥠|1f960|fortune cookie
+Food|🥡|1f961|takeout box
+Food|🥢|1f962|chopsticks
+Food|🥣|1f963|bowl with spoon
+Food|🥤|1f964|cup with straw
+Food|🥥|1f965|coconut
+Food|🥦|1f966|broccoli
+Food|🥧|1f967|pie
+Food|🥨|1f968|pretzel
+Food|🥩|1f969|cut of meat
+Food|🥪|1f96a|sandwich
+Food|🥫|1f96b|canned food
+Food|🥬|1f96c|leafy green
+Food|🥭|1f96d|mango
+Food|🥮|1f96e|moon cake
+Food|🥯|1f96f|bagel
+Faces|🥰|1f970|smiling face with smiling eyes and three hearts
+Faces|🥱|1f971|yawning face
+Faces|🥲|1f972|smiling face with tear
+Faces|🥳|1f973|face with party horn and party hat
+Faces|🥴|1f974|face with uneven eyes and wavy mouth
+Faces|🥵|1f975|overheated face
+Faces|🥶|1f976|freezing face
+More|🥷|1f977|ninja
+Faces|🥸|1f978|disguised face
+Faces|🥹|1f979|face holding back tears
+Faces|🥺|1f97a|face with pleading eyes
+More|🥻|1f97b|sari
+More|🥼|1f97c|lab coat
+More|🥽|1f97d|goggles
+More|🥾|1f97e|hiking boot
+More|🥿|1f97f|flat shoe
+More|🦀|1f980|crab
+Faces|🦁|1f981|lion face
+More|🦂|1f982|scorpion
+More|🦃|1f983|turkey
+Faces|🦄|1f984|unicorn face
+More|🦅|1f985|eagle
+More|🦆|1f986|duck
+More|🦇|1f987|bat
+More|🦈|1f988|shark
+More|🦉|1f989|owl
+Faces|🦊|1f98a|fox face
+More|🦋|1f98b|butterfly
+More|🦌|1f98c|deer
+More|🦍|1f98d|gorilla
+More|🦎|1f98e|lizard
+More|🦏|1f98f|rhinoceros
+More|🦐|1f990|shrimp
+More|🦑|1f991|squid
+Faces|🦒|1f992|giraffe face
+Faces|🦓|1f993|zebra face
+More|🦔|1f994|hedgehog
+More|🦕|1f995|sauropod
+More|🦖|1f996|t-rex
+More|🦗|1f997|cricket
+More|🦘|1f998|kangaroo
+More|🦙|1f999|llama
+More|🦚|1f99a|peacock
+More|🦛|1f99b|hippopotamus
+More|🦜|1f99c|parrot
+More|🦝|1f99d|raccoon
+More|🦞|1f99e|lobster
+More|🦟|1f99f|mosquito
+More|🦠|1f9a0|microbe
+More|🦡|1f9a1|badger
+More|🦢|1f9a2|swan
+More|🦣|1f9a3|mammoth
+More|🦤|1f9a4|dodo
+More|🦥|1f9a5|sloth
+More|🦦|1f9a6|otter
+More|🦧|1f9a7|orangutan
+More|🦨|1f9a8|skunk
+More|🦩|1f9a9|flamingo
+More|🦪|1f9aa|oyster
+More|🦫|1f9ab|beaver
+More|🦬|1f9ac|bison
+More|🦭|1f9ad|seal
+More|🦮|1f9ae|guide dog
+More|🦯|1f9af|probing cane
+More|🦰|1f9b0|emoji component red hair
+More|🦱|1f9b1|emoji component curly hair
+More|🦲|1f9b2|emoji component bald
+More|🦳|1f9b3|emoji component white hair
+More|🦴|1f9b4|bone
+More|🦵|1f9b5|leg
+More|🦶|1f9b6|foot
+More|🦷|1f9b7|tooth
+More|🦸|1f9b8|superhero
+More|🦹|1f9b9|supervillain
+More|🦺|1f9ba|safety vest
+More|🦻|1f9bb|ear with hearing aid
+More|🦼|1f9bc|motorized wheelchair
+More|🦽|1f9bd|manual wheelchair
+More|🦾|1f9be|mechanical arm
+More|🦿|1f9bf|mechanical leg
+More|🧀|1f9c0|cheese wedge
+More|🧁|1f9c1|cupcake
+More|🧂|1f9c2|salt shaker
+More|🧃|1f9c3|beverage box
+More|🧄|1f9c4|garlic
+More|🧅|1f9c5|onion
+More|🧆|1f9c6|falafel
+More|🧇|1f9c7|waffle
+More|🧈|1f9c8|butter
+More|🧉|1f9c9|mate drink
+More|🧊|1f9ca|ice cube
+More|🧋|1f9cb|bubble tea
+More|🧌|1f9cc|troll
+More|🧍|1f9cd|standing person
+More|🧎|1f9ce|kneeling person
+More|🧏|1f9cf|deaf person
+Faces|🧐|1f9d0|face with monocle
+More|🧑|1f9d1|adult
+More|🧒|1f9d2|child
+More|🧓|1f9d3|older adult
+More|🧔|1f9d4|bearded person
+More|🧕|1f9d5|person with headscarf
+More|🧖|1f9d6|person in steamy room
+More|🧗|1f9d7|person climbing
+More|🧘|1f9d8|person in lotus position
+More|🧙|1f9d9|mage
+More|🧚|1f9da|fairy
+More|🧛|1f9db|vampire
+More|🧜|1f9dc|merperson
+More|🧝|1f9dd|elf
+More|🧞|1f9de|genie
+More|🧟|1f9df|zombie
+More|🧠|1f9e0|brain
+Hearts|🧡|1f9e1|orange heart
+More|🧢|1f9e2|billed cap
+More|🧣|1f9e3|scarf
+More|🧤|1f9e4|gloves
+More|🧥|1f9e5|coat
+More|🧦|1f9e6|socks
+More|🧧|1f9e7|red gift envelope
+More|🧨|1f9e8|firecracker
+More|🧩|1f9e9|jigsaw puzzle piece
+More|🧪|1f9ea|test tube
+More|🧫|1f9eb|petri dish
+More|🧬|1f9ec|dna double helix
+More|🧭|1f9ed|compass
+More|🧮|1f9ee|abacus
+More|🧯|1f9ef|fire extinguisher
+More|🧰|1f9f0|toolbox
+More|🧱|1f9f1|brick
+More|🧲|1f9f2|magnet
+More|🧳|1f9f3|luggage
+More|🧴|1f9f4|lotion bottle
+More|🧵|1f9f5|spool of thread
+More|🧶|1f9f6|ball of yarn
+More|🧷|1f9f7|safety pin
+More|🧸|1f9f8|teddy bear
+More|🧹|1f9f9|broom
+More|🧺|1f9fa|basket
+More|🧻|1f9fb|roll of paper
+More|🧼|1f9fc|bar of soap
+More|🧽|1f9fd|sponge
+More|🧾|1f9fe|receipt
+More|🧿|1f9ff|nazar amulet
+More|🩰|1fa70|ballet shoes
+More|🩱|1fa71|one-piece swimsuit
+More|🩲|1fa72|briefs
+More|🩳|1fa73|shorts
+More|🩴|1fa74|thong sandal
+Hearts|🩵|1fa75|light blue heart
+Hearts|🩶|1fa76|grey heart
+Hearts|🩷|1fa77|pink heart
+More|🩸|1fa78|drop of blood
+More|🩹|1fa79|adhesive bandage
+More|🩺|1fa7a|stethoscope
+More|🩻|1fa7b|x-ray
+More|🩼|1fa7c|crutch
+More|🪀|1fa80|yo-yo
+More|🪁|1fa81|kite
+More|🪂|1fa82|parachute
+More|🪃|1fa83|boomerang
+More|🪄|1fa84|magic wand
+More|🪅|1fa85|pinata
+More|🪆|1fa86|nesting dolls
+More|🪇|1fa87|maracas
+More|🪈|1fa88|flute
+More|🪉|1fa89|harp
+More|🪏|1fa8f|shovel
+More|🪐|1fa90|ringed planet
+More|🪑|1fa91|chair
+More|🪒|1fa92|razor
+More|🪓|1fa93|axe
+More|🪔|1fa94|diya lamp
+More|🪕|1fa95|banjo
+More|🪖|1fa96|military helmet
+More|🪗|1fa97|accordion
+More|🪘|1fa98|long drum
+More|🪙|1fa99|coin
+More|🪚|1fa9a|carpentry saw
+More|🪛|1fa9b|screwdriver
+More|🪜|1fa9c|ladder
+More|🪝|1fa9d|hook
+More|🪞|1fa9e|mirror
+More|🪟|1fa9f|window
+More|🪠|1faa0|plunger
+More|🪡|1faa1|sewing needle
+More|🪢|1faa2|knot
+More|🪣|1faa3|bucket
+More|🪤|1faa4|mouse trap
+More|🪥|1faa5|toothbrush
+More|🪦|1faa6|headstone
+More|🪧|1faa7|placard
+More|🪨|1faa8|rock
+More|🪩|1faa9|mirror ball
+More|🪪|1faaa|identification card
+More|🪫|1faab|low battery
+More|🪬|1faac|hamsa
+Hands|🪭|1faad|folding hand fan
+More|🪮|1faae|hair pick
+Hands|🪯|1faaf|khanda
+More|🪰|1fab0|fly
+More|🪱|1fab1|worm
+More|🪲|1fab2|beetle
+More|🪳|1fab3|cockroach
+More|🪴|1fab4|potted plant
+More|🪵|1fab5|wood
+More|🪶|1fab6|feather
+More|🪷|1fab7|lotus
+More|🪸|1fab8|coral
+More|🪹|1fab9|empty nest
+More|🪺|1faba|nest with eggs
+More|🪻|1fabb|hyacinth
+More|🪼|1fabc|jellyfish
+More|🪽|1fabd|wing
+More|🪾|1fabe|leafless tree
+More|🪿|1fabf|goose
+Hearts|🫀|1fac0|anatomical heart
+More|🫁|1fac1|lungs
+More|🫂|1fac2|people hugging
+More|🫃|1fac3|pregnant man
+More|🫄|1fac4|pregnant person
+More|🫅|1fac5|person with crown
+Hands|🫆|1fac6|fingerprint
+More|🫎|1face|moose
+More|🫏|1facf|donkey
+More|🫐|1fad0|blueberries
+More|🫑|1fad1|bell pepper
+More|🫒|1fad2|olive
+More|🫓|1fad3|flatbread
+More|🫔|1fad4|tamale
+More|🫕|1fad5|fondue
+More|🫖|1fad6|teapot
+More|🫗|1fad7|pouring liquid
+More|🫘|1fad8|beans
+More|🫙|1fad9|jar
+More|🫚|1fada|ginger root
+More|🫛|1fadb|pea pod
+More|🫜|1fadc|root vegetable
+More|🫟|1fadf|splatter
+Faces|🫠|1fae0|melting face
+Faces|🫡|1fae1|saluting face
+Faces|🫢|1fae2|face with open eyes and hand over mouth
+Faces|🫣|1fae3|face with peeking eye
+Faces|🫤|1fae4|face with diagonal mouth
+Faces|🫥|1fae5|dotted line face
+More|🫦|1fae6|biting lip
+More|🫧|1fae7|bubbles
+Faces|🫨|1fae8|shaking face
+Faces|🫩|1fae9|face with bags under eyes
+Hands|🫰|1faf0|hand with index finger and thumb crossed
+Hands|🫱|1faf1|rightwards hand
+Hands|🫲|1faf2|leftwards hand
+Hands|🫳|1faf3|palm down hand
+Hands|🫴|1faf4|palm up hand
+More|🫵|1faf5|index pointing at the viewer
+Hands|🫶|1faf6|heart hands
+Hands|🫷|1faf7|leftwards pushing hand
+Hands|🫸|1faf8|rightwards pushing hand
+More|⌚️|231a|watch
+More|⌛️|231b|hourglass
+More|⌨️|2328|keyboard
+More|⏏️|23cf|eject symbol
+More|⏩️|23e9|black right-pointing double triangle
+More|⏪️|23ea|black left-pointing double triangle
+More|⏫️|23eb|black up-pointing double triangle
+More|⏬️|23ec|black down-pointing double triangle
+More|⏭️|23ed|black right-pointing double triangle with vertical bar
+More|⏮️|23ee|black left-pointing double triangle with vertical bar
+More|⏯️|23ef|black right-pointing triangle with double vertical bar
+More|⏰️|23f0|alarm clock
+More|⏱️|23f1|stopwatch
+More|⏲️|23f2|timer clock
+More|⏳️|23f3|hourglass with flowing sand
+More|⏸️|23f8|double vertical bar
+More|⏹️|23f9|black square for stop
+More|⏺️|23fa|black circle for record
+More|Ⓜ️|24c2|circled latin capital letter m
+More|▪️|25aa|black small square
+More|▫️|25ab|white small square
+More|▶️|25b6|black right-pointing triangle
+More|◀️|25c0|black left-pointing triangle
+More|◻️|25fb|white medium square
+More|◼️|25fc|black medium square
+More|◽️|25fd|white medium small square
+More|◾️|25fe|black medium small square
+More|☀️|2600|black sun with rays
+More|☁️|2601|cloud
+More|☂️|2602|umbrella
+More|☃️|2603|snowman
+More|☄️|2604|comet
+More|☎️|260e|black telephone
+More|☑️|2611|ballot box with check
+More|☔️|2614|umbrella with rain drops
+More|☕️|2615|hot beverage
+More|☘️|2618|shamrock
+More|☝️|261d|white up pointing index
+More|☠️|2620|skull and crossbones
+More|☢️|2622|radioactive sign
+More|☣️|2623|biohazard sign
+More|☦️|2626|orthodox cross
+More|☪️|262a|star and crescent
+More|☮️|262e|peace symbol
+More|☯️|262f|yin yang
+More|☸️|2638|wheel of dharma
+Faces|☹️|2639|white frowning face
+Faces|☺️|263a|white smiling face
+More|♀️|2640|female sign
+More|♂️|2642|male sign
+More|♈️|2648|aries
+More|♉️|2649|taurus
+More|♊️|264a|gemini
+More|♋️|264b|cancer
+More|♌️|264c|leo
+More|♍️|264d|virgo
+More|♎️|264e|libra
+More|♏️|264f|scorpius
+More|♐️|2650|sagittarius
+More|♑️|2651|capricorn
+More|♒️|2652|aquarius
+More|♓️|2653|pisces
+More|♟️|265f|black chess pawn
+More|♠️|2660|black spade suit
+More|♣️|2663|black club suit
+Hearts|♥️|2665|black heart suit
+More|♦️|2666|black diamond suit
+More|♨️|2668|hot springs
+More|♻️|267b|black universal recycling symbol
+More|♾️|267e|permanent paper sign
+More|♿️|267f|wheelchair symbol
+More|⚒️|2692|hammer and pick
+More|⚓️|2693|anchor
+More|⚔️|2694|crossed swords
+More|⚕️|2695|staff of aesculapius
+More|⚖️|2696|scales
+More|⚗️|2697|alembic
+More|⚙️|2699|gear
+More|⚛️|269b|atom symbol
+More|⚜️|269c|fleur-de-lis
+More|⚠️|26a0|warning sign
+More|⚡️|26a1|high voltage sign
+More|⚧️|26a7|male with stroke and male and female sign
+More|⚪️|26aa|medium white circle
+More|⚫️|26ab|medium black circle
+More|⚰️|26b0|coffin
+More|⚱️|26b1|funeral urn
+More|⚽️|26bd|soccer ball
+More|⚾️|26be|baseball
+More|⛄️|26c4|snowman without snow
+More|⛅️|26c5|sun behind cloud
+More|⛈️|26c8|thunder cloud and rain
+More|⛎️|26ce|ophiuchus
+More|⛏️|26cf|pick
+More|⛑️|26d1|helmet with white cross
+More|⛓️|26d3|chains
+More|⛔️|26d4|no entry
+More|⛩️|26e9|shinto shrine
+More|⛪️|26ea|church
+More|⛰️|26f0|mountain
+More|⛱️|26f1|umbrella on ground
+More|⛲️|26f2|fountain
+More|⛳️|26f3|flag in hole
+More|⛴️|26f4|ferry
+More|⛵️|26f5|sailboat
+More|⛷️|26f7|skier
+More|⛸️|26f8|ice skate
+More|⛹️|26f9|person with ball
+More|⛺️|26fa|tent
+More|⛽️|26fd|fuel pump
+More|✂️|2702|black scissors
+More|✅️|2705|white heavy check mark
+More|✈️|2708|airplane
+More|✉️|2709|envelope
+Hands|✊️|270a|raised fist
+Hands|✋️|270b|raised hand
+Hands|✌️|270c|victory hand
+Hands|✍️|270d|writing hand
+More|✏️|270f|pencil
+More|✒️|2712|black nib
+More|✔️|2714|heavy check mark
+More|✖️|2716|heavy multiplication x
+More|✝️|271d|latin cross
+More|✡️|2721|star of david
+More|✨️|2728|sparkles
+More|✳️|2733|eight spoked asterisk
+More|✴️|2734|eight pointed black star
+More|❄️|2744|snowflake
+More|❇️|2747|sparkle
+More|❌️|274c|cross mark
+More|❎️|274e|negative squared cross mark
+More|❓️|2753|black question mark ornament
+More|❔️|2754|white question mark ornament
+More|❕️|2755|white exclamation mark ornament
+More|❗️|2757|heavy exclamation mark symbol
+Hearts|❣️|2763|heavy heart exclamation mark ornament
+Hearts|❤️|2764|heavy black heart
+More|➕️|2795|heavy plus sign
+More|➖️|2796|heavy minus sign
+More|➗️|2797|heavy division sign
+More|➡️|27a1|black rightwards arrow
+More|➰️|27b0|curly loop
+More|➿️|27bf|double curly loop
+More|⤴️|2934|arrow pointing rightwards then curving upwards
+More|⤵️|2935|arrow pointing rightwards then curving downwards
+More|⬅️|2b05|leftwards black arrow
+More|⬆️|2b06|upwards black arrow
+More|⬇️|2b07|downwards black arrow
+More|⬛️|2b1b|black large square
+More|⬜️|2b1c|white large square
+More|⭐️|2b50|white medium star
+More|⭕️|2b55|heavy large circle
+More|〰️|3030|wavy dash
+More|〽️|303d|part alternation mark
+More|㊗️|3297|circled ideograph congratulation
+More|㊙️|3299|circled ideograph secret

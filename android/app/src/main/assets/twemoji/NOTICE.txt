@@ -1,0 +1,1 @@
+Twemoji v16.0.1 artwork by Twitter and other contributors, including the jdecked fork. Unmodified PNG selection. https://github.com/jdecked/twemoji/tree/v16.0.1 • CC BY 4.0 https://creativecommons.org/licenses/by/4.0/

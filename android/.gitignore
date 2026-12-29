@@ -24,6 +24,7 @@ CLAUDE.md
 # Logs
 *.log
 *.txt
+!app/src/main/assets/twemoji/*.txt
 
 # Signing keystores
 *.jks

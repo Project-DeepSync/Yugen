@@ -45,11 +45,17 @@ private object EmojiPack {
 		private set
 
 	suspend fun standard(ctx: Context) = withContext(Dispatchers.IO) {
-		standard ?: ctx.assets.open("twemoji/index.txt").bufferedReader().useLines { lines ->
-			lines.map {
-				val (group, symbol, key, name) = it.split('|')
-				Glyph(group, symbol, "file:///android_asset/twemoji/$key.png", name)
-			}.toList().also { standard = it }
+		standard ?: try {
+			ctx.assets.open("twemoji/index.txt").bufferedReader().useLines { lines ->
+				lines.mapNotNull { line ->
+					val fields = line.split('|', limit = 4)
+					if (fields.size != 4 || fields.any { it.isBlank() }) return@mapNotNull null
+					val (group, symbol, key, name) = fields
+					Glyph(group, symbol, "file:///android_asset/twemoji/$key.png", name)
+				}.distinctBy { it.value }.toList().also { standard = it }
+			}
+		} catch (_: java.io.IOException) {
+			emptyList<Glyph>()
 		}
 	}
 
@@ -161,7 +167,10 @@ internal fun EmojiPicker(close: () -> Unit, select: (String) -> Unit) {
 	var catalog by remember { mutableStateOf(emptyList<Glyph>()) }
 	var offline by remember { mutableStateOf(false) }
 	var refresh by remember { mutableIntStateOf(0) }
-	LaunchedEffect(Unit) { catalog = EmojiPack.standard(ctx.applicationContext) }
+	LaunchedEffect(Unit) {
+		catalog = EmojiPack.standard(ctx.applicationContext)
+		if (catalog.isEmpty() && category == "Faces") category = "Community"
+	}
 	LaunchedEffect(category, refresh) {
 		if (category == "Community") offline = !EmojiPack.sync(ctx.applicationContext, refresh > 0)
 	}
