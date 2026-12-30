@@ -158,6 +158,10 @@ class CloudstreamAnimeSource(
 			it.thumbnail_url = response.posterUrl ?: anime.thumbnail_url
 			it.background_url = response.backgroundPosterUrl
 			it.description = response.plot
+			if (org.koitharu.kotatsu.anime.AnimeExtensionManager.isVideoPackage(pkg)) {
+				it.author = org.koitharu.kotatsu.anime.channelFrom(response.plot)
+					?: response.tags?.firstNotNullOfOrNull { tag -> org.koitharu.kotatsu.anime.channelFrom(tag) }
+			}
 			it.genre = response.tags?.joinToString(", ")
 			it.status = when ((response as? EpisodeResponse)?.showStatus) {
 				ShowStatus.Ongoing -> SAnime.ONGOING
@@ -261,7 +265,12 @@ class CloudstreamAnimeSource(
 						if (link.type in PLAYABLE_TYPES && link.url.isNotBlank() && link.url != "null" &&
 							!link.url.substringBefore('?').endsWith(".css", ignoreCase = true)
 						) {
-							synchronized(links) { links.putIfAbsent(link.url, link) }
+							synchronized(links) {
+								val previous = links[link.url]
+								if (previous == null || (previous.audioTracks.isNullOrEmpty() && !link.audioTracks.isNullOrEmpty())) {
+									links[link.url] = link
+								}
+							}
 							ready.complete(Unit)
 						}
 					},
@@ -313,6 +322,13 @@ class CloudstreamAnimeSource(
 			resolution = quality.takeIf { it > 0 },
 			headers = headers.build(),
 			subtitleTracks = tracks,
+			audioTracks = audioTracks.orEmpty().filter { it.url.isNotBlank() && it.url != url }
+				.distinctBy { it.url }.mapIndexed { index, file -> Track(url = file.url, lang = "Audio ${index + 1}").apply {
+					requestHeaders = Headers.Builder().apply {
+						file.headers.orEmpty().forEach { (name, value) -> runCatching { set(name, value) } }
+						if (this["User-Agent"] == null) set("User-Agent", USER_AGENT)
+					}.build()
+				} },
 		)
 	}
 

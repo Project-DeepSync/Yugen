@@ -216,6 +216,18 @@ class MainNavigationDelegate(
 		listeners.remove(listener)
 	}
 
+	private var pendingSearch: String? = null
+
+	fun searchCatalogue(query: String) {
+		if (fragmentManager.isStateSaved) return
+		val current = primaryFragment as? ExploreFragment
+		if (current != null) current.searchCatalogue(query)
+		else {
+			pendingSearch = query
+			openExploreDestination(false)
+		}
+	}
+
 	private var pendingCommunity: Boolean? = null
 
 	// Both buttons use the existing Explore host, including its toolbar and search scope.
@@ -330,6 +342,8 @@ class MainNavigationDelegate(
 			if (shown is ExploreFragment) {
 				pendingCommunity?.let { shown.showDockDestination(it) }
 				pendingCommunity = null
+				pendingSearch?.let(shown::searchCatalogue)
+				pendingSearch = null
 			}
 			// Tabs are kept alive, so the list would otherwise retain its previous scroll position.
 			// Reset it to the top so every tab always opens at the top. Done here, before the first

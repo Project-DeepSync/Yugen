@@ -157,6 +157,9 @@ private fun MangaSource.tvClassification(): Boolean? = when (val source = unwrap
 	else -> null
 }
 
+val MangaSource.isVideoPlatform: Boolean
+	get() = (unwrap() as? AnimeMangaSource)?.let { AnimeExtensionManager.isVideoPackage(it.pkgName) } == true
+
 val MangaSource.isTvMoviesSource: Boolean
 	get() = tvClassification() == true
 

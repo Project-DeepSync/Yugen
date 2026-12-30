@@ -260,7 +260,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			elevation = 0f
 			updateLayoutParams { height = (44 * density).toInt() }
 		}
-		listOfNotNull(viewBinding.buttonSettings, viewBinding.buttonOverflow, viewBinding.libraryDownloads).forEach { button ->
+		listOfNotNull(viewBinding.buttonSettings, viewBinding.buttonOverflow, viewBinding.libraryLocal).forEach { button ->
 			button.cornerRadius = radius
 			button.iconSize = (21 * density).toInt()
 			button.iconTint = ColorStateList.valueOf(controlsTint)
@@ -375,8 +375,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			refreshResumeTitle()
 			viewBinding.bottomNav?.setStreamingDefault(settings.streamingDefault)
 		}
-		viewBinding.libraryDownloads?.setOnClickListener {
-			router.openDownloads()
+		viewBinding.libraryLocal?.setOnClickListener {
+			router.openLocalLibrary()
 		}
 		viewBinding.buttonOverflow.setOnClickListener(this::showMainOverflowMenu)
 		viewBinding.buttonOverflow.setOnLongClickListener { org.koitharu.kotatsu.community.openProfile(it.context); true }
@@ -709,7 +709,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		val wasOpened = previousState >= SearchView.TransitionState.SHOWING
 		val isOpened = newState >= SearchView.TransitionState.SHOWING
 		if (isOpened != wasOpened) {
-			if (isOpened) searchScopeBar.selectCommunity(communityVisible)
+			if (isOpened) searchScopeBar.selectCommunity(communityVisible, !communityVisible && (navigationDelegate.primaryFragment as? ExploreFragment)?.inCatalogue == true)
 			else communityQuery.value = null
 			adjustSearchUI(isOpened)
 		}
@@ -815,7 +815,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private fun adjustAppbar(topFragment: Fragment) {
 		// Explore draws its own single-row header (feed pill, search, filters, preferences), so the
 		// global gear / search field / overflow row is hidden there instead of stacking a second row.
-		viewBinding.libraryDownloads?.isVisible = topFragment is FavouritesContainerFragment && settings.activeStyle?.searchHeader != true
+		viewBinding.libraryLocal?.isVisible = topFragment is FavouritesContainerFragment && settings.activeStyle?.searchHeader != true
 		viewBinding.layoutSearch.isVisible = topFragment !is ExploreFragment || settings.activeStyle?.exploreLayout == "SEARCH"
 		syncAppBarVisibility(topFragment)
 		if (topFragment is FavouritesContainerFragment) {
@@ -949,6 +949,19 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			}
 		}
 		viewBinding.searchView.addView(communityResults, ViewGroup.LayoutParams(-1, -1))
+		fun submitCatalogue() {
+			val term = input.text.toString().trim()
+			viewBinding.searchView.hide()
+			navigationDelegate.searchCatalogue(term)
+		}
+		val catalogueAction = android.widget.TextView(this).apply {
+			isVisible = false
+			textSize = 16f
+			val inset = resources.getDimensionPixelSize(R.dimen.list_spacing_large)
+			setPadding(inset, inset, inset, inset)
+			setOnClickListener { submitCatalogue() }
+		}
+		viewBinding.searchView.addView(catalogueAction, ViewGroup.LayoutParams(-1, -2))
 		val listener = SearchSuggestionListenerImpl(
 			router = router,
 			searchView = viewBinding.searchView,
@@ -959,23 +972,30 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		// the field's hint always names what a search will hit.
 		searchScopeBar = org.koitharu.kotatsu.search.ui.SearchScopeBar(this, settings, metadataRepository) {
 			val community = searchScopeBar.community
-			viewBinding.recyclerViewSearch.isVisible = !community
+			val catalogue = searchScopeBar.catalogue
+			catalogueAction.isVisible = catalogue
+			catalogueAction.text = "Search Catalogue  ·  ${input.text}"
+			viewBinding.recyclerViewSearch.isVisible = !community && !catalogue
 			communityResults.isVisible = community
-			input.hint = if (community) searchScopeBar.hint() else originalHint
+			input.hint = if (community || catalogue) searchScopeBar.hint() else originalHint
 			communityQuery.value = if (community) input.text.toString().trim() else null
-			if (!community) searchSuggestionViewModel.onQueryChanged(input.text.toString())
+			if (!community && !catalogue) searchSuggestionViewModel.onQueryChanged(input.text.toString())
 		}
 		viewBinding.searchView.toolbar.addMenuProvider(
 			SearchSuggestionMenuProvider(this, searchSuggestionViewModel, searchScopeBar::showPreferences),
 		)
 		input.doAfterTextChanged {
 			val text = it?.toString().orEmpty()
-			if (searchScopeBar.community) communityQuery.value = text.trim()
+			if (searchScopeBar.catalogue) catalogueAction.text = "Search Catalogue  ·  $text"
+			else if (searchScopeBar.community) communityQuery.value = text.trim()
 			else searchSuggestionViewModel.onQueryChanged(text)
 		}
 		viewBinding.recyclerViewSearch.adapter = adapter
 		input.setOnEditorActionListener { v, action, event ->
-			if (searchScopeBar.community) {
+			if (searchScopeBar.catalogue) {
+				submitCatalogue()
+				true
+			} else if (searchScopeBar.community) {
 				androidx.core.view.WindowInsetsControllerCompat(window, input).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
 				true
 			} else listener.onEditorAction(v, action, event)

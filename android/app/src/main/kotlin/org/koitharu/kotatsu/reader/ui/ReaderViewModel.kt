@@ -68,6 +68,7 @@ import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.data.isEpub
 import org.koitharu.kotatsu.local.domain.DeleteLocalMangaUseCase
 import org.koitharu.kotatsu.local.domain.DeleteReadChaptersUseCase
+import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -154,6 +155,13 @@ class ReaderViewModel @Inject constructor(
     val onLoadingError = MutableEventFlow<Throwable>()
     val onShowToast = MutableEventFlow<Int>()
     val onAskNsfwIncognito = MutableEventFlow<Unit>()
+    private var downloadOriginal: Manga? = null
+
+    fun discussionManga(): Manga? {
+        val source = mangaDetails.value?.sourceManga ?: return null
+        return if (source.isLocal) downloadOriginal else source
+    }
+
     val uiState = MutableStateFlow<ReaderUiState?>(null)
 
     val isIncognitoMode = MutableStateFlow(savedStateHandle.get<Boolean>(ReaderIntent.EXTRA_INCOGNITO))
@@ -530,6 +538,10 @@ class ReaderViewModel @Inject constructor(
             try {
                 detailsLoadUseCase(intent, force = false, canUseStored = ::isStoredCopyEnough)
                     .collect { details ->
+                        if (details.sourceManga.isLocal && downloadOriginal == null) {
+                            // Read the original URLs from the download index once, without a network request.
+                            downloadOriginal = interactor.findRemote(details.sourceManga)
+                        }
                         loadedDetails = details
                         if (mangaDetails.value == null) {
                             mangaDetails.value = details

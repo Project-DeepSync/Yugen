@@ -1,6 +1,12 @@
 package org.koitharu.kotatsu.anime.settings
 
 import android.os.Bundle
+import androidx.core.view.doOnDetach
+import androidx.core.view.updatePadding
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import com.google.android.material.appbar.AppBarLayout
+import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -70,6 +76,17 @@ import org.koitharu.kotatsu.settings.compose.rememberStringPref
 /** Settings > Player: how episodes open, how streams are picked, and a few playback defaults. */
 @AndroidEntryPoint
 class AnimePlayerSettingsFragment : BaseComposeSettingsFragment(R.string.ds_player_settings) {
+
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+		// ScrollingViewBehavior measures for the collapsed toolbar even when its title is expanded.
+		val bar = (requireActivity() as AppBarOwner).appBar
+		val listener = AppBarLayout.OnOffsetChangedListener { header, offset ->
+			view.updatePadding(bottom = (header.totalScrollRange + offset).coerceAtLeast(0))
+		}
+		bar.addOnOffsetChangedListener(listener)
+		view.doOnDetach { bar.removeOnOffsetChangedListener(listener) }
+	}
 
 	override fun onCreateView(
 		inflater: LayoutInflater,
@@ -498,24 +515,40 @@ private fun ControlActionEditor(
 }
 
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PlayerTabs(options: List<Pair<Int,String>>, selected:Int, choose:(Int)->Unit) {
-    val state = rememberLazyListState()
-    val c = MaterialTheme.colorScheme
-    LaunchedEffect(selected) { state.animateScrollToItem((selected-1).coerceAtLeast(0)) }
-    LazyRow(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp)
-        .clip(MaterialTheme.shapes.extraLarge).background(c.surfaceContainerHigh).padding(7.dp),state=state,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        items(options.size) { i ->
-            val active = i == selected
-            val fill by androidx.compose.animation.animateColorAsState(if(active) c.primary else c.surfaceContainerLowest)
-            val ink by androidx.compose.animation.animateColorAsState(if(active) c.onPrimary else c.onSurface)
-            Column(Modifier.width(88.dp).height(66.dp).clip(MaterialTheme.shapes.large).background(fill).clickable { choose(i) },
-                horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
-                Icon(painterResource(options[i].first),null,Modifier.size(23.dp),tint=ink)
-                Text(options[i].second,Modifier.padding(top=4.dp),color=ink,style=MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
+private fun PlayerTabs(options: List<Pair<Int, String>>, selected: Int, choose: (Int) -> Unit) {
+	val state = rememberLazyListState()
+	val c = MaterialTheme.colorScheme
+	BoxWithConstraints(
+		Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)
+			.clip(MaterialTheme.shapes.extraLarge).background(c.surfaceContainerHigh).padding(7.dp),
+	) {
+		val slots = ((maxWidth + 7.dp) / 90.dp).toInt().coerceIn(1, options.size)
+		val width = (maxWidth - 7.dp * (slots - 1)) / slots
+		LaunchedEffect(selected, slots) {
+			state.animateScrollToItem((selected - slots / 2).coerceIn(0, options.size - slots))
+		}
+		LazyRow(
+			Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large), state = state,
+			flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+			horizontalArrangement = Arrangement.spacedBy(7.dp),
+		) {
+			items(options.size) { i ->
+				val active = i == selected
+				val fill by androidx.compose.animation.animateColorAsState(if (active) c.primary else c.surfaceContainerLowest)
+				val ink by androidx.compose.animation.animateColorAsState(if (active) c.onPrimary else c.onSurface)
+				Column(
+					Modifier.width(width).heightIn(min = 66.dp).clip(MaterialTheme.shapes.large)
+						.background(fill).clickable { choose(i) }.padding(vertical = 8.dp),
+					horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+				) {
+					Icon(painterResource(options[i].first), null, Modifier.size(23.dp), tint = ink)
+					Text(options[i].second, Modifier.padding(top = 4.dp), color = ink, style = MaterialTheme.typography.labelMedium)
+				}
+			}
+		}
+	}
 }
 
 @Composable

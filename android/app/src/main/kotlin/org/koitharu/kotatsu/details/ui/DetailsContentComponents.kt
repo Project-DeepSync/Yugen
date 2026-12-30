@@ -240,10 +240,10 @@ private fun CharSequence.toAnnotatedString(linkColor: Color, linksClickable: Boo
 	}
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 @Suppress("DEPRECATION")
-internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagClick: (MangaTag) -> Unit) {
+internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagClick: (MangaTag) -> Unit, onTagHold: (MangaTag) -> Unit) {
 	if (tags.isEmpty()) return
 	var expanded by rememberSaveable { mutableStateOf(false) }
 	val measurer = rememberTextMeasurer()
@@ -301,7 +301,10 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 				Surface(
 					shape = RoundedCornerShape(16.dp),
 					color = (warningColor ?: accent).copy(alpha = 0.16f),
-					onClick = { if (mangaTag != null) onTagClick(mangaTag) },
+                    modifier = if (mangaTag == null) Modifier else Modifier.combinedClickable(
+                        onClick = { onTagClick(mangaTag) },
+                        onLongClick = { onTagHold(mangaTag) },
+                    ),
 				) {
 					Text(
 						text = tag.title?.toString().orEmpty(),

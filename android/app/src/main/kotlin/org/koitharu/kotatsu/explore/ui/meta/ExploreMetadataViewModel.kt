@@ -55,6 +55,7 @@ enum class ExploreFeed(val label: String, val subtitle: String) {
 /** The switches behind Explore's quick preferences sheet; each one is a real app setting. */
 data class ExploreQuickPrefs(
 	val discoverDefault: Boolean = true,
+	val catalogueFeed: Int = 0,
 	val catalogueAutoplay: String = AppSettings.CATALOGUE_AUTOPLAY_WIFI,
 	val catalogueSources: Set<String> = emptySet(),
 	val autoUpdateExtensions: Boolean = false,
@@ -400,6 +401,11 @@ class ExploreMetadataViewModel @Inject constructor(
 		mutableQuickPrefs.value = readQuickPrefs()
 	}
 
+	fun setCatalogueFeed(value: Int) {
+		settings.catalogueFeed = value
+		mutableQuickPrefs.value = readQuickPrefs()
+	}
+
 	fun setCatalogueAutoplay(value: String) {
 		settings.catalogueAutoplay = value
 		mutableQuickPrefs.value = readQuickPrefs()
@@ -446,6 +452,7 @@ class ExploreMetadataViewModel @Inject constructor(
 		val mode = settings.homeMode
 		return ExploreQuickPrefs(
 			discoverDefault = settings.isExploreDiscoverDefault,
+			catalogueFeed = if (mode == HomeMode.ANIME) settings.catalogueFeed else 0,
 			catalogueAutoplay = settings.catalogueAutoplay,
 			catalogueSources = settings.catalogueSources,
 			autoUpdateExtensions = settings.isAutoUpdateExtensionsEnabled,

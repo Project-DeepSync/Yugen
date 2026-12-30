@@ -73,6 +73,7 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>() {
 					selectedCategories = selectedCategories,
 					imageLoader = coil,
 					mode = viewModel.mode,
+					tv = viewModel.streamingKind == org.koitharu.kotatsu.home.ui.model.StreamingKind.TV_MOVIES,
 					bottomInset = with(density) { bottomInset.intValue.toDp() },
 					onPeriodChange = { viewModel.period.value = it },
 					onCategoryToggle = viewModel::toggleCategory,
@@ -111,7 +112,7 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>() {
 
 	private fun showClearConfirmDialog() {
 		buildAlertDialog(this, isCentered = true) {
-			setMessage(R.string.clear_stats_confirm)
+			setMessage(R.string.clear_all_media_stats_confirm)
 			setTitle(R.string.clear_stats)
 			setIcon(R.drawable.ic_delete_all)
 			setNegativeButton(android.R.string.cancel, null)

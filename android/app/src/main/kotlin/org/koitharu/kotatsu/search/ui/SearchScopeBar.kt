@@ -33,7 +33,11 @@ class SearchScopeBar(
 	var community = false
 		private set
 
-	fun selectCommunity(enabled: Boolean) {
+	var catalogue = false
+		private set
+
+	fun selectCommunity(enabled: Boolean, inCatalogue: Boolean = false) {
+		catalogue = inCatalogue
 		community = enabled
 		onScopeChanged()
 	}
@@ -43,6 +47,7 @@ class SearchScopeBar(
 
 	/** The hint for the search field: it names what a search will actually hit. */
 	fun hint(): String {
+		if (catalogue) return "Search Catalogue"
 		if (community) return "Search Community posts"
 		val trackers = activeTrackers()
 		return when {
@@ -96,7 +101,9 @@ class SearchScopeBar(
 			root.addView(title("Search preferences"))
 			root.addView(label("Search in"))
 			buildModeChips(root, discover, ::render)
-			if (community) {
+			if (catalogue) {
+				root.addView(hintText("Search the current mode’s Catalogue sources with your active filters."))
+			} else if (community) {
 				root.addView(hintText("Search titles and text in Community posts."))
 			} else {
 				root.addView(label(if (discover) "Metadata to search" else "Sources to search"))
@@ -132,13 +139,13 @@ class SearchScopeBar(
 			isSingleSelection = true
 			isSelectionRequired = true
 		}
-		listOf("Discover" to true, "Sources" to false, "Community" to null).forEach { (text, isDiscover) ->
+		listOf("Discover" to true, "Sources" to false, "Catalogue" to null, "Community" to null).forEach { (text, isDiscover) ->
 			group.addView(
 				Chip(context).apply {
 					id = View.generateViewId()
 					this.text = text
 					isCheckable = true
-					isChecked = if (community) isDiscover == null else isDiscover == discover
+					isChecked = when { catalogue -> text == "Catalogue"; community -> text == "Community"; else -> isDiscover == discover }
 					isEnabled = isDiscover != true || availableTrackers().isNotEmpty()
 					setOnClickListener {
 						when (isDiscover) {
@@ -146,7 +153,7 @@ class SearchScopeBar(
 							false -> selectSources()
 							null -> Unit
 						}
-						selectCommunity(isDiscover == null)
+						selectCommunity(text == "Community", text == "Catalogue")
 						onChanged()
 					}
 				},

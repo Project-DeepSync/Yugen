@@ -44,6 +44,7 @@ fun MangaStatsContent(
 	subtitle: String?,
 	buckets: List<StatsBucket>,
 	pagesRead: Int,
+	watching: Boolean,
 	daysRead: Int,
 	bottomInset: Dp,
 	onOpenClick: () -> Unit,
@@ -95,7 +96,7 @@ fun MangaStatsContent(
 				text = if (bucket != null) {
 					formatBucketTitle(bucket.startAt, StatsBucketUnit.DAY, zone)
 				} else {
-					stringResource(R.string.stats_pages_read)
+					stringResource(if (watching) R.string.stats_sessions_watched else R.string.stats_pages_read)
 				},
 				style = MaterialTheme.typography.labelLarge,
 				color = if (bucket != null) {
@@ -122,8 +123,8 @@ fun MangaStatsContent(
 		Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			StatTile(
 				value = pagesRead.toString(),
-				label = stringResource(R.string.stats_pages_read),
-				icon = painterResource(R.drawable.ic_book_page),
+				label = stringResource(if (watching) R.string.stats_sessions_watched else R.string.stats_pages_read),
+				icon = painterResource(if (watching) R.drawable.ic_play_circle else R.drawable.ic_book_page),
 				accent = MaterialTheme.colorScheme.primary,
 				modifier = Modifier.weight(1f),
 			)

@@ -439,7 +439,9 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	}
 
 	override fun onExtensionTagClick(item: SourceCatalogItem.Extension) {
-		viewModel.setExtensionTvMovies(item.packageName, !item.isTvMovies)
+		org.koitharu.kotatsu.anime.showVideoCategory(this, item.title, item.isTvMovies, item.videoPlatform) {
+			viewModel.setCategory(item.packageName, it)
+		}
 	}
 
 	override fun onMenuItemActionExpand(item: MenuItem): Boolean {

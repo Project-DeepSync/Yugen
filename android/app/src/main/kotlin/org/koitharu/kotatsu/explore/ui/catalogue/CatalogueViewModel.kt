@@ -5,6 +5,7 @@ import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.scrobbling.anilist.data.AniListRepository
 import org.koitharu.kotatsu.anime.mappedPreview
 import androidx.core.text.HtmlCompat
+import org.koitharu.kotatsu.core.model.isVideoPlatform
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -93,6 +94,7 @@ data class CatalogueState(
 	val mode: HomeMode = HomeMode.ANIME,
 	val tvMovies: Boolean = false,
 	val cards: List<CatalogueCard> = emptyList(),
+	val query: String = "",
 	val hiddenCount: Int = 0,
 	val caughtUp: Boolean = false,
 	val isLoading: Boolean = false,
@@ -133,6 +135,8 @@ class CatalogueViewModel @Inject constructor(
 		refresh()
 	}
 	private var loadedKey: String? = null
+	val videoShortcut = MutableStateFlow<String?>(null)
+	private var pendingQuery: String? = null
 	private var feedJob: Job? = null
 	private val offsets = HashMap<String, Int>()
 	private val detailJobs = HashMap<String, Job>()
@@ -154,7 +158,7 @@ class CatalogueViewModel @Inject constructor(
 	 * mode or the set of sources actually differs, so switching tabs back and forth keeps the feed.
 	 */
 	fun setSources(mode: HomeMode, tvMovies: Boolean, list: List<Pair<MangaSource, String>>) {
-		val key = "$mode|$tvMovies|${settings.isNsfwContentDisabled}|${settings.isHomeHideNsfw}|${mutableFilters.value}|" + list.joinToString(",") { it.first.name }
+		val key = list.map { it.first.isVideoPlatform }.toString() + "$mode|$tvMovies|${settings.isNsfwContentDisabled}|${settings.isHomeHideNsfw}|${mutableFilters.value}|" + list.joinToString(",") { it.first.name }
 		sources = list
 		if (key == loadedKey) return
 		loadedKey = key
@@ -164,8 +168,25 @@ class CatalogueViewModel @Inject constructor(
 		offsets.clear()
 		fullTexts.clear()
 		stopListening()
-		mutableState.value = CatalogueState(mode = mode, tvMovies = tvMovies, isLoading = list.isNotEmpty(), noSources = list.isEmpty())
+		val prior = mutableState.value
+		mutableState.value = CatalogueState(
+			query = pendingQuery ?: prior.query.takeIf { prior.mode == mode && prior.tvMovies == tvMovies }.orEmpty(),
+			mode = mode,
+			tvMovies = tvMovies,
+			isLoading = list.isNotEmpty(),
+			noSources = list.isEmpty(),
+		)
+		pendingQuery = null
 		if (list.isNotEmpty()) loadFeed(reset = true)
+	}
+
+	fun search(text: String) {
+		if (loadedKey == null) {
+			pendingQuery = text.trim()
+			return
+		}
+		mutableState.update { it.copy(query = text.trim()) }
+		refresh()
 	}
 
 	fun refresh() {
@@ -185,6 +206,7 @@ class CatalogueViewModel @Inject constructor(
 		feedJob = viewModelScope.launch {
 			if (!reset) mutableState.update { it.copy(isLoadingMore = true) }
 			// A handful of sources is plenty for a feed, and keeps the number of site requests small
+			val query = mutableState.value.query
 			val picked = sources.take(MAX_SOURCES)
 			val hideAdult = settings.isNsfwContentDisabled || settings.isHomeHideNsfw
 			val batches: List<List<CatalogueCard>> = coroutineScope {
@@ -202,7 +224,7 @@ class CatalogueViewModel @Inject constructor(
 								val orders = orderCandidates(f.sort).let { all ->
 									(all.filter { it in repo.sortOrders } + all).distinct()
 								}
-								val list = runCatching { repo.getList(offset, orders[0], plan.filter) }.getOrDefault(emptyList())
+								val list = if (query.isNotBlank()) repo.getList(offset, null, (plan.filter ?: MangaListFilter()).copy(query = query)) else runCatching { repo.getList(offset, orders[0], plan.filter) }.getOrDefault(emptyList())
 									.ifEmpty { repo.getList(offset, orders[1], plan.filter) }
 								nextOffset = offset + list.size
 								list.asSequence()
@@ -256,7 +278,7 @@ class CatalogueViewModel @Inject constructor(
 			val anime = state.value.mode == HomeMode.ANIME && !state.value.tvMovies
 			detailJobs[card.key] = viewModelScope.launch(Dispatchers.IO) {
 				// Fetch the usual first episode in parallel. Confirm its number before applying the still.
-				val firstPreview = if (anime) async {
+				val firstPreview = if (anime && !card.manga.source.isVideoPlatform) async {
 					if (database.getHistoryDao().find(card.manga.id) == null &&
 						database.getScrobblingDao().findAll(card.manga.id).none { it.chapter > 0 }
 					) fetchThumb(card, 1) else null
@@ -264,7 +286,7 @@ class CatalogueViewModel @Inject constructor(
 				val loaded = detailGate.withPermit {
 					runCatching { withTimeout(DETAILS_TIMEOUT_MS) { loadDetails(card) } }.getOrNull()
 				}
-				patch(card.key) { loaded?.copy(resolvingThumb = anime && loaded.episode != null) ?: it.copy(details = CatalogueCard.DETAILS_FAILED) }
+				patch(card.key) { loaded?.copy(resolvingThumb = firstPreview != null && loaded.episode != null) ?: it.copy(details = CatalogueCard.DETAILS_FAILED) }
 				val episode = loaded?.episode
 				if (firstPreview == null || episode == null) {
 					firstPreview?.cancel()

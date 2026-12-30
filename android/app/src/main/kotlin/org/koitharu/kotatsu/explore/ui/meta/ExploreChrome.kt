@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.explore.ui.meta
 
+import org.koitharu.kotatsu.core.model.isVideoPlatform
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.luminance
@@ -63,12 +64,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.home.ui.model.HomeMetadata
-import org.koitharu.kotatsu.parsers.model.MangaSource
+import org.koitharu.kotatsu.core.model.MangaSourceInfo
+import org.koitharu.kotatsu.settings.compose.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.flow.StateFlow
 
 /** One installed source in the feed pill's menu. */
-class ExploreSourceEntry(val source: MangaSource, val title: String)
+class ExploreSourceEntry(
+	val source: MangaSourceInfo, val title: String, val summary: String,
+	val hasUpdate: Boolean, val hasWebsite: Boolean,
+)
 
 class ExploreHeaderActions(
+	val videoShortcut: StateFlow<String?>,
+	val onVideoShortcut: (String) -> Unit,
+	val sourceGrid: StateFlow<Boolean>,
+	val sourceColumns: StateFlow<Int>,
+	val onSourceGrid: (Boolean) -> Unit,
+	val onManageExtensions: () -> Unit,
+	val onSourceSettings: (ExploreSourceEntry) -> Unit,
+	val onSourceWeb: (ExploreSourceEntry) -> Unit,
+	val onPin: (ExploreSourceEntry) -> Unit,
+	val onHide: (ExploreSourceEntry) -> Unit,
+	val onShortcut: (ExploreSourceEntry) -> Unit,
 	val onSelectTab: (Int) -> Unit,
 	val onSelectFeed: (ExploreFeed) -> Unit,
 	val onOpenSource: (ExploreSourceEntry) -> Unit,
@@ -82,6 +101,7 @@ class ExploreHeaderActions(
 	val onCatalogueDefault: (Boolean) -> Unit,
 	val onCatalogueSources: (Set<String>) -> Unit,
 	val onCatalogueFilters: (org.koitharu.kotatsu.explore.ui.catalogue.CatalogueFilters) -> Unit,
+	val onCatalogueFeed: (Int) -> Unit,
 	val onCatalogueAutoplay: (String) -> Unit,
 	val onNewFeedPost: () -> Unit = {},
 	val onSetListView: (Boolean) -> Unit,
@@ -271,6 +291,8 @@ private fun HeaderIcon(icon: Int, description: String, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int, sources: List<ExploreSourceEntry>, actions: ExploreHeaderActions, threadBack: (() -> Unit)?, left: Boolean, open: Boolean, preferences: () -> Unit) {
+	val shortcut by actions.videoShortcut.collectAsState()
+	val videoTitle = sources.firstOrNull { it.source.name == shortcut && it.source.isVideoPlatform }?.title
 	val profileContext = LocalContext.current
 	val openProfile: () -> Unit = { org.koitharu.kotatsu.community.openProfile(profileContext) }
 	val bareAvatar = angularLibrary && threadBack == null && (tab == 3 || left)
@@ -341,7 +363,7 @@ private fun FeedPill(bounds: android.graphics.Rect, feed: ExploreFeed, tab: Int,
 				horizontalArrangement = Arrangement.spacedBy(6.dp),
 			) {
 				Text(
-					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> "Catalogue"; 3 -> "Community"; else -> "Sources" }).uppercase(),
+					text = (when (tab) { 1 -> when (feed) { ExploreFeed.TRENDING -> "Trending"; ExploreFeed.POPULAR -> "Popular"; else -> feed.label }; 2 -> videoTitle ?: "Catalogue"; 3 -> "Community"; else -> "Sources" }).uppercase(),
 					modifier = Modifier.weight(1f, fill = false),
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
@@ -401,47 +423,54 @@ private fun FeedSelector(
 		containerColor = colors.surface,
 		contentColor = colors.onSurface,
 	) {
-		LazyColumn(
-			Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-			contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
-		) {
-			item {
-				Text("Explore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-					modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
-				if (preferences != null) {
-					androidx.compose.material3.TextButton(onClick = preferences) {
-						Icon(painterResource(R.drawable.ic_tune), null, Modifier.size(20.dp))
-						Text("Quick preferences", Modifier.padding(start = 8.dp))
+		val videos = sources.filter { it.source.isVideoPlatform }
+		val shortcut by actions.videoShortcut.collectAsState()
+		var section by remember { mutableStateOf(if (tab == 0) 1 else 0) }
+		Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+			if (preferences != null) QuickSheetTitle("Explore", R.drawable.ic_tune, "Quick preferences", preferences)
+			else QuickSheetTitle("Explore", click = dismiss)
+			QuickChoices(listOf("Feeds", "Sources · ${sources.size}"), section) { section = it }
+			if (section == 1) {
+				InstalledSources(sources, actions, dismiss)
+			} else {
+				LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
+					items(ExploreFeed.entries.size) { index ->
+						val option = ExploreFeed.entries[index]
+						PickerRow(index, ExploreFeed.entries.size) {
+							FeedRow(FEED_ICONS.getValue(option), option.label, option.subtitle, tab == 1 && option == feed) {
+								dismiss()
+								actions.onSelectFeed(option)
+							}
+						}
 					}
-				}
-				MenuHeader("Tracker feeds")
-			}
-			items(ExploreFeed.entries.size) { index ->
-				val option = ExploreFeed.entries[index]
-				PickerRow(index, ExploreFeed.entries.size) {
-					FeedRow(FEED_ICONS.getValue(option), option.label, option.subtitle, tab == 1 && option == feed) {
-						dismiss()
-						actions.onSelectFeed(option)
+					item {
+						Spacer(Modifier.height(12.dp))
+						PickerRow(0, if (videos.isEmpty()) 2 else 1) {
+							FeedRow(R.drawable.ic_play_circle, "Catalogue", "Browse installed sources", tab == 2 && videos.none { it.source.name == shortcut }) {
+								dismiss()
+								actions.onSelectTab(2)
+							}
+						}
 					}
-				}
-			}
-			item {
-				MenuHeader("Community")
-				PickerRow(0, 1) {
-					FeedRow(R.drawable.ic_novel_comments, "Community", "Posts, discussions, reviews & quote cards", tab == 3) {
-						dismiss()
-						actions.onSelectTab(3)
+					if (videos.isNotEmpty()) {
+						item { MenuHeader("Video platforms") }
+						items(videos.size) { index ->
+							val entry = videos[index]
+							PickerRow(index, videos.size) {
+								FeedRow(R.drawable.ic_play_circle, entry.title, "Videos and channels", tab == 2 && shortcut == entry.source.name) {
+									dismiss()
+									actions.onVideoShortcut(entry.source.name)
+								}
+							}
+						}
+						item { Spacer(Modifier.height(12.dp)) }
 					}
-				}
-			}
-			if (sources.isNotEmpty()) {
-				item { MenuHeader("Installed sources (${sources.size})") }
-				items(sources.size) { index ->
-					val entry = sources[index]
-					PickerRow(index, sources.size) {
-						SourceRow(entry) {
-							dismiss()
-							actions.onOpenSource(entry)
+					item {
+						PickerRow(if (videos.isEmpty()) 1 else 0, if (videos.isEmpty()) 2 else 1) {
+							FeedRow(R.drawable.ic_novel_comments, "Community", "Posts, discussions and reviews", tab == 3) {
+								dismiss()
+								actions.onSelectTab(3)
+							}
 						}
 					}
 				}
@@ -513,38 +542,6 @@ internal fun FeedRow(icon: Int, title: String, subtitle: String, selected: Boole
 	}
 }
 
-@Composable
-private fun SourceRow(entry: ExploreSourceEntry, onClick: () -> Unit) {
-	Row(
-		Modifier
-			.fillMaxWidth()
-			.height(60.dp)
-			.clickable(onClick = onClick)
-			.padding(horizontal = 16.dp),
-		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(14.dp),
-	) {
-		AndroidView(
-			factory = { FaviconView(it) },
-			modifier = Modifier.size(40.dp).clip(RoundedCornerShape(if (angularLibrary) 0.dp else 12.dp))
-				.background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)).padding(5.dp),
-			update = { icon ->
-				if (icon.tag != entry.source) {
-					icon.tag = entry.source
-					icon.setImageAsync(entry.source)
-				}
-			},
-		)
-		Text(
-			entry.title,
-			style = MaterialTheme.typography.titleSmall,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier.weight(1f),
-		)
-	}
-}
-
 // ---- Sources / Discover label ---------------------------------------------------------------------------
 
 private fun discoverTabLabel(provider: HomeMetadata) = when (provider) {
@@ -559,7 +556,7 @@ private fun discoverTabLabel(provider: HomeMetadata) = when (provider) {
 
 /**
  * Explore's quick preferences. Every switch here is a real app setting (so changing it here changes it in
- * Settings too); the full Settings screen is one tap away at the bottom.
+ * Settings too).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -578,205 +575,84 @@ private fun QuickPrefsSheet(
 		shape = if (angularLibrary) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
 		containerColor = MaterialTheme.colorScheme.surface,
 	) {
-		Column(
-			modifier = Modifier
-				.verticalScroll(rememberScrollState())
-				.padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				Icon(painterResource(R.drawable.ic_tune), null, tint = MaterialTheme.colorScheme.primary)
-				Text("Quick preferences", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-			}
-
-			var section by remember { mutableStateOf(0) }
-			org.koitharu.kotatsu.settings.compose.PreferenceDeck(
-				listOf(R.drawable.ic_grid to "Explore", R.drawable.ic_bookmark to "Library", R.drawable.ic_tune to "Sources"),
-				section, { section = it },
-			)
-			androidx.compose.animation.AnimatedContent(targetState = section, label = "Preferences") { current ->
-				Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+		var section by remember { mutableStateOf(if (tab == 0) 2 else 0) }
+		val grid by actions.sourceGrid.collectAsState()
+		Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+			QuickSheetTitle("Quick preferences", click = onDismiss)
+			QuickChoices(listOf("Explore", "Library", "Sources"), section) { section = it }
+			androidx.compose.animation.AnimatedContent(section, label = "Preferences") { current ->
+				Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+					verticalArrangement = Arrangement.spacedBy(12.dp)) {
 					when (current) {
 						0 -> {
-			PrefLabel("Explore shows")
-			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				FilterChip(
-					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-					selected = tab == 0,
-					onClick = {
-						actions.onSelectTab(0)
-						actions.onDiscoverDefault(false)
-					},
-					label = { Text("Sources") },
-					leadingIcon = { Icon(painterResource(R.drawable.ic_explore_normal), null, Modifier.size(18.dp)) },
-				)
-				FilterChip(
-					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-					selected = tab == 1,
-					onClick = {
-						actions.onSelectTab(1)
-						actions.onDiscoverDefault(true)
-					},
-					label = { Text(discoverLabel) },
-					leadingIcon = { Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp)) },
-				)
-				FilterChip(
-					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-					selected = tab == 2,
-					onClick = {
-						actions.onSelectTab(2)
-						actions.onCatalogueDefault(true)
-					},
-					label = { Text("Catalogue") },
-					leadingIcon = { Icon(painterResource(R.drawable.ic_play_circle), null, Modifier.size(18.dp)) },
-				)
-			}
-			Text(
-				"What Explore opens on, and what it shows right now",
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-
-			if (tab == 2) {
-				PrefLabel("Catalogue sources")
-				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					FilterChip(
-						shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-						selected = prefs.catalogueSources.isEmpty(),
-						onClick = { actions.onCatalogueSources(emptySet()) },
-						label = { Text("Auto") },
-					)
-					sources.forEach { entry ->
-						val name = entry.source.name
-						FilterChip(
-							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-							selected = name in prefs.catalogueSources,
-							onClick = {
-								val next = if (name in prefs.catalogueSources) prefs.catalogueSources - name else prefs.catalogueSources + name
-								actions.onCatalogueSources(next)
-							},
-							label = { Text(entry.title) },
-						)
-					}
-				}
-				Text(
-					"Auto uses the first few installed sources; pick some to build the feed from only those",
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
-				PrefLabel("Preview autoplay")
-				FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					listOf(
-						"wifi" to "Wi-Fi only",
-						"always" to "Always",
-						"off" to "Off",
-					).forEach { (value, label) ->
-						FilterChip(
-							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-							selected = prefs.catalogueAutoplay == value,
-							onClick = { actions.onCatalogueAutoplay(value) },
-							label = { Text(label) },
-						)
-					}
-				}
-				Text(
-					"Plays a muted clip of the card in the middle of the screen",
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
-			}
-
-			PrefLabel("Layout")
-			FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				FilterChip(
-					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-					selected = !isListView,
-					onClick = { actions.onSetListView(false) },
-					label = { Text("Grid") },
-					leadingIcon = { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(18.dp)) },
-				)
-				FilterChip(
-					shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-					selected = isListView,
-					onClick = { actions.onSetListView(true) },
-					label = { Text("List") },
-					leadingIcon = { Icon(painterResource(R.drawable.ic_list), null, Modifier.size(18.dp)) },
-				)
-			}
-
-
+							PrefLabel("Open Explore on")
+							QuickChoices(listOf("Sources", "Discover", "Catalogue"), tab) { target ->
+								if (target == 2) actions.onCatalogueDefault(true) else actions.onDiscoverDefault(target == 1)
+								actions.onSelectTab(target)
+							}
+							if (tab == 2) {
+								if (sources.any { it.source.isVideoPlatform } || prefs.catalogueFeed != 0) {
+									PrefLabel("Catalogue mode")
+									QuickChoices(listOf("Mixed", "Titles only", "Videos only"), prefs.catalogueFeed, actions.onCatalogueFeed)
+								}
+								PrefLabel("Preview autoplay")
+								QuickChoices(listOf("Wi-Fi only", "Always", "Off"),
+									listOf("wifi", "always", "off").indexOf(prefs.catalogueAutoplay)) {
+									actions.onCatalogueAutoplay(listOf("wifi", "always", "off")[it])
+								}
+								PrefLabel("Catalogue sources")
+								FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+									val eligible = sources.filter { prefs.catalogueFeed == 0 || it.source.isVideoPlatform == (prefs.catalogueFeed == 2) }
+									val names = eligible.map { it.source.name }.toSet()
+									ChoiceChip("Auto", names.none { it in prefs.catalogueSources }) {
+										actions.onCatalogueSources(prefs.catalogueSources - names)
+									}
+									eligible.forEach { entry ->
+										val name = entry.source.name
+										val picked = name in prefs.catalogueSources
+										ChoiceChip(entry.title, picked) {
+											actions.onCatalogueSources(if (picked) prefs.catalogueSources - name else prefs.catalogueSources + name)
+										}
+									}
+								}
+							} else if (tab == 0) {
+								PrefLabel("Source layout")
+								QuickChoices(listOf("Grid", "List"), if (grid) 0 else 1) { actions.onSourceGrid(it == 0) }
+							} else {
+								PrefLabel("$discoverLabel layout")
+								QuickChoices(listOf("Grid", "List"), if (isListView) 1 else 0) { actions.onSetListView(it == 1) }
+							}
 						}
 						1 -> {
-			OutlinedButton(
-				onClick = { onDismiss(); actions.onTrackerLibrary() },
-				shape = RoundedCornerShape(if (angularLibrary) 4.dp else 24.dp),
-				modifier = Modifier.fillMaxWidth(),
-			) { Text("Import from trackers") }
-
-			if (prefs.providers.isNotEmpty()) {
-				PrefLabel("Metadata provider")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					prefs.providers.forEach { provider ->
-						FilterChip(
-							shape = RoundedCornerShape(if (angularLibrary) 3.dp else 18.dp),
-							selected = provider == prefs.provider,
-							onClick = { actions.onProvider(provider) },
-							label = { Text(providerName(provider)) },
-						)
-					}
-				}
-			}
-
-			PrefSwitchRow(
-				icon = R.drawable.ic_bookmark,
-				title = "Covers and info from tracker",
-				subtitle = "Title pages open straight from tracker data; the source loads after",
-				checked = prefs.metadataFromTracker,
-				onChange = actions.onMetadataFromTracker,
-			)
-			PrefSwitchRow(
-				icon = R.drawable.ic_visibility_off,
-				title = "Hide library titles",
-				subtitle = if (prefs.hideLibrary) "${prefs.hiddenCount} hidden in Discover" else "Applies to Discover, Catalogue, source lists and search",
-				checked = prefs.hideLibrary,
-				onChange = actions.onHideLibrary,
-			)
-			PrefSwitchRow(
-				icon = R.drawable.ic_eye_off,
-				title = "Hide adult titles",
-				subtitle = "Keeps 18+ titles out of Home and Discover",
-				checked = prefs.hideAdult,
-				onChange = actions.onHideAdult,
-			)
-
+							if (prefs.providers.isNotEmpty()) {
+								PrefLabel("Metadata provider")
+								FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+									prefs.providers.forEach { provider ->
+										ChoiceChip(providerName(provider), provider == prefs.provider) { actions.onProvider(provider) }
+									}
+								}
+							}
+							SettingsGroup {
+								item { QuickLink(R.drawable.ic_sync, "Import from trackers") { onDismiss(); actions.onTrackerLibrary() } }
+								item { SwitchSettingsItem("Tracker covers and details", prefs.metadataFromTracker,
+									actions.onMetadataFromTracker, shape = it.shape, icon = R.drawable.ic_bookmark) }
+								item { SwitchSettingsItem("Hide library titles", prefs.hideLibrary, actions.onHideLibrary,
+									subtitle = if (prefs.hideLibrary) "${prefs.hiddenCount} hidden in Discover" else "Discover, Catalogue, sources and search",
+									shape = it.shape, icon = R.drawable.ic_visibility_off) }
+								item { SwitchSettingsItem("Hide adult titles", prefs.hideAdult, actions.onHideAdult,
+									subtitle = "Home and Discover", icon = R.drawable.ic_eye_off, shape = it.shape) }
+							}
 						}
 						else -> {
-			PrefSwitchRow(
-				icon = R.drawable.ic_sync,
-				title = "Auto-update extensions",
-				subtitle = "Fetch the latest extension builds in the background",
-				checked = prefs.autoUpdateExtensions,
-				onChange = actions.onAutoUpdateExtensions,
-			)
-
-			Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-				OutlinedButton(
-					onClick = {
-						onDismiss()
-						actions.onOpenExtensionSettings()
-					},
-					modifier = Modifier.weight(1f),
-				) { Text("Extension settings") }
-				if (tab == 0) {
-					OutlinedButton(
-						onClick = {
-							onDismiss()
-							actions.onLanguageFilter()
-						},
-						modifier = Modifier.weight(1f),
-					) { Text("Language filter") }
-				}
-			}
+							SettingsGroup {
+								item { QuickLink(R.drawable.ic_manga_source, stringResource(R.string.manage_extensions)) { onDismiss(); actions.onManageExtensions() } }
+								item { QuickLink(R.drawable.ic_language_filter, stringResource(R.string.filter_by_language)) { actions.onLanguageFilter() } }
+								item { QuickLink(R.drawable.ic_extension_settings, stringResource(R.string.extension_settings)) { onDismiss(); actions.onOpenExtensionSettings() } }
+								item { SwitchSettingsItem("Auto-update extensions", prefs.autoUpdateExtensions,
+									actions.onAutoUpdateExtensions, icon = R.drawable.ic_sync, shape = it.shape) }
+							}
+							PrefLabel("Source layout")
+							QuickChoices(listOf("Grid", "List"), if (grid) 0 else 1) { actions.onSourceGrid(it == 0) }
 						}
 					}
 				}
@@ -787,19 +663,17 @@ private fun QuickPrefsSheet(
 
 @Composable
 private fun PrefLabel(text: String) {
-	org.koitharu.kotatsu.settings.compose.SettingsSectionName(text, Modifier.padding(top = 4.dp))
+	Text(text, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun PrefSwitchRow(icon: Int, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-	org.koitharu.kotatsu.settings.compose.SettingsGroup {
-        item { position ->
-            org.koitharu.kotatsu.settings.compose.SwitchSettingsItem(
-                icon = icon, title = title, subtitle = subtitle, checked = checked,
-                onCheckedChange = onChange, shape = position.shape,
-            )
-        }
-    }
+private fun ChoiceChip(label: String, active: Boolean, choose: () -> Unit) {
+	FilterChip(selected = active, onClick = choose, label = { Text(label) }, border = null,
+		shape = RoundedCornerShape(if (angularLibrary) 0.dp else 18.dp),
+		colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+			containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+			selectedContainerColor = MaterialTheme.colorScheme.primary,
+			selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
 }
 
 internal fun providerName(provider: HomeMetadata) = when (provider) {

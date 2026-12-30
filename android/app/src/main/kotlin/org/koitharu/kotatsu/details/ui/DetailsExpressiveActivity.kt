@@ -117,6 +117,10 @@ class DetailsExpressiveActivity :
 				),
 			)
 		viewModel.onMangaRemoved.observeEvent(this) { finishAfterTransition() }
+		viewModel.onOpenChapterInBrowser.filterNot { router.isChapterPagesSheetShown() }.observeEvent(this) { url ->
+			val manga = viewModel.getMangaOrNull()
+			router.openBrowser(url = url, source = manga?.source, title = manga?.title)
+		}
 		viewModel.onDownloadStarted
 			.filterNot { router.isChapterPagesSheetShown() }
 			.observeEvent(this, DownloadStartedObserver(viewBinding.composeView))
@@ -150,7 +154,8 @@ class DetailsExpressiveActivity :
 			onAuthorClick = { author ->
 				router.showAuthorDialog(author, viewModel.getMangaOrNull()?.source ?: return@DetailsExpressiveActions)
 			},
-			onTagClick = { tag -> router.showTagDialog(tag) },
+			onTagClick = { tag -> router.openList(tag) },
+			onTagHold = { tag -> router.showTagDialog(tag) },
 			onTrackerClick = { index ->
 				if (index >= 0) {
 					router.showScrobblingInfoSheet(index)
@@ -183,6 +188,15 @@ class DetailsExpressiveActivity :
 			onIncognitoClick = { openReader(isIncognitoMode = true) },
 			onForgetHistoryClick = { viewModel.removeFromHistory() },
 			onChaptersClick = { router.showChapterPagesSheet() },
+			onEpisodeBookmark = viewModel::setEpisodeBookmarked,
+			onEpisodeDownload = { ids -> router.askForDownloadOverMeteredNetwork { viewModel.download(ids, it) } },
+			onEpisodeRemove = { ids ->
+				viewModel.getMangaOrNull()?.let { manga ->
+					org.koitharu.kotatsu.local.ui.LocalChaptersRemoveService.start(this, manga, ids)
+				}
+			},
+			onEpisodeCurrent = viewModel::markChapterAsCurrent,
+			onEpisodeBrowser = { viewModel.openChapterInBrowser(it) },
 			onEpisodeClick = { chapter ->
 				val manga = viewModel.getMangaOrNull() ?: return@DetailsExpressiveActions
 				org.koitharu.kotatsu.anime.player.AnimePlayerLauncher.openEpisode(this, manga, chapter.id)
@@ -217,6 +231,7 @@ class DetailsExpressiveActivity :
 				val backdropBlurAmount by rememberDetailsBackdropBlurPref(AppSettings.KEY_DETAILS_BACKDROP_BLUR_AMOUNT, 2)
 
 				DetailsExpressiveScreen(
+					episodeBookmarks = viewModel.bookmarks,
 					details = details,
 					tags = tags,
 					historyInfo = history,

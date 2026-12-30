@@ -28,7 +28,7 @@ import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
+open class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 	DownloadItemListener,
 	ListSelectionController.Callback {
 
@@ -38,7 +38,8 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 	@Inject
 	lateinit var scheduler: DownloadWorker.Scheduler
 
-	private val viewModel by viewModels<DownloadsViewModel>()
+	protected open val standaloneDownloads = true
+	protected val viewModel by viewModels<DownloadsViewModel>()
 	private lateinit var selectionController: ListSelectionController
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +65,7 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 			selectionController.attachToRecyclerView(this)
 			RecyclerScrollKeeper(this).attach()
 		}
-		addMenuProvider(DownloadsMenuProvider(this, viewModel))
+		if (standaloneDownloads) addMenuProvider(DownloadsMenuProvider(this, viewModel))
 		viewModel.items.observe(this, downloadsAdapter)
 		viewModel.onActionDone.observeEvent(this, ReversibleActionObserver(viewBinding.recyclerView))
 		val menuInvalidator = MenuInvalidator(this)

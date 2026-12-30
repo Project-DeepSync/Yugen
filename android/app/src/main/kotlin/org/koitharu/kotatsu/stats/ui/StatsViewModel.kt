@@ -31,7 +31,7 @@ class StatsViewModel @Inject constructor(
 
 
 	/** The Streaming half the screen opened in; only meaningful for the anime mode. */
-	private val streamingKind = savedStateHandle.get<String>(StatsActivity.EXTRA_KIND)
+	val streamingKind = savedStateHandle.get<String>(StatsActivity.EXTRA_KIND)
 		?.let { name -> org.koitharu.kotatsu.home.ui.model.StreamingKind.entries.firstOrNull { it.name == name } }
 
 	val period = MutableStateFlow(StatsPeriod.ALL)

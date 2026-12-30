@@ -345,6 +345,8 @@ class AppRouter private constructor(
         )
     }
 
+    fun openLocalLibrary() = startActivity(org.koitharu.kotatsu.download.ui.list.LocalLibraryActivity::class.java)
+
     fun openDownloads() = startActivity(DownloadsActivity::class.java)
 
     fun openDirectoriesSettings() = startActivity(MangaDirectoriesActivity::class.java)

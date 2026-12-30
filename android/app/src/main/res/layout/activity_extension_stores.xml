@@ -44,6 +44,11 @@
 		android:orientation="vertical"
 		app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
 
+		<androidx.compose.ui.platform.ComposeView
+			android:id="@+id/store_filters"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
 		<androidx.recyclerview.widget.RecyclerView
 			android:id="@+id/recyclerView"
 			android:layout_width="match_parent"

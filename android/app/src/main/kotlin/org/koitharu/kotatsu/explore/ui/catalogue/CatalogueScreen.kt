@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.explore.ui.catalogue
 
+import org.koitharu.kotatsu.core.model.isVideoPlatform
 import android.content.Context
 import android.net.ConnectivityManager
 import android.view.LayoutInflater
@@ -93,6 +94,7 @@ class CatalogueActions(
 	val onListen: (CatalogueCard) -> Unit,
 	/** Pull down on the feed: load it again from the top. */
 	val onRefresh: () -> Unit,
+	val onSearch: (String) -> Unit,
 )
 
 private fun isAutoplayAllowed(context: Context, mode: String): Boolean = when (mode) {
@@ -130,20 +132,28 @@ internal fun CatalogueScreen(
 			refreshing = false
 		}
 	}
+	Column(modifier.fillMaxSize()) {
+	if (state.query.isNotEmpty()) {
+		androidx.compose.material3.TextButton({ actions.onSearch("") }, Modifier.fillMaxWidth()) {
+			Text("Results for “${state.query}”", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text("Clear")
+		}
+	}
 	PullToRefreshBox(
 		isRefreshing = refreshing,
 		onRefresh = {
 			refreshing = true
 			actions.onRefresh()
 		},
-		modifier = modifier.fillMaxSize(),
+		modifier = Modifier.fillMaxSize(),
 	) {
 		when {
-			state.noSources -> Message("No extensions installed for this mode yet.\nAdd some from the extension settings.")
+			state.noSources -> Message("No matching sources. Check Catalogue mode, language filters or installed extensions.")
 			state.isLoading && state.cards.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
 			state.caughtUp && state.cards.isEmpty() && state.isLoadingMore -> CircularProgressIndicator(Modifier.align(Alignment.Center))
 			state.caughtUp && state.cards.isEmpty() -> Message("You’re caught up on these titles. Pull down to refresh.")
 			state.hiddenCount > 0 && state.cards.isEmpty() -> Message("${state.hiddenCount} titles hidden. Show library titles in Quick preferences.")
+			state.query.isNotBlank() && state.cards.isEmpty() -> Message("No results. Check the selected sources or filters.")
 			state.failed && state.cards.isEmpty() -> Message("Nothing loaded. Pull down to try again, or check your connection.")
 			state.mode == HomeMode.ANIME ->
 				EpisodeFeed(state, imageLoader, autoplay, active, resolvePreview, actions, bottomInset)
@@ -151,6 +161,7 @@ internal fun CatalogueScreen(
 				ShortsFeed(state, imageLoader, actions)
 			}
 		}
+	}
 	}
 	}
 }
@@ -237,7 +248,9 @@ private fun EpisodeCard(
 ) {
 	val ctx = LocalContext.current
 	val episode = card.episode
-	val thumb = card.thumb ?: episode?.let { AnimeEpisodeMeta.previews[it.id] }
+	val video = card.manga.source.isVideoPlatform
+	val thumb = card.thumb ?: episode?.let { AnimeEpisodeMeta.previews[it.id] }?.takeIf { it.isNotBlank() }
+		?: if (video) card.manga.largeCoverUrl ?: card.manga.coverUrl else null
 	val playing = preview.readyKey == card.key
 	Column(
 		Modifier
@@ -257,7 +270,7 @@ private fun EpisodeCard(
 				thumb, card.resolvingThumb || card.details == CatalogueCard.DETAILS_NONE ||
 					card.details == CatalogueCard.DETAILS_LOADING,
 				card.manga.coverUrl ?: card.manga.largeCoverUrl, card.manga.title,
-				card.manga, card.thumb == null, org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary, imageLoader,
+				card.manga, card.thumb == null, org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary, imageLoader, allowCover = video,
 			)
 			// Only the focused card owns the player surface; everyone else keeps just the thumbnail
 			if (card.key == preview.focusKey) {
@@ -272,7 +285,7 @@ private fun EpisodeCard(
 					modifier = Modifier.matchParentSize().alpha(if (playing) 1f else 0f),
 				)
 			}
-			if (episode != null) {
+			if (episode != null && !video) {
 				Text(
 					AnimePlaybackSession.episodeLabel(episode),
 					color = Color.White,
@@ -289,18 +302,27 @@ private fun EpisodeCard(
 
 		}
 		Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), verticalAlignment = Alignment.Top) {
-			AsyncImage(
+			if (video && card.chapterCount <= 1) {
+				Box(
+					Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer)
+						.clickable { actions.onOpenDetails(card) },
+					contentAlignment = Alignment.Center,
+				) {
+					Text((card.manga.authors.firstOrNull() ?: card.sourceTitle).removePrefix("@").take(1).uppercase(),
+						color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+				}
+			} else AsyncImage(
 				model = remember(card.manga.coverUrl, card.manga.source) {
 					ImageRequest.Builder(ctx).data(card.manga.coverUrl).crossfade(true).mangaSourceExtra(card.manga.source).build()
 				},
 				imageLoader = imageLoader,
 				contentDescription = null,
 				contentScale = ContentScale.Crop,
-				modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+				modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable { actions.onOpenDetails(card) },
 			)
 			Spacer(Modifier.width(12.dp))
 			Column(Modifier.weight(1f)) {
-				val episodeTitle = card.episodeName ?: episode?.title?.takeIf { it.isNotBlank() }
+				val episodeTitle = if (video && card.chapterCount <= 1) null else card.episodeName ?: episode?.title?.takeIf { it.isNotBlank() }
 				Text(
 					episodeTitle ?: card.manga.title,
 					style = MaterialTheme.typography.titleSmall,
@@ -309,7 +331,11 @@ private fun EpisodeCard(
 				)
 				// Channel line: the anime, its season, and where it comes from
 				Text(
-					listOfNotNull(card.manga.title.takeIf { episodeTitle != null }, card.seasonLabel, card.sourceTitle)
+					listOfNotNull(
+						if (video) card.manga.authors.firstOrNull() ?: card.manga.title.takeIf { episodeTitle != null }
+						else card.manga.title.takeIf { episodeTitle != null },
+						card.seasonLabel.takeUnless { video }, card.sourceTitle,
+					).distinct()
 						.joinToString(" · "),
 					style = MaterialTheme.typography.bodySmall,
 					color = MaterialTheme.colorScheme.onSurfaceVariant,

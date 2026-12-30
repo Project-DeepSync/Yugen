@@ -157,6 +157,7 @@ class MetaDetailsActivity : BaseActivity<ActivityDetailsExpressiveBinding>() {
 			onMigrateClick = { finding() },
 			onAuthorClick = {},
 			onTagClick = {},
+			onTagHold = {},
 			onScrobblingMore = {},
 			onScrobblingCardClick = {},
 			onRelatedMore = {},

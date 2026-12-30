@@ -1374,6 +1374,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getStringSet(KEY_CATALOGUE_SOURCES, emptySet()).orEmpty()
 		set(value) = prefs.edit { putStringSet(KEY_CATALOGUE_SOURCES, value) }
 
+	var catalogueFeed: Int
+		get() = prefs.getInt("catalogue_feed_${streamingKind.name}", 0).coerceIn(0, 2)
+		set(value) = prefs.edit { putInt("catalogue_feed_${streamingKind.name}", value) }
+
 	/** When the Catalogue plays a muted preview of the focused card: Wi-Fi only (default), always, or never. */
 	var catalogueAutoplay: String
 		get() = prefs.getString(KEY_CATALOGUE_AUTOPLAY, CATALOGUE_AUTOPLAY_WIFI) ?: CATALOGUE_AUTOPLAY_WIFI

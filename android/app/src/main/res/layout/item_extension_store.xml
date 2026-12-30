@@ -6,7 +6,7 @@
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:layout_marginHorizontal="@dimen/tile_margin_horizontal"
-	android:layout_marginVertical="3dp"
+	android:layout_marginVertical="5dp"
 	android:background="@drawable/bg_settings_tile"
 	android:minHeight="?attr/listPreferredItemHeightSmall"
 	android:paddingStart="16dp"
@@ -29,7 +29,7 @@
 		android:layout_marginStart="@dimen/margin_normal"
 		android:ellipsize="end"
 		android:maxLines="1"
-		android:textAppearance="?attr/textAppearanceBodyLarge"
+		android:textAppearance="?attr/textAppearanceTitleMedium"
 		app:layout_constraintEnd_toStartOf="@id/drag_handle"
 		app:layout_constraintStart_toEndOf="@id/store_status"
 		app:layout_constraintTop_toTopOf="parent"
@@ -38,7 +38,7 @@
 	<LinearLayout
 		android:id="@+id/store_actions"
 		android:layout_width="0dp"
-		android:layout_height="40dp"
+		android:layout_height="48dp"
 		android:layout_marginStart="@dimen/margin_normal"
 		android:gravity="center_vertical"
 		android:orientation="horizontal"
@@ -58,65 +58,23 @@
 			android:textColor="?attr/colorOnSurfaceVariant"
 			tools:text="Novels" />
 
-		<ImageButton
-			android:id="@+id/button_copy"
-			android:layout_width="40dp"
-			android:layout_height="40dp"
-			android:background="?selectableItemBackgroundBorderless"
-			android:contentDescription="@string/copy_store_url"
-			android:padding="10dp"
-			app:srcCompat="@drawable/ic_content_copy"
-			app:tint="?attr/colorOnSurfaceVariant" />
+		<TextView
+			android:id="@+id/health_label"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:maxLines="1"
+			android:ellipsize="end"
+			android:textAppearance="?attr/textAppearanceLabelMedium" />
 
 		<ImageButton
-			android:id="@+id/button_edit"
-			android:layout_width="40dp"
-			android:layout_height="40dp"
+			android:id="@+id/more"
+			android:layout_width="48dp"
+			android:layout_height="48dp"
 			android:background="?selectableItemBackgroundBorderless"
-			android:contentDescription="@string/edit_store"
-			android:padding="10dp"
-			app:srcCompat="@drawable/ic_edit"
-			app:tint="?attr/colorOnSurfaceVariant" />
-
-		<ImageButton
-			android:id="@+id/button_retry"
-			android:layout_width="40dp"
-			android:layout_height="40dp"
-			android:background="?selectableItemBackgroundBorderless"
-			android:contentDescription="@string/retry"
-			android:padding="10dp"
-			app:srcCompat="@drawable/ic_sync"
-			app:tint="?attr/colorOnSurfaceVariant" />
-
-		<ImageButton
-			android:id="@+id/button_website"
-			android:layout_width="40dp"
-			android:layout_height="40dp"
-			android:background="?selectableItemBackgroundBorderless"
-			android:contentDescription="@string/website"
-			android:padding="10dp"
-			app:srcCompat="@drawable/ic_language"
-			app:tint="?attr/colorOnSurfaceVariant" />
-
-		<ImageButton
-			android:id="@+id/button_discord"
-			android:layout_width="40dp"
-			android:layout_height="40dp"
-			android:background="?selectableItemBackgroundBorderless"
-			android:contentDescription="@string/discord"
-			android:padding="10dp"
-			app:srcCompat="@drawable/ic_discord"
-			app:tint="?attr/colorOnSurfaceVariant" />
-
-		<ImageButton
-			android:id="@+id/button_remove"
-			android:layout_width="40dp"
-			android:layout_height="40dp"
-			android:background="?selectableItemBackgroundBorderless"
-			android:contentDescription="@string/remove_store"
-			android:padding="10dp"
-			app:srcCompat="@drawable/ic_delete"
-			app:tint="?attr/colorOnSurfaceVariant" />
+			android:contentDescription="@string/settings"
+			app:srcCompat="@drawable/ic_more_vert"
+			app:tint="?attr/colorOnSurface" />
 
 	</LinearLayout>
 

@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.stats.ui.sheet
 
+import org.koitharu.kotatsu.core.model.contentMode
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,9 @@ class MangaStatsViewModel @Inject constructor(
 
 	val manga = savedStateHandle.require<ParcelableManga>(AppRouter.KEY_MANGA).manga
 
-	/** Pages read per day, one bucket per day, capped to the window the chart can actually show. */
+	val watching = manga.source.contentMode == org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME
+
+	/** Sessions watched or pages read per day, one bucket per day, capped to the window the chart can actually show. */
 	val buckets = MutableStateFlow<List<StatsBucket>>(emptyList())
 	val startDate = MutableStateFlow<DateTimeAgo?>(null)
 	val totalPagesRead = MutableStateFlow(0)
@@ -34,7 +37,8 @@ class MangaStatsViewModel @Inject constructor(
 	init {
 		launchLoadingJob(Dispatchers.Default) {
 			val zone = ZoneId.systemDefault()
-			val timeline = repository.getMangaTimeline(manga.id)
+			val timeline = repository.getMangaTimeline(manga.id, watching)
+			if (watching) totalPagesRead.value = timeline.size
 			if (timeline.isEmpty()) {
 				startDate.value = null
 				buckets.value = emptyList()
@@ -61,7 +65,7 @@ class MangaStatsViewModel @Inject constructor(
 				}.toList()
 			startDate.value = calculateTimeAgo(Instant.ofEpochMilli(timeline.firstKey()))
 		}
-		launchLoadingJob(Dispatchers.Default) {
+		if (!watching) launchLoadingJob(Dispatchers.Default) {
 			totalPagesRead.value = repository.getTotalPagesRead(manga.id)
 		}
 	}

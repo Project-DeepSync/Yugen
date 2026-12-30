@@ -585,9 +585,10 @@ internal fun TrackerStatusButton(
 	info: org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo?,
 	onClick: () -> Unit,
 	size: Dp = 46.dp,
+	multiple: Boolean = false,
 ) {
 	val label = stringResource(R.string.tracking)
-	val icon = info?.status?.iconResId ?: R.drawable.ic_add
+	val icon = if (multiple) R.drawable.ic_eye else info?.status?.iconResId ?: R.drawable.ic_add
 	val scheme = MaterialTheme.colorScheme
 	Surface(
 		onClick = onClick,

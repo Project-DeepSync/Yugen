@@ -141,6 +141,8 @@ class ExploreViewModel @Inject constructor(
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, loadingSources)
 
 	/** Only the active mode's extension list, re-emitted when either the sources or the mode change. */
+	val videoPackages get() = animeExtensions.videoPackages
+
 	val visibleSources: kotlinx.coroutines.flow.Flow<List<ListModel>> = kotlinx.coroutines.flow.combine(
 		sources,
 		settings.observeAsFlow(AppSettings.KEY_HOME_MODE) { homeMode },

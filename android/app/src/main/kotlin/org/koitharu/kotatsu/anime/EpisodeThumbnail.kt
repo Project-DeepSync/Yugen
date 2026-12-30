@@ -33,10 +33,11 @@ internal fun EpisodeThumbnail(
     still: String?, resolving: Boolean, cover: String?, title: String,
     manga: Manga?, sourceImage: Boolean, angular: Boolean,
     imageLoader: ImageLoader = coil3.SingletonImageLoader.get(LocalContext.current),
+    allowCover: Boolean = false,
 ) {
     val context = LocalContext.current
-    val image = still?.takeUnless { it.isBlank() || it == "null" || it == cover ||
-        it == manga?.coverUrl || it == manga?.largeCoverUrl }
+    val image = still?.takeUnless { it.isBlank() || it == "null" || !allowCover && (it == cover ||
+        it == manga?.coverUrl || it == manga?.largeCoverUrl) }
     key(image, manga?.id, title) {
         var failed by remember { mutableStateOf(false) }
         var ready by remember { mutableStateOf(false) }

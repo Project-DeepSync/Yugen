@@ -583,6 +583,10 @@
 			android:name="org.koitharu.kotatsu.download.ui.list.DownloadsActivity"
 			android:label="@string/downloads"
 			android:launchMode="singleTop" />
+		<activity
+			android:name="org.koitharu.kotatsu.download.ui.list.LocalLibraryActivity"
+			android:exported="false"
+			android:label="@string/local_library_title" />
 		<activity android:name="org.koitharu.kotatsu.image.ui.ImageActivity" />
 		<!-- Crash dialog: runs in ACRA's own process because the app process is dying -->
 		<activity

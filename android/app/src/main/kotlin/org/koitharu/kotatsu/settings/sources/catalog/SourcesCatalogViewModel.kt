@@ -167,6 +167,7 @@ class SourcesCatalogViewModel @Inject constructor(
 		cloudstream.available,
 		cloudstream.repos,
 		engineFilter,
+		animeManager.videoPackages,
 	) { args ->
 		val q = args[0] as String?
 		val f = args[1] as SourcesCatalogFilter
@@ -275,6 +276,8 @@ class SourcesCatalogViewModel @Inject constructor(
 	 * Tags an installed anime extension as TV & Movies (or back to anime). Streaming mode shows the two kinds in
 	 * separate lists in Explore and Home, so this is how a TV or movie extension is told apart from an anime one.
 	 */
+	fun setCategory(pkg: String, index: Int) = animeManager.setCategory(pkg, index)
+
 	fun setExtensionTvMovies(packageName: String, tagged: Boolean) {
 		if (!animeManager.isInstalled(packageName)) return
 		animeManager.setTvMovies(packageName, tagged)
@@ -1175,7 +1178,7 @@ class SourcesCatalogViewModel @Inject constructor(
 						sourceName = csSourceName,
 						storeId = csUpdate.repoUrl,
 						isHidden = local.pkg in hidden,
-						isTvMovies = local.pkg in tvMovies,
+						isTvMovies = local.pkg in tvMovies, videoPlatform = local.pkg in animeManager.videoPackages.value,
 						isPrivateMode = true,
 						badge = BADGE_CLOUDSTREAM,
 					)
@@ -1189,7 +1192,7 @@ class SourcesCatalogViewModel @Inject constructor(
 					iconUrl = csIcon,
 					sourceName = csSourceName,
 					isHidden = local.pkg in hidden,
-					isTvMovies = local.pkg in tvMovies,
+					isTvMovies = local.pkg in tvMovies, videoPlatform = local.pkg in animeManager.videoPackages.value,
 					isPrivateMode = true,
 					badge = BADGE_CLOUDSTREAM,
 				)
@@ -1229,7 +1232,7 @@ class SourcesCatalogViewModel @Inject constructor(
 					sourceName = sourceName,
 					storeId = newerStore.id,
 					isHidden = local.pkg in hidden,
-					isTvMovies = local.pkg in tvMovies,
+					isTvMovies = local.pkg in tvMovies, videoPlatform = local.pkg in animeManager.videoPackages.value,
 					isPrivateMode = true,
 					badge = BADGE_ANIYOMI,
 				)
@@ -1249,7 +1252,7 @@ class SourcesCatalogViewModel @Inject constructor(
 				sourceName = sourceName,
 				storeId = ownerId,
 				isHidden = local.pkg in hidden,
-				isTvMovies = local.pkg in tvMovies,
+				isTvMovies = local.pkg in tvMovies, videoPlatform = local.pkg in animeManager.videoPackages.value,
 				isPrivateMode = true,
 				badge = BADGE_ANIYOMI,
 			)
@@ -1307,8 +1310,9 @@ class SourcesCatalogViewModel @Inject constructor(
 	 */
 	private fun streamingSections(rows: List<SourceCatalogItem.Extension>): List<ListModel> = buildList {
 		val collapsed = collapsedSections.value
-		val tv = rows.filter { it.isTvMovies }
-		val anime = rows.filterNot { it.isTvMovies }
+		val tv = rows.filter { it.isTvMovies && !it.videoPlatform }
+		val videos = rows.filter { it.videoPlatform }
+		val anime = rows.filterNot { it.isTvMovies || it.videoPlatform }
 		fun section(key: String, titleRes: Int, list: List<SourceCatalogItem.Extension>) {
 			val folded = key in collapsed
 			add(
@@ -1320,7 +1324,8 @@ class SourcesCatalogViewModel @Inject constructor(
 			)
 			if (!folded) addAll(list)
 		}
-		if (rows.isNotEmpty()) section(SECTION_ANIME, R.string.ds_mode_anime, anime)
+		if (anime.isNotEmpty()) section(SECTION_ANIME, R.string.ds_mode_anime, anime)
+		if (videos.isNotEmpty()) section("section_videos", R.string.video_platforms, videos)
 		if (tv.isNotEmpty()) section(SECTION_TV_MOVIES, R.string.ds_mode_tv_movies, tv)
 	}
 
@@ -1440,7 +1445,7 @@ class SourcesCatalogViewModel @Inject constructor(
 				sourceName = local?.let { animeManager.firstSourceName(pkg) },
 				storeId = repoUrl,
 				isHidden = pkg in hidden,
-				isTvMovies = pkg in tvMovies,
+				isTvMovies = pkg in tvMovies, videoPlatform = pkg in animeManager.videoPackages.value,
 				isPrivateMode = true,
 				badge = BADGE_CLOUDSTREAM,
 			)

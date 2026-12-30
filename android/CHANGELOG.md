@@ -7,6 +7,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.2.0-patch.3] - 2026-12-30
+
+### Catalogue and Explore
+
+- Search from Catalogue to find titles in your selected sources. You can also choose **Catalogue** in Search preferences.
+- Open a video platform directly below **Catalogue** in the Discover dropdown. Choose Catalogue again to return to your saved sources.
+- YouTube-style sources now use landscape thumbnails and show channel or creator names when available. Detected video platforms default to **TV & Movies**. Use the extension’s category button to move one to **Anime** while keeping the video layout.
+- Choose **Mixed**, **Titles only** or **Videos only** in Catalogue Quick Preferences. Anime and TV & Movies remember their choices separately.
+- Find, filter and manage sources from the Discover dropdown. Switch between grid and list, filter by language, open a source website or adjust extension settings.
+- Refreshed Yugen Preferences and Explore Quick Preferences, with improved dark-theme text contrast.
+- Tracker genres and tags open full-page results using your theme accent. Tap a source tag to browse matching titles or hold it for more search options.
+
+### Extension stores
+
+- Search Yugen stores by repository or extension name, filter by Manga, Anime or Novels, and check repository availability. Store actions now share one menu.
+- Cloudstream now has **Installed**, **Browse** and **Manage** tabs, with more space around search.
+
+### Player and watching statistics
+
+- The episode menu now has **List**, **Previews** and **Bookmarks** views, season and audio filters, search and long-press actions.
+- Fixed manual rotation in fullscreen and kept Player settings tabs above the gesture bar.
+- Fixed a cause of silent Cloudstream playback by passing separate audio tracks and their request headers to the player.
+- Watching statistics now show viewing sessions, average session length and episode counts. Individual video titles chart sessions by day.
+
+### Library, trackers and Community
+
+- **Local** in Favourites brings downloads and local storage together. Other entry points still open them separately.
+- Tap the eye icon to edit reading or watching progress. Trackers with matching progress appear together and update together. Different progress values stay separate, and each tracker keeps its own rating and status.
+- Fixed downloaded chapters opening the wrong discussion when only part of a series was saved. Yugen uses the original chapter ID and skips the discussion if it cannot confirm the match.
+- GIFs and stickers load more results automatically as you scroll. Release builds now check for the KLIPY key before packaging.
+
 ## [0.2.0-patch.2] - 2026-12-30
 
 ### Manga translation

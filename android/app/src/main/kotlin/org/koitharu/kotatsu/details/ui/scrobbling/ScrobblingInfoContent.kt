@@ -84,6 +84,9 @@ private const val STATUS_COLUMNS = 3
 @Composable
 fun ScrobblingInfoContent(
 	info: ScrobblingInfo,
+	matching: List<ScrobblingInfo>,
+	onSelectTracker: (ScrobblingInfo) -> Unit,
+	onManage: () -> Unit,
 	imageLoader: ImageLoader,
 	bottomInset: Dp,
 	onRatingChange: (Float) -> Unit,
@@ -117,8 +120,11 @@ fun ScrobblingInfoContent(
 			.padding(bottom = bottomInset + 20.dp),
 	) {
 		HeroRow(
-				anime = anime,
+			anime = anime,
 			info = info,
+			matching = matching,
+			onSelectTracker = onSelectTracker,
+			onManage = onManage,
 			imageLoader = imageLoader,
 			rating = localRating,
 			onRatingChange = { localRating = it },
@@ -142,9 +148,14 @@ fun ScrobblingInfoContent(
 			)
 		}
 		SheetSection(title = stringResource(if (anime) R.string.ds_info_progress_watching else R.string.ds_info_progress_reading)) {
+			if (matching.size > 1) {
+				val names = matching.map { stringResource(it.scrobbler.titleResId) }.joinToString(" · ")
+				Text("Updates $names", Modifier.padding(horizontal = SheetContentPadding),
+					style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			}
 			ProgressEditor(
 				current = info.chapter,
-				total = info.totalChapters,
+				total = matching.map { it.totalChapters }.filter { it > 0 }.minOrNull() ?: 0,
 				onChange = onProgressChange,
 				modifier = Modifier.padding(horizontal = SheetContentPadding),
 			)
@@ -179,6 +190,9 @@ fun ScrobblingInfoContent(
 private fun HeroRow(
 	anime: Boolean,
 	info: ScrobblingInfo,
+	matching: List<ScrobblingInfo>,
+	onSelectTracker: (ScrobblingInfo) -> Unit,
+	onManage: () -> Unit,
 	imageLoader: ImageLoader,
 	rating: Float,
 	onRatingChange: (Float) -> Unit,
@@ -210,33 +224,34 @@ private fun HeroRow(
 				modifier = Modifier.fillMaxWidth(),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				Row(
+				FlowRow(
 					modifier = Modifier.weight(1f),
-					verticalAlignment = Alignment.CenterVertically,
 					horizontalArrangement = Arrangement.spacedBy(8.dp),
 				) {
-					Icon(
-						painter = painterResource(
-							// The raster Shikimori logo has its own colours; tinting it flattens them.
-							if (info.scrobbler == ScrobblerService.SHIKIMORI) {
-								R.drawable.ic_shikimori_raw
-							} else {
-								info.scrobbler.iconResId
-							},
-						),
-						contentDescription = null,
-						tint = Color.Unspecified,
-						modifier = Modifier.size(16.dp),
-					)
-					Text(
-						text = stringResource(info.scrobbler.titleResId),
-						style = MaterialTheme.typography.labelMedium,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis,
-					)
+					for (entry in matching) {
+						val service = entry.scrobbler
+						val active = service == info.scrobbler
+						Row(
+							Modifier.clip(RoundedCornerShape(10.dp))
+								.clickable(enabled = matching.size > 1) { onSelectTracker(entry) }
+								.padding(vertical = 8.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(4.dp),
+						) {
+							Icon(
+								painterResource(if (service == ScrobblerService.SHIKIMORI) R.drawable.ic_shikimori_raw else service.iconResId),
+								null, tint = Color.Unspecified, modifier = Modifier.size(16.dp),
+							)
+							Text(
+								stringResource(service.titleResId), style = MaterialTheme.typography.labelMedium,
+								color = if (active && matching.size > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+								fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+							)
+						}
+					}
 				}
 				OverflowMenu(
+					onManage = onManage,
 					onOpenInBrowser = onOpenInBrowser,
 					onEdit = onEdit,
 					onUnregister = onUnregister,
@@ -351,6 +366,7 @@ private fun StatusGrid(
 
 @Composable
 private fun OverflowMenu(
+	onManage: () -> Unit,
 	onOpenInBrowser: () -> Unit,
 	onEdit: () -> Unit,
 	onUnregister: () -> Unit,
@@ -365,7 +381,7 @@ private fun OverflowMenu(
 		)
 		IconButton(
 			onClick = {
-				anchor.value?.let { showOverflowMenu(it, onOpenInBrowser, onEdit, onUnregister) }
+				anchor.value?.let { showOverflowMenu(it, onManage, onOpenInBrowser, onEdit, onUnregister) }
 			},
 			colors = IconButtonDefaults.filledTonalIconButtonColors(),
 			modifier = Modifier.size(40.dp),
@@ -382,16 +398,19 @@ private fun OverflowMenu(
 /** [MenuPopup] rather than Compose's `DropdownMenu`, so this overflow matches every other three-dot menu. */
 private fun showOverflowMenu(
 	anchor: View,
+	onManage: () -> Unit,
 	onOpenInBrowser: () -> Unit,
 	onEdit: () -> Unit,
 	onUnregister: () -> Unit,
 ) {
 	MenuPopup(anchor).apply {
 		inflate(R.menu.opt_scrobbling)
+		val manage = menu.add(R.string.manage).setIcon(R.drawable.ic_add)
 		setForceShowIcon(true)
 		menu.setOptionalIconsVisibleCompat(true)
 		menu.adjustPopupMenuIcons(anchor.resources)
 		setOnMenuItemClickListener { item ->
+			if (item === manage) { onManage(); return@setOnMenuItemClickListener true }
 			when (item.itemId) {
 				R.id.action_browser -> onOpenInBrowser()
 				R.id.action_edit -> onEdit()

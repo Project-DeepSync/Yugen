@@ -90,8 +90,8 @@ fun sourceCatalogItemExtensionAD(
 		binding.imageViewTag.isEnabled = !isInProgress
 		binding.imageViewTag.alpha = if (isInProgress) 0.45f else 1f
 		if (isInstalled && isTaggable) {
-			val tagDescription = context.getString(if (item.isTvMovies) R.string.ds_untag_tv_movies else R.string.ds_tag_tv_movies)
-			binding.imageViewTag.setIconResource(if (item.isTvMovies) R.drawable.ic_streaming else R.drawable.ic_tv)
+			val tagDescription = "Change category · " + if (item.videoPlatform) (if (item.isTvMovies) "Video · TV & Movies" else "Video · Anime") else if (item.isTvMovies) "TV & Movies" else "Anime"
+			binding.imageViewTag.setIconResource(if (item.videoPlatform) R.drawable.ic_play_circle else if (item.isTvMovies) R.drawable.ic_streaming else R.drawable.ic_tv)
 			binding.imageViewTag.contentDescription = tagDescription
 			TooltipCompat.setTooltipText(binding.imageViewTag, tagDescription)
 		}

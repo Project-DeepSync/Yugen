@@ -22,6 +22,7 @@ sealed interface SourceCatalogItem : ListModel {
 		val isHidden: Boolean = false,
 		/** True when this anime-family extension is tagged TV & Movies instead of anime. */
 		val isTvMovies: Boolean = false,
+		val videoPlatform: Boolean = false,
 		/** True when the extension list is in private mode (controls icon layout). */
 		val isPrivateMode: Boolean = false,
 		/** Streaming rows say which engine they come from: "CS3" for a Cloudstream plugin, "APK" for an Aniyomi extension. */

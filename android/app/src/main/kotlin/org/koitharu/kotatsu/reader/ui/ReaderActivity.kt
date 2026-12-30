@@ -73,6 +73,7 @@ import org.koitharu.kotatsu.bookmarks.domain.Bookmark
 import org.koitharu.kotatsu.bookmarks.domain.epubHighlight
 import org.koitharu.kotatsu.core.exceptions.resolve.DialogErrorObserver
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
+import org.koitharu.kotatsu.core.model.getLocalizedTitle
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
@@ -1412,16 +1413,18 @@ class ReaderActivity :
         novelChrome.chapterTitle = chapterTitle
         val manga = viewModel.getMangaOrNull()
         isMangaReader = !uiState.isEpub
-        mangaTarget = if (uiState.incognito || manga == null) null else org.koitharu.kotatsu.community.CommunityTarget(
+        val original = if (uiState.incognito || uiState.isEpub) null else viewModel.discussionManga()
+        val chapter = uiState.chapter.discussionChapter(original?.chapters)
+        mangaTarget = if (original == null || chapter == null) null else org.koitharu.kotatsu.community.CommunityTarget(
             mediaType = org.koitharu.kotatsu.community.CommunityMediaType.MANGA,
-            source = manga.source.name,
-            workKey = manga.publicUrl.ifBlank { manga.title },
-            workTitle = manga.title,
-            coverUrl = manga.coverUrl.orEmpty(),
-            publicUrl = manga.publicUrl,
-            chapterKey = uiState.chapter.url,
-            chapterTitle = uiState.getChapterTitle(resources),
-            chapterNumber = uiState.chapterNumber.toFloat(),
+            source = original.source.name,
+            workKey = original.publicUrl.ifBlank { original.title },
+            workTitle = original.title,
+            coverUrl = original.coverUrl.orEmpty(),
+            publicUrl = original.publicUrl,
+            chapterKey = chapter.url,
+            chapterTitle = chapter.getLocalizedTitle(resources),
+            chapterNumber = chapter.discussionNumber,
         )
         novelChrome.showableChapter = !uiState.incognito && !uiState.isPeek && manga?.isLocal == false
         novelChrome.communityBook = if (uiState.incognito) "" else manga?.publicUrl.orEmpty()

@@ -22,6 +22,7 @@ class ExtensionStoresAdapter(
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
 	private val items = ArrayList<ExtensionStoreState>()
+	var filtered = false
 	private var labels = emptyMap<String, String>()
 
 	init {
@@ -108,16 +109,22 @@ class ExtensionStoresAdapter(
 					StoreHealth.CHECKING -> R.string.loading_
 				},
 			)
-			binding.buttonEdit.isVisible = true
-			binding.buttonRetry.isVisible = item.health == StoreHealth.UNAVAILABLE
-			binding.buttonWebsite.isVisible = !item.store.website.isNullOrBlank()
-			binding.buttonDiscord.isVisible = !item.store.discord.isNullOrBlank()
-			binding.buttonEdit.setOnClickListener { listener.onEdit(item) }
-			binding.buttonCopy.setOnClickListener { listener.onCopy(item) }
-			binding.buttonRetry.setOnClickListener { listener.onRetry() }
-			binding.buttonWebsite.setOnClickListener { item.store.website?.let(listener::onOpenLink) }
-			binding.buttonDiscord.setOnClickListener { item.store.discord?.let(listener::onOpenLink) }
-			binding.buttonRemove.setOnClickListener { listener.onRemove(item) }
+			binding.healthLabel.text = binding.storeStatus.contentDescription
+			binding.healthLabel.setTextColor(color)
+			binding.dragHandle.isVisible = !filtered
+			binding.more.setOnClickListener { anchor ->
+				val popup = androidx.appcompat.widget.PopupMenu(anchor.context, anchor)
+				fun action(label: Int, run: () -> Unit) {
+					popup.menu.add(label).setOnMenuItemClickListener { run(); true }
+				}
+				if (item.health == StoreHealth.UNAVAILABLE) action(R.string.retry) { listener.onRetry() }
+				action(R.string.edit_store) { listener.onEdit(item) }
+				action(R.string.copy_store_url) { listener.onCopy(item) }
+				item.store.website?.takeIf(String::isNotBlank)?.let { url -> action(R.string.website) { listener.onOpenLink(url) } }
+				item.store.discord?.takeIf(String::isNotBlank)?.let { url -> action(R.string.discord) { listener.onOpenLink(url) } }
+				action(R.string.remove_store) { listener.onRemove(item) }
+				popup.show()
+			}
 			binding.dragHandle.setOnTouchListener { _, event ->
 				event.actionMasked == MotionEvent.ACTION_DOWN && listener.onDrag(this)
 			}

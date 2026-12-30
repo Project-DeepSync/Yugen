@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Yugen</string>
+    <string name="local_library_title">Local</string>
     <string name="local_storage">Local storage</string>
     <string name="favourites">Favorites</string>
     <string name="history">History</string>
@@ -932,6 +933,11 @@
     <string name="multiple_cbz_files">Multiple CBZ files</string>
     <string name="reading_stats">Reading statistics</string>
     <string name="watching_stats">Watching statistics</string>
+    <string name="watch_session_average">Average session</string>
+    <string name="other_watched_titles">Other titles</string>
+    <string name="stats_top_tv">Top shows and movies</string>
+    <string name="empty_watch_stats">No viewing sessions in this period</string>
+    <string name="clear_all_media_stats_confirm">Clear all reading and watching statistics across all modes? This cannot be undone.</string>
     <string name="watching_rate">Watching rate</string>
     <string name="total_watch_time">Total watch time</string>
     <string name="stats_episodes_watched">Episodes watched</string>
@@ -1933,4 +1939,5 @@
     <string name="tracker_shows_list">Shows List</string>
     <string name="tracker_movies_list">Movies List</string>
     <string name="tracker_list_desc">Combine titles from connected trackers in one carousel</string>
+	<string name="video_platforms">Video platforms</string>
 </resources>

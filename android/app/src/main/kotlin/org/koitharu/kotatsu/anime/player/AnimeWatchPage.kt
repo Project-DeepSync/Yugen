@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -609,7 +610,7 @@ private fun NotesBlock(data: WatchPageData, actions: WatchPageActions) {
 }
 
 @Composable
-private fun EpisodesHeader(
+internal fun EpisodesHeader(
 	count: Int,
 	waiting: Boolean,
 	ascending: Boolean,
@@ -671,7 +672,7 @@ private fun EpisodesHeader(
 
 /** Season dropdown, shown only for entries that hold more than one season. */
 @Composable
-private fun SeasonPicker(keys: List<Int>, selected: Int, countOf: (Int) -> Int, onPick: (Int) -> Unit) {
+internal fun SeasonPicker(keys: List<Int>, selected: Int, countOf: (Int) -> Int, onPick: (Int) -> Unit) {
 	var menu by remember { mutableStateOf(false) }
 	Box {
 		HeaderButton(onClick = { menu = true }) {
@@ -703,7 +704,7 @@ private fun SeasonPicker(keys: List<Int>, selected: Int, countOf: (Int) -> Int, 
 
 /** Says how many episodes the Sub / Dub choice is hiding and lets the list be shown in full. */
 @Composable
-private fun AudioFilterHint(hidden: Int, dub: Boolean, showingAll: Boolean, onToggle: () -> Unit) {
+internal fun AudioFilterHint(hidden: Int, dub: Boolean, showingAll: Boolean, onToggle: () -> Unit) {
 	val text = when {
 		showingAll -> "Showing every episode"
 		dub -> "$hidden without a dub hidden"
@@ -725,7 +726,7 @@ private fun HeaderButton(onClick: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun EpisodeCard(
+internal fun EpisodeCard(
 	chapter: MangaChapter,
 	manga: Manga,
 	imageLoader: ImageLoader,
@@ -734,7 +735,9 @@ private fun EpisodeCard(
 	watched: Boolean,
 	stripSeason: Boolean,
 	onClick: () -> Unit,
-	onDownload: () -> Unit,
+	onDownload: (() -> Unit)?,
+	onHold: (() -> Unit)? = null,
+	checked: Boolean? = null,
 ) {
 	val colors = MaterialTheme.colorScheme
 	val ctx = LocalContext.current
@@ -748,14 +751,13 @@ private fun EpisodeCard(
 		?.takeIf { it.isNotBlank() && it != label } ?: manga.title
 	val primary = MaterialTheme.colorScheme.primary
 	Surface(
-		onClick = onClick,
 		shape = RoundedCornerShape(if (angularPlayer) 0.dp else 16.dp),
 		color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else org.koitharu.kotatsu.settings.compose.settingsCardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
 		border = if (selected) BorderStroke(1.dp, primary.copy(alpha = 0.7f)) else null,
 		modifier = Modifier.fillMaxWidth(),
 	) {
-		Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+		Row(Modifier.combinedClickable(onClick = onClick, onLongClick = onHold).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
 			Box(Modifier.width(120.dp).height(68.dp).clip(RoundedCornerShape(if (angularPlayer) 0.dp else 12.dp))) {
 				AsyncImage(
 					model = request,
@@ -800,12 +802,13 @@ private fun EpisodeCard(
 					)
 				}
 			}
-			Icon(
+			if (onDownload != null) Icon(
 				painterResource(R.drawable.ic_ap_download), "Download episode",
 				tint = MaterialTheme.colorScheme.onSurfaceVariant,
 				modifier = Modifier.padding(end = 4.dp).size(36.dp).clip(if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else CircleShape).clickable(onClick = onDownload).padding(8.dp),
 			)
 			when {
+				checked != null -> androidx.compose.material3.Checkbox(checked, null)
 				selected -> Box(Modifier.size(22.dp).clip(if (angularPlayer) androidx.compose.ui.graphics.RectangleShape else CircleShape).background(primary), contentAlignment = Alignment.Center) {
 					Icon(
 						painterResource(if (playing) R.drawable.ic_ap_play else R.drawable.ic_ap_pause), null,

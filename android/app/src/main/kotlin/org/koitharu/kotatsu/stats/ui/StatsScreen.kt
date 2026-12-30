@@ -85,6 +85,7 @@ fun StatsScreen(
 	imageLoader: ImageLoader,
 	bottomInset: Dp,
 	mode: org.koitharu.kotatsu.home.ui.model.HomeMode? = null,
+	tv: Boolean = false,
 	onPeriodChange: (StatsPeriod) -> Unit,
 	onCategoryToggle: (FavouriteCategory) -> Unit,
 	onCategoriesClear: () -> Unit,
@@ -156,7 +157,7 @@ fun StatsScreen(
 			}
 
 			if (stats.isEmpty) {
-				item("empty") { StatsEmptyState() }
+				item("empty") { StatsEmptyState(isAnime) }
 				return@LazyColumn
 			}
 
@@ -230,25 +231,26 @@ fun StatsScreen(
 						StatTile(
 							value = stats.chapters.toString(),
 							label = stringResource(if (isAnime) R.string.stats_episodes_watched else R.string.stats_chapters_read),
-							icon = painterResource(R.drawable.ic_auto_stories),
+							icon = painterResource(if (isAnime) R.drawable.ic_ap_episodes else R.drawable.ic_auto_stories),
 							accent = MaterialTheme.colorScheme.primary,
 							modifier = Modifier.weight(1f),
 						)
 						StatTile(
-							value = stats.pages.toString(),
+							value = (if (isAnime) stats.sessions else stats.pages).toString(),
 							label = stringResource(if (isAnime) R.string.stats_sessions_watched else R.string.stats_pages_read),
-							icon = painterResource(R.drawable.ic_book_page),
+							icon = painterResource(if (isAnime) R.drawable.ic_play_circle else R.drawable.ic_book_page),
 							accent = MaterialTheme.colorScheme.secondary,
 							modifier = Modifier.weight(1f),
 						)
 					}
 					Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 						StatTile(
-							value = stringResource(
+							value = if (isAnime) formatDurationShort(resources, stats.totalDuration / stats.sessions.coerceAtLeast(1))
+							else stringResource(
 								R.string.minutes_per_chapter_short,
 								stats.minutesPerChapter.format(if (stats.minutesPerChapter < 10) 1 else 0),
 							),
-							label = stringResource(if (isAnime) R.string.watching_rate else R.string.reading_rate),
+							label = stringResource(if (isAnime) R.string.watch_session_average else R.string.reading_rate),
 							icon = painterResource(R.drawable.ic_timer),
 							accent = MaterialTheme.colorScheme.tertiary,
 							modifier = Modifier.weight(1f),
@@ -278,6 +280,7 @@ fun StatsScreen(
 					TopMangaSection(
 						stats = stats,
 						isAnime = isAnime,
+						tv = tv,
 						imageLoader = imageLoader,
 						onMangaClick = onMangaClick,
 					)
@@ -324,6 +327,7 @@ private fun GenresSection(genres: List<org.koitharu.kotatsu.stats.domain.GenreSc
 private fun TopMangaSection(
 	stats: ReadingStats,
 	isAnime: Boolean,
+	tv: Boolean,
 	imageLoader: ImageLoader,
 	onMangaClick: (Manga) -> Unit,
 ) {
@@ -336,7 +340,7 @@ private fun TopMangaSection(
 	}
 	var isOtherShown by remember(stats) { mutableStateOf(false) }
 	Column {
-		StatsSectionHeader(title = stringResource(if (isAnime) R.string.stats_top_anime else R.string.stats_top_manga))
+		StatsSectionHeader(title = stringResource(if (isAnime && tv) R.string.stats_top_tv else if (isAnime) R.string.stats_top_anime else R.string.stats_top_manga))
 		StatsCard {
 			stats.records.forEachIndexed { index, record ->
 				if (index > 0) {
@@ -350,10 +354,10 @@ private fun TopMangaSection(
 				TopMangaRow(
 					// The trailing "other" bucket is not a ranked title, so it gets no position.
 					rank = if (manga != null) index + 1 else null,
-					title = record.displayTitle(context),
+					title = record.displayTitle(context, isAnime),
 					duration = formatDurationShort(resources, record.duration),
 					percent = record.percentOf(total),
-					detail = record.detailLine(resources, zone),
+					detail = record.detailLine(resources, zone, isAnime),
 					accent = accent,
 					onClick = when {
 						manga != null -> ({ onMangaClick(manga) })
@@ -379,6 +383,7 @@ private fun TopMangaSection(
 	if (isOtherShown) {
 		OtherMangaSheet(
 			records = stats.otherRecords,
+			isAnime = isAnime,
 			total = total,
 			imageLoader = imageLoader,
 			zone = zone,
@@ -393,6 +398,7 @@ private fun TopMangaSection(
 @Composable
 private fun OtherMangaSheet(
 	records: List<StatsRecord>,
+	isAnime: Boolean,
 	total: Long,
 	imageLoader: ImageLoader,
 	zone: ZoneId,
@@ -414,7 +420,7 @@ private fun OtherMangaSheet(
 			item("header") {
 				Column {
 					Text(
-						text = stringResource(R.string.other_manga),
+						text = stringResource(if (isAnime) R.string.other_watched_titles else R.string.other_manga),
 						style = MaterialTheme.typography.headlineSmall,
 						fontWeight = FontWeight.SemiBold,
 						color = MaterialTheme.colorScheme.onSurface,
@@ -433,10 +439,10 @@ private fun OtherMangaSheet(
 				val manga = record.manga
 				TopMangaRow(
 					rank = null,
-					title = record.displayTitle(context),
+					title = record.displayTitle(context, isAnime),
 					duration = formatDurationShort(resources, record.duration),
 					percent = record.percentOf(total),
-					detail = record.detailLine(resources, zone),
+					detail = record.detailLine(resources, zone, isAnime),
 					accent = accent,
 					onClick = if (manga != null) {
 						{
@@ -482,8 +488,9 @@ private fun StatsRecord.percentOf(total: Long): String =
 	"${(duration.toFloat() / total * 100f).roundToInt()}%"
 
 /** "340 pages · 6 days · since 12 Aug 2026", skipping whatever this record doesn't have. */
-private fun StatsRecord.detailLine(resources: Resources, zone: ZoneId): String? = buildList {
-	if (pages > 0) add(resources.getQuantityString(R.plurals.stats_pages, pages, pages))
+private fun StatsRecord.detailLine(resources: Resources, zone: ZoneId, isAnime: Boolean): String? = buildList {
+	if (isAnime && chapters > 0) add(resources.getQuantityString(R.plurals.episodes_count, chapters, chapters))
+	if (!isAnime && pages > 0) add(resources.getQuantityString(R.plurals.stats_pages, pages, pages))
 	if (daysRead > 0) add(resources.getQuantityString(R.plurals.stats_days, daysRead, daysRead))
 	if (firstReadAt > 0L) add(resources.getString(R.string.stats_since, formatDate(firstReadAt, zone)))
 }.joinToString(" · ").ifEmpty { null }
@@ -549,8 +556,8 @@ private fun CategoryDropdownChip(
 	}
 }
 
-private fun StatsRecord.displayTitle(context: android.content.Context): String =
-	manga?.title ?: context.getString(R.string.other_manga)
+private fun StatsRecord.displayTitle(context: android.content.Context, isAnime: Boolean): String =
+	manga?.title ?: context.getString(if (isAnime) R.string.other_watched_titles else R.string.other_manga)
 
 private fun StatsPeriod.rangeLabelResId(): Int = when (this) {
 	StatsPeriod.DAY -> R.string.stats_range_day
@@ -562,7 +569,7 @@ private fun StatsPeriod.rangeLabelResId(): Int = when (this) {
 }
 
 @Composable
-private fun StatsEmptyState() {
+private fun StatsEmptyState(isAnime: Boolean) {
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
@@ -570,7 +577,7 @@ private fun StatsEmptyState() {
 		horizontalAlignment = Alignment.CenterHorizontally,
 	) {
 		Icon(
-			painter = painterResource(R.drawable.ic_empty_history),
+			painter = painterResource(if (isAnime) R.drawable.ic_play_circle else R.drawable.ic_empty_history),
 			contentDescription = null,
 			tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
 			modifier = Modifier.size(72.dp),
@@ -584,7 +591,7 @@ private fun StatsEmptyState() {
 		)
 		Spacer(Modifier.height(4.dp))
 		Text(
-			text = stringResource(R.string.empty_stats_text),
+			text = stringResource(if (isAnime) R.string.empty_watch_stats else R.string.empty_stats_text),
 			style = MaterialTheme.typography.bodyMedium,
 			color = MaterialTheme.colorScheme.onSurfaceVariant,
 			textAlign = TextAlign.Center,

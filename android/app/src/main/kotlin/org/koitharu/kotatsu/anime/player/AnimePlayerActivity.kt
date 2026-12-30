@@ -774,7 +774,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 			if (stream.video.audioTracks.isNotEmpty()) {
 				val client = stream.client ?: Injekt.get<NetworkHelper>().client
 				stream.video.audioTracks.forEach { t ->
-					audioKinds[t.url] = AnimeStreamProbe.probeUrl(client, t.url, stream.video.headers).kind
+					audioKinds[t.url] = AnimeStreamProbe.probeUrl(client, t.url, t.requestHeaders ?: stream.video.headers).kind
 				}
 			}
 
@@ -843,8 +843,13 @@ class AnimePlayerActivity : AppCompatActivity() {
 		if (audioTracks.isNotEmpty()) {
 			val sources = mutableListOf<MediaSource>(source)
 			audioTracks.forEach { track ->
+				val audioHeaders = track.requestHeaders?.let { h -> h.names().associateWith { h[it].orEmpty() } }
+				val audioFactory = if (audioHeaders == null || useProxy) sourceFactory else {
+					DefaultMediaSourceFactory(OkHttpDataSource.Factory(client).setDefaultRequestProperties(audioHeaders), extractors)
+						.setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+				}
 				val item = MediaItem.Builder()
-					.setUri(route(track.url))
+					.setUri(if (useProxy && audioHeaders != null) AnimeStreamProxy.proxyUrl(client, track.url, audioHeaders) else route(track.url))
 					.apply {
 						val isM3u8Url = track.url.substringBefore('?').endsWith(".m3u8", true)
 						when {
@@ -854,7 +859,7 @@ class AnimePlayerActivity : AppCompatActivity() {
 						}
 					}
 					.build()
-				sources.add(sourceFactory.createMediaSource(item))
+				sources.add(audioFactory.createMediaSource(item))
 			}
 			// Separate audio rarely matches the video's length to the millisecond, so adjust offsets and clip durations.
 			// (MergingMediaSource.Builder only exists in media3 >= 1.8; we're on 1.7.1, so use the constructor.)
@@ -2036,14 +2041,16 @@ class AnimePlayerActivity : AppCompatActivity() {
 	override fun onConfigurationChanged(newConfig: Configuration) {
 		super.onConfigurationChanged(newConfig)
 		if (!watchEnabled || inPip) return
+		// A manual Rotate keeps fullscreen. Only automatic rotation returns to the watch page.
+		if (fullscreen && requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) return
 		val landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
 		if (landscape && !fullscreen) setFullscreen(true, viaRotation = true)
 		else if (!landscape && fullscreen) setFullscreen(false, viaRotation = true)
 	}
 
 	private fun toggleOrientation() {
-		requestedOrientation = if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
-			ActivityInfo.SCREEN_ORIENTATION_SENSOR
+		requestedOrientation = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+			ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 		} else {
 			ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 		}

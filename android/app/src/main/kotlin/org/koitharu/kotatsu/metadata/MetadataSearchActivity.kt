@@ -52,7 +52,7 @@ class MetadataSearchActivity : AppCompatActivity() {
 	private val mode by lazy { intent.getStringExtra("filterMode")?.let { HomeMode.valueOf(it) } ?: settings.homeMode }
 	private val term by lazy { intent.getStringExtra("filterTerm") }
 	private val lockProvider by lazy { intent.getBooleanExtra(EXTRA_LOCK, false) }
-	private lateinit var dialog: BottomSheetDialog
+	private var dialog: BottomSheetDialog? = null
 	private val density get() = resources.displayMetrics.density
 	private fun dp(v: Int) = (v * density).toInt()
 	private val primary by lazy { getThemeColor(appcompatR.attr.colorPrimary) }
@@ -69,6 +69,11 @@ class MetadataSearchActivity : AppCompatActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		setTheme(settings.colorScheme.styleResId)
+		if (settings.isAmoledTheme && (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES) {
+			setTheme(R.style.ThemeOverlay_Kotatsu_Amoled)
+		}
+		org.koitharu.kotatsu.core.prefs.UiPackRuntime.applyTheme(this, settings)
 		val providers = HomeMetadata.values().filter { it != HomeMetadata.SOURCES && metadataRepository.supports(it, mode) }
 		provider = intent.getStringExtra("filterProvider")?.let { HomeMetadata.valueOf(it) } ?: settings.homeMetadataProvider.takeIf { it in providers } ?: providers.firstOrNull()
 		var queryText = intent.getStringExtra(EXTRA_QUERY).orEmpty()
@@ -91,9 +96,23 @@ class MetadataSearchActivity : AppCompatActivity() {
 			typeface = Typeface.create(typeface, Typeface.BOLD)
 			setPadding(dp(24), dp(12), dp(24), dp(2))
 		}
-		root.addView(heading)
+		if (term == null) root.addView(heading) else {
+			root.addView(LinearLayout(this).apply {
+				gravity = Gravity.CENTER_VERTICAL
+				setPadding(dp(12), 0, dp(12), 0)
+				addView(android.widget.ImageButton(context).apply {
+					setImageResource(R.drawable.ic_ap_back)
+					setColorFilter(onSurface)
+					setBackgroundResource(android.R.color.transparent)
+					contentDescription = getString(R.string.back)
+					setOnClickListener { finish() }
+				}, LinearLayout.LayoutParams(dp(48), dp(48)))
+				heading.setPadding(dp(8), dp(8), dp(8), dp(8))
+				addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+			})
+		}
 		root.addView(TextView(this).apply {
-			text = listOfNotNull(modeName, term).joinToString(" · ")
+			text = if (term == null) modeName else listOfNotNull(provider?.let { getString(it.titleRes) }, modeName).joinToString(" · ")
 			setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
 			setTextColor(primary)
 			setPadding(dp(24), 0, dp(24), dp(8))
@@ -146,6 +165,7 @@ class MetadataSearchActivity : AppCompatActivity() {
 			root.addView(chips)
 		}
 		progress = ProgressBar(this).apply {
+			indeterminateTintList = android.content.res.ColorStateList.valueOf(primary)
 			visibility = View.GONE
 			layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
 		}
@@ -168,18 +188,30 @@ class MetadataSearchActivity : AppCompatActivity() {
 			},
 		)
 
-		dialog = BottomSheetDialog(this)
-		dialog.setContentView(root)
-		dialog.setOnDismissListener { finish() }
-		dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-		dialog.behavior.skipCollapsed = true
-		dialog.show()
+		if (term != null) {
+			root.setBackgroundColor(getThemeColor(materialR.attr.colorSurface))
+			root.getChildAt(root.childCount - 1).layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+			androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+				val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+				view.setPadding(bars.left, bars.top + dp(8), bars.right, bars.bottom)
+				insets
+			}
+			setContentView(root)
+		} else {
+			dialog = BottomSheetDialog(this).apply {
+				setContentView(root)
+				setOnDismissListener { finish() }
+				behavior.state = BottomSheetBehavior.STATE_EXPANDED
+				behavior.skipCollapsed = true
+				show()
+			}
+		}
 		search(queryText)
 	}
 
 	private fun search(query: String) {
 		val p = provider
-		heading.text = p?.let { getString(it.titleRes) } ?: getString(R.string.search)
+		heading.text = term ?: p?.let { getString(it.titleRes) } ?: getString(R.string.search)
 		if (p == null) {
 			showStatus(getString(R.string.ds_no_tracker_for_mode))
 			return
@@ -224,7 +256,7 @@ class MetadataSearchActivity : AppCompatActivity() {
 		// Info comes from the tracker: show its page now and let that page find the source.
 		if (settings.isMetadataFromTracker) {
 			AppRouter(this).openMetaDetails(ref, title.title, title.coverUrl, title.bannerUrl)
-			dialog.dismiss()
+			dialog?.dismiss() ?: finish()
 			return
 		}
 		lifecycleScope.launch {
@@ -234,7 +266,7 @@ class MetadataSearchActivity : AppCompatActivity() {
 					SourceChooserActivity.intent(this@MetadataSearchActivity, result.query, mode, MetadataLinks.key(ref)),
 				)
 			}
-			dialog.dismiss()
+			dialog?.dismiss() ?: finish()
 		}
 	}
 

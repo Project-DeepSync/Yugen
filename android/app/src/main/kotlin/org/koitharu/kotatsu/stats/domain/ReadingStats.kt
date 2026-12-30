@@ -31,6 +31,7 @@ data class ReadingStats(
 	val chapterDuration: Long = 0L,
 	val chapters: Int = 0,
 	val pages: Int = 0,
+	val sessions: Int = 0,
 	val activeDays: Int = 0,
 	val currentStreak: Int = 0,
 	val longestStreak: Int = 0,

@@ -71,6 +71,7 @@ import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler
 import org.koitharu.kotatsu.scrobbling.common.domain.SyncProgressFromScrobblersUseCase
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
+import org.koitharu.kotatsu.details.ui.scrobbling.stillMatches
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import org.koitharu.kotatsu.stats.data.StatsRepository
 import javax.inject.Inject
@@ -286,10 +287,14 @@ class DetailsViewModel @Inject constructor(
 	}
 
 	/** Chapters read (episodes watched) as the tracker should have them. */
-	fun updateScrobblingProgress(index: Int, chapter: Int) {
-		val scrobbler = getScrobbler(index) ?: return
-		launchJob(Dispatchers.Default) {
-			scrobbler.setProgress(mangaId, chapter)
+	fun updateScrobblingProgress(group: List<ScrobblingInfo>, chapter: Int) {
+		// Use the exact links shown when the edit was committed, even if a sync reorders the list.
+		if (!group.stillMatches(scrobblingInfo.value, mangaId)) return
+		for (target in group) {
+			val tracker = scrobblers.firstOrNull { it.scrobblerService == target.scrobbler && it.isEnabled } ?: continue
+			launchJob(Dispatchers.Default) {
+				tracker.setProgress(mangaId, chapter, advanceStatus = false)
+			}
 		}
 	}
 

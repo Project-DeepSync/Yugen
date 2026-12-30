@@ -6,13 +6,20 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import org.koitharu.kotatsu.settings.compose.*
 import androidx.annotation.DrawableRes
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.R as materialR
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.materialswitch.MaterialSwitch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import org.koitharu.kotatsu.home.ui.model.StreamingKind
@@ -45,145 +52,69 @@ object YugenPreferencesSheet {
 		onDismiss: () -> Unit = {},
 	) {
 		val title = if (org.koitharu.kotatsu.core.prefs.UiPackRuntime.angularLibrary) "GETSU PREFERENCES" else context.getString(R.string.ds_yugen_prefs)
-		with(Sheet(context, title)) {
-			dialog.setOnDismissListener { onDismiss() }
-			card(R.drawable.ic_account_circle, accent = ui.primary, title = "Profile",
-				subtitle = "View and edit your Community profile", trailing = null, aboveHeading = true) {
-				dialog.dismiss()
-				org.koitharu.kotatsu.community.openProfile(context)
-			}
-			// Incognito mode: flips right here, the sheet stays open
-			val incognitoSwitch = MaterialSwitch(context).apply {
-				isChecked = state.incognito
-				setOnCheckedChangeListener { _, on -> onIncognito(on) }
-			}
-			card(
-				icon = R.drawable.ic_incognito,
-				title = context.getString(R.string.incognito_mode),
-				subtitle = context.getString(R.string.ds_prefs_incognito_desc),
-				trailing = incognitoSwitch,
-				onClick = { incognitoSwitch.toggle() },
-			)
-
-			card(
-				icon = R.drawable.ic_home_filter,
-				title = context.getString(R.string.ds_prefs_filters),
-				subtitle = context.getString(R.string.ds_prefs_filters_desc),
-				trailing = if (state.filterCount > 0) {
-					ui.text(context.getString(R.string.ds_prefs_filters_active, state.filterCount), 12f, ui.onSurface, bold = true).apply {
-						setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
-						background = GradientDrawable().apply {
-							cornerRadius = if (getsu) 0f else ui.dp(8).toFloat()
-							setColor(ColorUtils.setAlphaComponent(ui.onSurface, 30))
-						}
-					}
-				} else {
-					null
-				},
-				onClick = { dialog.dismiss(); onFilters() },
-			)
-
-			card(
-				icon = R.drawable.ic_manga_source,
-				title = context.getString(R.string.ds_prefs_metadata),
-				subtitle = context.getString(R.string.ds_prefs_metadata_active, state.metadataName),
-				trailing = ui.text(context.getString(R.string.ds_prefs_configure) + "  \u203A", 13f, ui.onSurfaceVariant),
-				onClick = { dialog.dismiss(); onMetadata() },
-			)
-
-			// Streaming default: picked right here (Off / Anime / TV & Movies), the sheet stays open
-			val streamingAccent = ui.primary
-			var streamingPicked = state.streamingDefault
-			fun streamingSummary(kind: StreamingKind?): String = if (kind == null) {
-				context.getString(R.string.ds_prefs_streaming_split)
-			} else {
-				context.getString(kind.titleRes)
-			}
-			val streamingTitle = ui.titleBlock(
-				context.getString(R.string.ds_streaming_default),
-				streamingSummary(streamingPicked),
-				ui.onSurfaceVariant,
-			)
-			val streamingSubtitle = streamingTitle.getChildAt(1) as TextView
-			val streamingOptions: List<StreamingKind?> = listOf(null) + StreamingKind.entries
-			val streamingSegments = ArrayList<TextView>()
-			fun paintStreamingSegments() {
-				streamingSegments.forEachIndexed { index, view ->
-					val selected = streamingOptions[index] == streamingPicked
-					view.isSelected = selected
-					view.background = GradientDrawable().apply {
-						cornerRadius = if (getsu) 0f else ui.dp(14).toFloat()
-						setColor(if (selected) streamingAccent else ColorUtils.setAlphaComponent(ui.onSurface, 24))
-					}
-					view.setTextColor(if (selected) context.getThemeColor(materialR.attr.colorOnPrimary) else ui.onSurface)
-				}
-			}
-			val streamingRow = LinearLayout(context).apply {
-				orientation = LinearLayout.HORIZONTAL
-				streamingOptions.forEachIndexed { index, kind ->
-					val label = if (kind == null) {
-						context.getString(R.string.ds_streaming_default_off)
-					} else {
-						context.getString(kind.titleRes)
-					}
-					val view = ui.text(label, 14f, ui.onSurface, bold = true).apply {
-						gravity = Gravity.CENTER
-						setPadding(ui.dp(8), ui.dp(10), ui.dp(8), ui.dp(10))
-						isClickable = true
-						isFocusable = true
-						setOnClickListener {
-							if (streamingPicked != kind) {
-								streamingPicked = kind
-								paintStreamingSegments()
-								streamingSubtitle.text = streamingSummary(kind)
-								onStreamingDefault(kind)
+		val dialog = BottomSheetDialog(context)
+		dialog.setOnDismissListener { onDismiss() }
+		dialog.setContentView(ComposeView(context).apply {
+			setContent {
+				DropSauceTheme {
+					CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+						var privateMode by remember { mutableStateOf(state.incognito) }
+						var streaming by remember { mutableStateOf(state.streamingDefault) }
+						val choices = listOf(null) + StreamingKind.entries
+						Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
+							.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 24.dp),
+							verticalArrangement = Arrangement.spacedBy(12.dp)) {
+							QuickSheetTitle(title) { dialog.dismiss() }
+							SettingsGroup {
+								item {
+									QuickLink(R.drawable.ic_account_circle, "Community profile") {
+										dialog.dismiss()
+										org.koitharu.kotatsu.community.openProfile(context)
+									}
+								}
+								item { position ->
+									SwitchSettingsItem(context.getString(R.string.incognito_mode), privateMode,
+										{ privateMode = it; onIncognito(it) }, icon = R.drawable.ic_incognito,
+										subtitle = context.getString(R.string.ds_prefs_incognito_desc), shape = position.shape)
+								}
 							}
+							SettingsGroup {
+								item {
+									QuickLink(R.drawable.ic_home_filter, context.getString(R.string.ds_prefs_filters),
+										if (state.filterCount > 0) context.getString(R.string.ds_prefs_filters_active, state.filterCount)
+										else context.getString(R.string.ds_prefs_filters_desc)) { dialog.dismiss(); onFilters() }
+								}
+								item {
+									QuickLink(R.drawable.ic_manga_source, context.getString(R.string.ds_prefs_metadata), state.metadataName) {
+										dialog.dismiss()
+										onMetadata()
+									}
+								}
+								item {
+									QuickLink(R.drawable.ic_appearance, context.getString(R.string.ds_prefs_layout), state.layoutSummary) {
+										dialog.dismiss()
+										onLayout()
+									}
+								}
+							}
+							SettingsSectionName(context.getString(R.string.ds_streaming_default), Modifier.padding(start = 8.dp))
+							QuickChoices(choices.map { context.getString(it?.titleRes ?: R.string.ds_streaming_default_off) },
+								choices.indexOf(streaming)) { index ->
+								val next = choices[index]
+								if (next != streaming) { streaming = next; onStreamingDefault(next) }
+							}
+							if (streaming == null) androidx.compose.material3.Text(context.getString(R.string.ds_prefs_streaming_split),
+								Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall,
+								color = MaterialTheme.colorScheme.onSurfaceVariant)
 						}
 					}
-					streamingSegments += view
-					addView(view, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = ui.dp(6) })
 				}
 			}
-			paintStreamingSegments()
-			val streamingTile = ImageView(context).apply {
-				setImageResource(R.drawable.ic_streaming)
-				setColorFilter(ui.onSurfaceVariant)
-				setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10))
-				background = GradientDrawable().apply {
-					cornerRadius = if (getsu) 0f else ui.dp(12).toFloat()
-					setColor(ColorUtils.setAlphaComponent(ui.onSurface, 20))
-				}
-				layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginEnd = ui.dp(14) }
-			}
-			column.addView(
-				LinearLayout(context).apply {
-					orientation = LinearLayout.VERTICAL
-					setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(14))
-					background = groupBackground()
-					addView(
-						LinearLayout(context).apply {
-							orientation = LinearLayout.HORIZONTAL
-							gravity = Gravity.CENTER_VERTICAL
-							addView(streamingTile)
-							addView(streamingTitle)
-						},
-						LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) },
-					)
-					addView(streamingRow, LinearLayout.LayoutParams(-1, -2))
-				},
-				LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(10) },
-			)
-
-			card(
-				icon = R.drawable.ic_appearance,
-				title = context.getString(R.string.ds_prefs_layout),
-				subtitle = state.layoutSummary,
-				trailing = ui.text("\u203A", 20f, ui.onSurfaceVariant),
-				onClick = { dialog.dismiss(); onLayout() },
-			)
-
-			open()
-		}
+		})
+		dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+		dialog.show()
+		dialog.findViewById<android.view.View>(materialR.id.design_bottom_sheet)?.backgroundTintList =
+			android.content.res.ColorStateList.valueOf(context.getThemeColor(materialR.attr.colorSurface))
 	}
 
 	fun showOptions(

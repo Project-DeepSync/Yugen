@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.explore.ui
 
+import org.koitharu.kotatsu.core.model.isVideoPlatform
 import android.content.DialogInterface
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -62,6 +63,7 @@ import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.recyclerView
 import androidx.core.widget.doAfterTextChanged
 import org.koitharu.kotatsu.core.model.getSummary
+import org.koitharu.kotatsu.core.model.descriptionSuffix
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.FragmentExploreBinding
 import org.koitharu.kotatsu.explore.ui.adapter.ExploreAdapter
@@ -296,14 +298,41 @@ class ExploreFragment :
 		}
 		val context = binding.root.context
 		val sourceEntries = viewModel.visibleSources.map { list ->
-			list.filterIsInstance<MangaSourceItem>().map { ExploreSourceEntry(it.source, it.source.getTitle(context)) }
+			list.filterIsInstance<MangaSourceItem>().distinctBy { it.source.name }.map { item ->
+				val source = item.source
+				val warning = when (val src = source.mangaSource) {
+					is org.koitharu.kotatsu.mihon.model.MihonMangaSource -> src.contentWarning
+					is org.koitharu.kotatsu.anime.AnimeMangaSource -> src.contentWarning
+					else -> null
+				}
+				ExploreSourceEntry(source, source.getTitle(context),
+					source.getSummary(context).orEmpty() + warning?.descriptionSuffix(context).orEmpty(),
+					item.hasUpdate, source.homeUrl != null)
+			}
 		}
 		val headerActions = ExploreHeaderActions(
-			onSelectTab = { selectExploreTab(binding, it) },
+			videoShortcut = catalogueViewModel.videoShortcut,
+			onVideoShortcut = { name ->
+				catalogueViewModel.videoShortcut.value = name
+				selectExploreTab(binding, 2)
+			},
+			onSelectTab = {
+				catalogueViewModel.videoShortcut.value = null
+				selectExploreTab(binding, it)
+			},
 			onSelectFeed = { feed ->
 				selectExploreTab(binding, 1)
 				metaViewModel.selectFeed(feed)
 			},
+			sourceGrid = viewModel.isGrid,
+			sourceColumns = viewModel.gridColumns,
+			onSourceGrid = { appSettings.isSourcesGridMode = it },
+			onManageExtensions = { router.openSourcesCatalog(kind = catalogKindForMode()) },
+			onSourceSettings = { onSourceSettingsClick(MangaSourceItem(it.source, false)) },
+			onSourceWeb = { onSourceWebsiteClick(MangaSourceItem(it.source, false)) },
+			onPin = { viewModel.setSourcesPinned(listOf(it.source), !it.source.isPinned) },
+			onHide = { viewModel.hideSources(listOf(it.source)) },
+			onShortcut = { viewModel.requestPinShortcut(it.source) },
 			onOpenSource = { entry -> router.openList(entry.source, null, null) },
 			onFilters = { filters ->
 				selectExploreTab(binding, 1)
@@ -323,8 +352,15 @@ class ExploreFragment :
 			onOpenExtensionSettings = { router.openExtensionsSettings() },
 			onDiscoverDefault = metaViewModel::setDiscoverDefault,
 			onCatalogueDefault = metaViewModel::setCatalogueDefault,
-			onCatalogueSources = metaViewModel::setCatalogueSources,
+			onCatalogueSources = {
+				catalogueViewModel.videoShortcut.value = null
+				metaViewModel.setCatalogueSources(it)
+			},
 			onCatalogueFilters = catalogueViewModel::setFilters,
+			onCatalogueFeed = {
+				catalogueViewModel.videoShortcut.value = null
+				metaViewModel.setCatalogueFeed(it)
+			},
 			onCatalogueAutoplay = metaViewModel::setCatalogueAutoplay,
 			onNewFeedPost = { feedComposerTick.value++ },
 			onSetListView = metaViewModel::setListView,
@@ -395,6 +431,7 @@ class ExploreFragment :
 	}
 
 	private fun showExploreTab(binding: FragmentExploreBinding, index: Int) {
+		if (index != 2) catalogueViewModel.videoShortcut.value = null
 		if (index != 0) sourcesMenu.value = false
 		metaViewModel.selectedTab.value = index
 		appSettings.isExploreCommunityFeedSelected = index == 3
@@ -441,6 +478,7 @@ class ExploreFragment :
 			// Listen reads the card's chapter aloud right here, with the app's reader voice settings
 			onListen = { card -> catalogueViewModel.listen(card) },
 			onRefresh = { catalogueViewModel.refresh() },
+			onSearch = catalogueViewModel::search,
 		)
 		binding.catalogueCompose.setContent {
 			DropSauceTheme {
@@ -486,19 +524,24 @@ class ExploreFragment :
 			}
 		}
 		// Feed the Catalogue the same extension list the Sources tab shows, so mode and TV & Movies agree
-		val chosenSources = metaViewModel.quickPrefs.map { it.catalogueSources to it.hideAdult }.distinctUntilChanged()
-		kotlinx.coroutines.flow.combine(viewModel.visibleSources, viewModel.modeAndKindFlow, chosenSources) { list, modeKind, chosen ->
-			listOf(list, modeKind.first, modeKind.second, chosen.first)
+		val chosenSources = metaViewModel.quickPrefs.map { Triple(it.catalogueSources, it.hideAdult, it.catalogueFeed) }.distinctUntilChanged()
+		kotlinx.coroutines.flow.combine(viewModel.visibleSources, viewModel.modeAndKindFlow, chosenSources, viewModel.videoPackages, catalogueViewModel.videoShortcut) { list, modeKind, chosen, _, shortcut ->
+			listOf(list, modeKind.first, modeKind.second, chosen.first, chosen.third, shortcut)
 		}.observe(viewLifecycleOwner) { args ->
 			val list = args[0] as List<*>
 			val mode = args[1] as org.koitharu.kotatsu.home.ui.model.HomeMode
 			val kind = args[2] as org.koitharu.kotatsu.home.ui.model.StreamingKind
 			@Suppress("UNCHECKED_CAST")
 			val chosen = args[3] as Set<String>
-			val all = list.filterIsInstance<MangaSourceItem>().map { it.source.mangaSource to it.source.getTitle(context) }
+			val feed = args[4] as Int
+			val eligible = list.filterIsInstance<MangaSourceItem>()
+			val shortcut = eligible.firstOrNull { it.source.name == args[5] && it.source.isVideoPlatform }
+			val all = eligible
+				.filter { if (shortcut != null) it == shortcut else feed == 0 || it.source.isVideoPlatform == (feed == 2) }
+				.map { it.source.mangaSource to it.source.getTitle(context) }
 			// Your picks when any of them are installed in this mode, otherwise the first few sources
 			val picked = all.filter { it.first.name in chosen }
-			val entries = if (picked.isNotEmpty()) picked else all.take(4)
+			val entries = if (picked.isNotEmpty()) picked else (all.take(4) + all.filter { it.first.isVideoPlatform }).distinctBy { it.first.name }
 			binding.catalogueHost.roundTopCorners(
 				radius = resources.getDimension(R.dimen.cover_corner_large),
 				extraInset = if (mode == org.koitharu.kotatsu.home.ui.model.HomeMode.ANIME)
@@ -536,6 +579,14 @@ class ExploreFragment :
 		// Opening the player (or leaving the app) must silence the preview at once
 		catalogueViewModel.isActive.value = false
 		super.onPause()
+	}
+
+	internal val inCatalogue get() = metaViewModel.selectedTab.value == 2
+
+	internal fun searchCatalogue(query: String) {
+		val binding = viewBinding ?: return
+		selectExploreTab(binding, 2)
+		catalogueViewModel.search(query)
 	}
 
 	internal fun showDockDestination(community: Boolean) {

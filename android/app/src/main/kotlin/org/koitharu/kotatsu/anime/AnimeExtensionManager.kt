@@ -133,6 +133,16 @@ class AnimeExtensionManager @Inject constructor(
 		publishSources()
 	}
 
+	private val _videoPackages = MutableStateFlow(prefs.getStringSet("video_packages", emptySet()).orEmpty().toSet())
+	val videoPackages = _videoPackages.asStateFlow()
+
+	fun setCategory(pkg: String, category: Int) {
+		val videos = if (category >= 2) _videoPackages.value + pkg else _videoPackages.value - pkg
+		prefs.edit().putStringSet("video_packages", videos).apply()
+		_videoPackages.value = videos
+		setTvMovies(pkg, category == 1 || category == 3)
+	}
+
 	private val _tvMovies = MutableStateFlow(prefs.getStringSet(KEY_TV_MOVIES, emptySet()).orEmpty().toSet())
 
 	/**
@@ -185,9 +195,15 @@ class AnimeExtensionManager @Inject constructor(
 	private fun autoTagStreaming(extensions: Collection<AnimeExtension>) {
 		val rejudge = prefs.getInt(KEY_TV_CLASSIFIER, 1) < StreamingClassifier.VERSION
 		val tagged = _tvMovies.value.toMutableSet()
+		val videos = _videoPackages.value.toMutableSet()
 		var changed = rejudge
 		for (ext in extensions) {
 			if (ext.pkg in tvUserChoice) continue
+			if (isVideoPlatform(ext.name, ext.sources.map { it.name }, ext.providerTypes)) {
+				videos.add(ext.pkg)
+				if (tagged.add(ext.pkg)) changed = true
+				continue
+			}
 			val signals = signalsOf(ext)
 			if (ext.pkg in tvDecided) {
 				if (!rejudge) continue
@@ -201,6 +217,10 @@ class AnimeExtensionManager @Inject constructor(
 			tvDecided += ext.pkg
 			changed = true
 			if (StreamingClassifier.isTvMovies(signals)) tagged += ext.pkg else tagged -= ext.pkg
+		}
+		if (videos != _videoPackages.value) {
+			prefs.edit().putStringSet("video_packages", videos).apply()
+			_videoPackages.value = videos
 		}
 		if (changed) saveTv(tagged)
 		if (rejudge) prefs.edit().putInt(KEY_TV_CLASSIFIER, StreamingClassifier.VERSION).apply()
@@ -451,6 +471,8 @@ class AnimeExtensionManager @Inject constructor(
 		private var activeInstance: AnimeExtensionManager? = null
 
 		/** True when the extension [pkg] is tagged TV & Movies, without DI. */
+		fun isVideoPackage(pkg: String) = activeInstance?.videoPackages?.value?.contains(pkg) == true
+
 		fun isTvMoviesPackage(pkg: String): Boolean = activeInstance?.isTvMovies(pkg) == true
 
 		fun storedTvMovies(name: String): Boolean? {

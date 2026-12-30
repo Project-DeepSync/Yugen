@@ -73,6 +73,8 @@ internal fun CloudstreamPluginsScreen(
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val installed by runtime.installed.collectAsState()
+	val videos by animeExtensions.videoPackages.collectAsState()
+	var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
 	val tvMoviesPackages by animeExtensions.tvMovies.collectAsState()
 	val repos by runtime.repos.collectAsState()
 	var available by remember { mutableStateOf<List<CloudstreamRepoPlugin>>(emptyList()) }
@@ -161,7 +163,17 @@ internal fun CloudstreamPluginsScreen(
 
 	SettingsScaffold {
 		item {
-			OutlinedTextField(
+			org.koitharu.kotatsu.settings.compose.QuickChoices(
+				listOf("Installed · ${installed.size}", "Browse · ${pending.size}", "Manage"), tab,
+			) { tab = it }
+		}
+		if (tab != 2) item { Spacer(Modifier.height(14.dp)) }
+		if (tab != 2) item {
+			androidx.compose.material3.TextField(
+				colors = androidx.compose.material3.TextFieldDefaults.colors(
+					focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+					unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+				),
 				value = query,
 				onValueChange = { query = it },
 				singleLine = true,
@@ -181,7 +193,7 @@ internal fun CloudstreamPluginsScreen(
 			)
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
-		item {
+		if (tab == 0) item {
 			SettingsGroup(title = stringResource(R.string.cloudstream_installed)) {
 				if (installed.isEmpty()) {
 					item {
@@ -203,7 +215,11 @@ internal fun CloudstreamPluginsScreen(
 					item { pos ->
 						PluginRow(
 							title = if (plugin.version > 0) "${plugin.displayName}  (v${plugin.version})" else plugin.displayName,
-							subtitle = plugin.error ?: plugin.providers.joinToString(", "),
+							subtitle = plugin.error ?: buildString {
+								val id = CloudstreamRuntime.PACKAGE_PREFIX + plugin.internalName
+								append(when (id) { in videos -> if (id in tvMoviesPackages) "Video · TV & Movies" else "Video · Anime"; in tvMoviesPackages -> "TV & Movies"; else -> "Anime" })
+								if (plugin.providers.isNotEmpty()) append(" · " + plugin.providers.joinToString(", "))
+							},
 							iconUrl = iconByName[plugin.internalName] ?: runtime.savedIconUrl(plugin.internalName),
 							fallbackIcon = if (plugin.error == null) R.drawable.ic_extension_settings else R.drawable.ic_alert_outline,
 							shape = pos.shape,
@@ -215,7 +231,7 @@ internal fun CloudstreamPluginsScreen(
 									// tagged automatically from the types they declare, and switchable here.
 									val pkg = CloudstreamRuntime.PACKAGE_PREFIX + plugin.internalName
 									val isTv = pkg in tvMoviesPackages
-									val description = stringResource(if (isTv) R.string.ds_untag_tv_movies else R.string.ds_tag_tv_movies)
+									val description = "Change category"
 									Row(verticalAlignment = Alignment.CenterVertically) {
 										IconButton(
 											onClick = {
@@ -227,9 +243,9 @@ internal fun CloudstreamPluginsScreen(
 												contentDescription = stringResource(R.string.settings),
 											)
 										}
-										IconButton(onClick = { animeExtensions.setTvMovies(pkg, !isTv) }) {
+										IconButton(onClick = { org.koitharu.kotatsu.anime.showVideoCategory(context, plugin.displayName, isTv, pkg in videos) { animeExtensions.setCategory(pkg, it) } }) {
 											Icon(
-												painter = painterResource(if (isTv) R.drawable.ic_streaming else R.drawable.ic_tv),
+												painter = painterResource(if (pkg in videos) R.drawable.ic_play_circle else if (isTv) R.drawable.ic_streaming else R.drawable.ic_tv),
 												contentDescription = description,
 											)
 										}
@@ -244,7 +260,7 @@ internal fun CloudstreamPluginsScreen(
 			}
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
-		item {
+		if (tab == 2) item {
 			SettingsGroup(title = stringResource(R.string.cloudstream_add_sources)) {
 				item { pos ->
 					ActionSettingsItem(
@@ -285,7 +301,7 @@ internal fun CloudstreamPluginsScreen(
 				}
 			}
 		}
-		if (repos.isNotEmpty()) {
+		if (tab == 2 && repos.isNotEmpty()) {
 			item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 			item {
 				SettingsGroup(title = stringResource(R.string.cloudstream_repositories)) {
@@ -302,6 +318,11 @@ internal fun CloudstreamPluginsScreen(
 				}
 			}
 			item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		}
+		if (tab == 1 && repos.isEmpty()) item {
+			TextButton({ tab = 2 }) { Text("Add a repository to browse plugins") }
+		}
+		if (tab == 1 && repos.isNotEmpty()) {
 			item {
 				SettingsGroup(title = stringResource(R.string.cloudstream_available)) {
 					if (loadingRepos && pending.isEmpty()) {

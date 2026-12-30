@@ -271,6 +271,24 @@ abstract class ChaptersPagesViewModel(
 		settings.isChapterJumpDialogEnabled = false
 	}
 
+	fun setEpisodeBookmarked(chapterId: Long, saved: Boolean) {
+		val manga = mangaDetails.value?.toManga() ?: return
+		val chapter = manga.chapters?.firstOrNull { it.id == chapterId } ?: return
+		launchJob(Dispatchers.IO) {
+			if (saved) {
+				bookmarksRepository.addBookmark(
+					org.koitharu.kotatsu.bookmarks.domain.Bookmark(
+						manga = manga, chapterId = chapter.id, pageId = chapter.id,
+						page = 0, scroll = 0, percent = 0f, createdAt = java.time.Instant.now(),
+						imageUrl = org.koitharu.kotatsu.anime.AnimeEpisodeMeta.previews[chapter.id] ?: manga.coverUrl.orEmpty(),
+					),
+				)
+			} else {
+				bookmarksRepository.removeBookmark(manga.id, chapter.id, 0)
+			}
+		}
+	}
+
 	fun markChapterAsCurrent(chapterId: Long) {
 		launchJob(Dispatchers.Default) {
 			val manga = mangaDetails.requireValue()

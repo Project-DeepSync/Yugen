@@ -147,11 +147,11 @@ abstract class Scrobbler(
 	 * Sets how far along the tracker says this title is, from the progress editor. A title still marked
 	 * "planned" becomes "reading" once it has progress; any other status is left as the user set it.
 	 */
-	suspend fun setProgress(mangaId: Long, chapter: Int): Unit = editLock.withLock {
+	suspend fun setProgress(mangaId: Long, chapter: Int, advanceStatus: Boolean = true): Unit = editLock.withLock {
 		val entity = db.getScrobblingDao().find(scrobblerService.id, mangaId) ?: return
 		val value = chapter.coerceAtLeast(0)
 		repository.updateRate(entity.id, entity.mangaId, value)
-		if (value > 0 && isNotStarted(entity.status)) {
+		if (advanceStatus && value > 0 && isNotStarted(entity.status)) {
 			updateScrobblingInfo(mangaId, entity.rating, ScrobblingStatus.READING, entity.comment)
 		}
 	}

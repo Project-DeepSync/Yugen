@@ -125,7 +125,7 @@
 				</FrameLayout>
 
 				<com.google.android.material.button.MaterialButton
-					android:id="@+id/library_downloads"
+					android:id="@+id/library_local"
 					style="?materialIconButtonStyle"
 					android:layout_width="42dp"
 					android:layout_height="42dp"
@@ -135,12 +135,12 @@
 					android:insetBottom="0dp"
 					android:insetLeft="0dp"
 					android:insetRight="0dp"
-					app:icon="@drawable/ic_download"
+					app:icon="@drawable/ic_pk_lucide_local"
 					app:iconSize="21dp"
 					app:iconPadding="0dp"
 					app:iconGravity="textStart"
 					app:iconTint="?attr/colorTopBarIcon"
-					android:contentDescription="@string/downloads" />
+					android:contentDescription="@string/local_library_title" />
 
 				<FrameLayout
 					android:layout_width="44dp"

@@ -7,7 +7,11 @@ import kotlinx.serialization.json.Json
 import okhttp3.Headers
 
 @Serializable
-data class Track(val url: String, val lang: String)
+data class Track(val url: String, val lang: String) {
+    // Keep the public two-argument ABI used by installed extensions.
+    @kotlinx.serialization.Transient
+    internal var requestHeaders: Headers? = null
+}
 
 @Serializable
 enum class ChapterType {

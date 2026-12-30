@@ -4,10 +4,6 @@ package org.koitharu.kotatsu.details.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.painterResource
@@ -21,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +65,7 @@ class DetailsExpressiveActions(
 	val onFavoriteClick: (Manga) -> Unit,
 	val onMigrateClick: (Manga) -> Unit,
 	val onAuthorClick: (String) -> Unit,
+	val onTagHold: (MangaTag) -> Unit,
 	val onTagClick: (MangaTag) -> Unit,
 	val onScrobblingMore: () -> Unit,
 	val onScrobblingCardClick: (Int) -> Unit,
@@ -77,6 +75,11 @@ class DetailsExpressiveActions(
 	val onIncognitoClick: () -> Unit,
 	val onForgetHistoryClick: () -> Unit,
 	val onChaptersClick: () -> Unit,
+	val onEpisodeBookmark: (Long, Boolean) -> Unit = { _, _ -> },
+	val onEpisodeDownload: (Set<Long>) -> Unit = {},
+	val onEpisodeRemove: (Set<Long>) -> Unit = {},
+	val onEpisodeCurrent: (Long) -> Unit = {},
+	val onEpisodeBrowser: (Long) -> Unit = {},
 	val onEpisodeClick: (org.koitharu.kotatsu.parsers.model.MangaChapter) -> Unit = {},
 	/** The "N episodes" pill: true when the watch page took over, false to fall back to the episodes sheet. */
 	val onEpisodesPageClick: () -> Boolean = { false },
@@ -112,6 +115,7 @@ fun DetailsExpressiveScreen(
 	bottomContentPadding: Dp,
 	onScroll: (Int) -> Unit,
 	actions: DetailsExpressiveActions,
+	episodeBookmarks: kotlinx.coroutines.flow.StateFlow<List<org.koitharu.kotatsu.bookmarks.domain.Bookmark>>? = null,
 	trackerInfo: TrackerInfoState = TrackerInfoState.Hidden,
 	/** The tracker whose status the squircle button shows (the home metadata provider's). */
 	trackerService: org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService? = null,
@@ -125,11 +129,15 @@ fun DetailsExpressiveScreen(
 	// With info from the tracker the status button replaces the separate Tracking card.
 	var showEpisodes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
 	val trackerMode = allowTracking && trackerInfo !is TrackerInfoState.Hidden
-	val trackerButton: (@Composable () -> Unit)? = if (trackerMode && scrobblings.size <= 1) {
+	val trackerButton: (@Composable () -> Unit)? = if (trackerMode || (allowTracking && scrobblings.size > 1)) {
 		{
 			TrackerStatusButton(
 				info = scrobblings.singleOrNull(),
-				onClick = { actions.onTrackerClick(if (scrobblings.isEmpty()) -1 else 0) },
+				multiple = scrobblings.size > 1,
+				onClick = {
+					val preferred = scrobblings.indexOfFirst { it.scrobbler == trackerService }
+					actions.onTrackerClick(if (scrobblings.isEmpty()) -1 else preferred.coerceAtLeast(0))
+				},
 			)
 		}
 	} else null
@@ -215,25 +223,6 @@ fun DetailsExpressiveScreen(
 				trailing = trackerButton,
 			)
 
-			if (allowTracking && scrobblings.size > 1) {
-				Row(
-					Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-					horizontalArrangement = Arrangement.spacedBy(8.dp),
-				) {
-					scrobblings.withIndex().sortedByDescending { it.value.scrobbler == trackerService }.forEach { (index, info) ->
-						FilterChip(
-							selected = false,
-							onClick = { actions.onTrackerClick(index) },
-							label = { Text("${stringResource(info.scrobbler.titleResId)} · ${info.chapter}") },
-							leadingIcon = { Icon(painterResource(info.scrobbler.iconResId), null, Modifier.height(18.dp)) },
-							border = null,
-							colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(containerColor = scheme.surfaceContainerHigh),
-						)
-					}
-					androidx.compose.material3.TextButton(onClick = actions.onScrobblingMore) { Text(stringResource(R.string.manage)) }
-				}
-			}
-
 			DescriptionCard(
 				description = details.description,
 				manga = manga,
@@ -243,7 +232,7 @@ fun DetailsExpressiveScreen(
 
 			// With tracker info the Genres and Tags cards below replace the source's chips.
 			if (trackerInfo is TrackerInfoState.Hidden) {
-				TagsSection(tags = tags, accent = accentColor, onTagClick = actions.onTagClick)
+				TagsSection(tags = tags, accent = MaterialTheme.colorScheme.primary, onTagClick = actions.onTagClick, onTagHold = actions.onTagHold)
 			} else {
 				TrackerInfoSections(
 					state = trackerInfo,
@@ -315,23 +304,18 @@ fun DetailsExpressiveScreen(
 				onDismissRequest = { showEpisodes = false },
 				containerColor = scheme.surface,
 			) {
-				Column(
-					modifier = Modifier
-						.verticalScroll(rememberScrollState())
-						.padding(bottom = bottomContentPadding + 24.dp),
-				) {
-					EpisodesSection(
-						details = details,
-						manga = manga,
-						historyInfo = historyInfo,
-						imageLoader = imageLoader,
-						accent = accentColor,
-						onEpisodeClick = { episode ->
-							showEpisodes = false
-							actions.onEpisodeClick(episode)
-						},
-					)
-				}
+				EpisodesSection(
+					actions = actions,
+					bookmarks = episodeBookmarks?.collectAsState()?.value.orEmpty().mapTo(hashSetOf()) { it.chapterId },
+					details = details,
+					manga = manga,
+					historyInfo = historyInfo,
+					imageLoader = imageLoader,
+					onEpisodeClick = { episode ->
+						showEpisodes = false
+						actions.onEpisodeClick(episode)
+					},
+				)
 			}
 		}
 	}

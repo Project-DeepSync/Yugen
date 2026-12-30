@@ -48,6 +48,7 @@ class MangaStatsSheet : BaseAdaptiveSheet<SheetStatsMangaBinding>() {
 					subtitle = startDate?.format(context),
 					buckets = buckets,
 					pagesRead = pages,
+                    watching = viewModel.watching,
 					daysRead = days,
 					bottomInset = with(density) { bottomInset.intValue.toDp() },
 					onOpenClick = { router.openDetails(viewModel.manga) },

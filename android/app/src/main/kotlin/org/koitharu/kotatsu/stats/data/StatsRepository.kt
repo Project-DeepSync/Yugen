@@ -112,6 +112,7 @@ class StatsRepository @Inject constructor(
 			chapterDuration = chapterDuration,
 			chapters = chapters,
 			pages = pages,
+			sessions = sessions.size,
 			activeDays = activeDays.size,
 			currentStreak = currentStreak,
 			longestStreak = longestStreak,
@@ -231,11 +232,11 @@ class StatsRepository @Inject constructor(
 		return db.getStatsDao().getReadPagesCount(mangaId)
 	}
 
-	suspend fun getMangaTimeline(mangaId: Long): NavigableMap<Long, Int> {
+	suspend fun getMangaTimeline(mangaId: Long, watching: Boolean): NavigableMap<Long, Int> {
 		val entities = db.getStatsDao().findAll(mangaId)
 		val map = TreeMap<Long, Int>()
 		for (e in entities) {
-			map[e.startedAt] = e.pages
+			map[e.startedAt] = if (watching) 1 else e.pages
 		}
 		return map
 	}

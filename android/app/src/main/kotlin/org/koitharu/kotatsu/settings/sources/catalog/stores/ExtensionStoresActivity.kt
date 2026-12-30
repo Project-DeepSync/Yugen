@@ -76,6 +76,15 @@ class ExtensionStoresActivity : BaseActivity<ActivityExtensionStoresBinding>(),
 			extraInset = resources.getDimensionPixelOffset(R.dimen.tile_margin_horizontal),
 		)
 		viewBinding.recyclerView.adapter = adapter
+		viewBinding.storeFilters.setContent {
+			DropSauceTheme {
+				val stores by viewModel.stores.collectAsState()
+				StoreFilters(stores) { rows, filtered ->
+					adapter.filtered = filtered
+					adapter.submitList(rows)
+				}
+			}
+		}
 		reorderHelper = ItemTouchHelper(ReorderCallback()).also {
 			it.attachToRecyclerView(viewBinding.recyclerView)
 		}
@@ -91,11 +100,6 @@ class ExtensionStoresActivity : BaseActivity<ActivityExtensionStoresBinding>(),
 			}
 		}
 		setupTabs(savedInstanceState)
-		lifecycleScope.launch {
-			repeatOnLifecycle(Lifecycle.State.STARTED) {
-				viewModel.stores.collect(adapter::submitList)
-			}
-		}
 		handleAddStoreIntent(intent)
 	}
 
@@ -116,7 +120,7 @@ class ExtensionStoresActivity : BaseActivity<ActivityExtensionStoresBinding>(),
 	/** Stores | Cloudstream. A recreated activity keeps its tab; a fresh one honours the caller. */
 	private fun setupTabs(savedInstanceState: Bundle?) {
 		val tabs = viewBinding.tabsStoreType
-		tabs.addTab(tabs.newTab().setText(R.string.extension_stores_tab_stores))
+		tabs.addTab(tabs.newTab().setText("Yugen"))
 		tabs.addTab(tabs.newTab().setText(R.string.extension_stores_tab_cloudstream))
 		val initial = when {
 			savedInstanceState != null -> savedInstanceState.getInt(KEY_TAB, TAB_STORES)
@@ -138,6 +142,7 @@ class ExtensionStoresActivity : BaseActivity<ActivityExtensionStoresBinding>(),
 	private fun showTab(position: Int) {
 		currentTab = position
 		val isStores = position == TAB_STORES
+		viewBinding.storeFilters.isVisible = isStores
 		viewBinding.recyclerView.isVisible = isStores
 		viewBinding.composeCloudstream.isVisible = !isStores
 		if (!isStores) cloudstreamOpened.value = true
@@ -194,6 +199,7 @@ class ExtensionStoresActivity : BaseActivity<ActivityExtensionStoresBinding>(),
 	override fun onRemove(item: ExtensionStoreState) = confirmRemove(item)
 
 	override fun onDrag(holder: RecyclerView.ViewHolder): Boolean {
+		if (adapter.filtered) return false
 		reorderHelper.startDrag(holder)
 		return true
 	}
@@ -310,6 +316,7 @@ class ExtensionStoresActivity : BaseActivity<ActivityExtensionStoresBinding>(),
 
 		override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
 			super.clearView(recyclerView, viewHolder)
+			if (adapter.filtered) return
 			val target = viewHolder.bindingAdapterPosition
 			val item = adapter.itemAt(target) ?: return
 			val original = viewModel.stores.value.indexOfFirst { it.store.id == item.store.id }

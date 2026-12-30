@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -119,6 +120,17 @@ internal fun CommunityGifPicker(close: () -> Unit, files: () -> Unit, select: (G
 	var loading by remember(query, stickers) { mutableStateOf(true) }
 	var failed by remember(query, stickers) { mutableStateOf("") }
 	val grid = rememberLazyGridState()
+	val seen = remember(query, stickers) { hashSetOf<String>() }
+	LaunchedEffect(query, stickers, next, loading, failed) {
+		val upcoming = next ?: return@LaunchedEffect
+		if (loading || failed.isNotEmpty() || upcoming <= page) return@LaunchedEffect
+		snapshotFlow {
+			val layout = grid.layoutInfo
+			layout.totalItemsCount >= gifs.size &&
+				(layout.visibleItemsInfo.lastOrNull()?.index ?: -1) >= (gifs.size - 6).coerceAtLeast(0)
+		}.first { it }
+		page = upcoming
+	}
 	LaunchedEffect(query, stickers, page, retry) {
 		if (!configured) { loading = false; return@LaunchedEffect }
 		loading = true
@@ -129,8 +141,10 @@ internal fun CommunityGifPicker(close: () -> Unit, files: () -> Unit, select: (G
 		}
 		try {
 			val response = fetchGifs(query, page, stickers, plugin)
-			gifs.addAll(response.items.distinctBy { it.url }.filter { gif -> gifs.none { it.url == gif.url } })
-			next = response.next
+			val fresh = response.items.filter { seen.add(it.url) }
+			gifs.addAll(fresh)
+			// Stop a provider repeating its final page from creating a request loop.
+			next = response.next?.takeIf { fresh.isNotEmpty() && it > page }
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {
@@ -209,7 +223,6 @@ internal fun CommunityGifPicker(close: () -> Unit, files: () -> Unit, select: (G
 								TextButton(onClick = { retry++ }) { Text("Try again") }
 							}
 							gifs.isEmpty() -> Text("No $kind found. Try another search.")
-							next != null -> FilledTonalButton(onClick = { next?.let { page = it } }) { Text("Load more") }
 						}
 					}
 				}
