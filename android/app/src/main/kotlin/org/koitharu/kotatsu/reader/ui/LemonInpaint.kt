@@ -31,7 +31,9 @@ internal class LemonInpaint(private val model: File) : AutoCloseable {
                 val file = File(dir, model.filename)
                 if (valid(file, model)) return@withLock file
                 val temp = File(dir, model.filename + ".part")
-                val hosts = listOf(
+                val hosts = if (model.path != null) listOf(
+                    "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/${model.path}/",
+                ) else listOf(
                     "https://huggingface.co/finnuen/lemon-mtl-models/resolve/main/",
                     "https://github.com/finnuen/lemon-mtl-models/releases/download/models/",
                 )
@@ -43,7 +45,7 @@ internal class LemonInpaint(private val model: File) : AutoCloseable {
                         temp.delete()
                     }
                     val offset = temp.length()
-                    val request = Request.Builder().url(hosts[attempt % 2] + file.name)
+                    val request = Request.Builder().url(hosts[attempt % hosts.size] + file.name)
                         .header("Accept-Encoding", "identity").apply {
                             if (offset > 0) header("Range", "bytes=$offset-")
                         }.build()
@@ -148,7 +150,9 @@ internal class LemonInpaint(private val model: File) : AutoCloseable {
             }
             val masks = boxes.map { box ->
                 Rect(box).apply {
-                    if (factor < 1f) inset(-1, -1)
+                    // Detect letters with a margin so edge-touching glyphs are not
+                    // classified as balloon borders. Output stays clipped to the OCR box.
+                    inset(-3, -3)
                     intersect(0, 0, SIDE, SIDE)
                 }
             }

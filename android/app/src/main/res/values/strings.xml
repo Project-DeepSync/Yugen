@@ -1268,6 +1268,7 @@
     <string name="restoring_backup">Restoring backup</string>
     <string name="reader_controls_in_bottom_bar">Customise reader bottom bar and top bar</string>
     <string name="reader_controls_in_bottom_bar_summary">Choose the buttons, their order and which bar they sit in</string>
+    <string name="reader_translate">Translate</string>
     <string name="reader_bar_settings_button">Reader settings</string>
     <string name="reader_bar_top_start">Top bar · left</string>
     <string name="reader_bar_top_end">Top bar · right</string>

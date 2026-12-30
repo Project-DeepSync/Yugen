@@ -153,6 +153,8 @@ class ReaderControlDelegate(
 		/** Opens the chapter on its source's website: in the built-in WebView, or in the phone's browser. */
 		fun onOpenWebClick(external: Boolean)
 
+		fun onTranslateClick(configure: Boolean)
+
 		fun onScrollTimerClick(isLongClick: Boolean)
 
 		fun toggleScreenOrientation()

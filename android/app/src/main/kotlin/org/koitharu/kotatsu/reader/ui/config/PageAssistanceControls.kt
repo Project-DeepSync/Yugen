@@ -15,56 +15,80 @@ import org.koitharu.kotatsu.reader.ui.epub.NovelTranslationLanguages
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PageAssistanceControls(onStarted: () -> Unit) {
+internal fun PageAssistanceControls(
+    toolbar: Boolean = false,
+    request: Boolean? = null,
+    consumed: () -> Unit = {},
+    onStarted: () -> Unit,
+) {
     val context = LocalContext.current
     val session = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
         .filterIsInstance<ReaderActivity>().firstOrNull()?.pageAssistance ?: return
     var dialog by remember { mutableStateOf("") }
+    var pendingSource by remember { mutableStateOf(session.savedScript(true)) }
     var pending by remember { mutableStateOf<Pair<Boolean, () -> Unit>?>(null) }
     pending?.let { (japanese, start) ->
-        ModelDownloadDialog(japanese, { pending = null }, { pending = null; start() })
+        ModelDownloadDialog(japanese, session.paddleModel(pendingSource), { pending = null }, { pending = null; start() })
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QsActionCard(
-            icon = R.drawable.ic_language,
-            title = "Translate",
-            subtitle = if (session.translating) "${session.detectedLanguage ?: "Detecting source"} → ${NovelTranslationLanguages.nameOf(session.language)} · On" else if (session.advanced) "Advanced · LemonMTL" else "Simple · Speech bubbles",
-            modifier = Modifier.weight(1f),
-            onConfigure = { dialog = "Translate" },
-            onClick = {
-                if (session.translating) session.clear()
-                else if (session.configured(true) && session.advanced) {
-                    pending = (!session.localOnly && session.needsJapanese(session.savedScript(true), session.savedLayout(true))) to {
-                        session.startSaved(true); onStarted()
-                    }
-                }
-                else if (session.configured(true)) session.startSaved(true).also { onStarted() }
-                else dialog = "Translate"
-            },
-        )
-        QsActionCard(
-            icon = R.drawable.ic_voice_over,
-            title = "TTS",
-            subtitle = if (session.active && !session.translating) "Stop reading" else "Read aloud",
-            modifier = Modifier.weight(1f),
-            onConfigure = { dialog = "TTS" },
-            onClick = {
-                if (session.active && !session.translating) session.clear()
-                else if (session.configured(false)) session.startSaved(false).also { onStarted() }
-                else dialog = "TTS"
-            },
-        )
+    val toggle: () -> Unit = {
+        if (session.translating) session.clear()
+        else if (session.configured(true) && session.advanced) {
+            pending = (!session.localOnly && session.needsJapanese(session.savedScript(true), session.savedLayout(true))) to {
+                session.startSaved(true); onStarted()
+            }
+        }
+        else if (session.configured(true)) session.startSaved(true).also { onStarted() }
+        else dialog = "Translate"
     }
-    if (session.translating) QsActionRow(R.drawable.ic_visibility, "Show original", session.status) { session.clear() }
-    else session.status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    if (toolbar) {
+        LaunchedEffect(request) {
+            if (request != null) {
+                pendingSource = session.savedScript(true)
+                if (request) dialog = "Translate" else toggle()
+                consumed()
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QsActionCard(
+                icon = R.drawable.ic_reader_translate,
+                title = "Translate",
+                subtitle = if (session.translating) "${session.detectedLanguage ?: "Detecting source"} → ${NovelTranslationLanguages.nameOf(session.language)} · On" else if (session.advanced) "Advanced · LemonMTL" else "Simple · Speech bubbles",
+                modifier = Modifier.weight(1f),
+                onConfigure = { dialog = "Translate" },
+                onClick = toggle,
+            )
+            QsActionCard(
+                icon = R.drawable.ic_voice_over,
+                title = "TTS",
+                subtitle = if (session.active && !session.translating) "Stop reading" else "Read aloud",
+                modifier = Modifier.weight(1f),
+                onConfigure = { dialog = "TTS" },
+                onClick = {
+                    if (session.active && !session.translating) session.clear()
+                    else if (session.configured(false)) session.startSaved(false).also { onStarted() }
+                    else dialog = "TTS"
+                },
+            )
+        }
+        session.failedSection?.let { reason ->
+            QsActionRow(R.drawable.ic_reader_translate, "Retry failed sections", reason) {
+                session.retryFailedSections()
+                onStarted()
+            }
+        }
+        if (session.translating) QsActionRow(R.drawable.ic_visibility, "Show original", session.status) { session.clear() }
+        else session.status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
     if (dialog.isEmpty()) return
     if (dialog == "Translate") {
         ComicTranslationSheet(session, { dialog = "" }) { source, target, order, advanced, local ->
             val start = {
-                session.run(source, target, true, order, advanced)
+                session.run(source, target, true, order, advanced, refresh = true)
                 dialog = ""
                 onStarted()
             }
+            pendingSource = source
             if (advanced) pending = (!local && session.needsJapanese(source, order)) to start
             else start()
         }

@@ -188,6 +188,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		binding.buttonScreenRotation.initAction()
 		binding.buttonPagesThumbs.initAction()
 		binding.buttonTimer.initAction()
+		binding.buttonTranslate.initAction()
 		binding.buttonBookmark.initAction()
 		binding.buttonWebView.initAction()
 		binding.buttonExternalBrowser.initAction()
@@ -252,6 +253,7 @@ class ReaderActionsView @JvmOverloads constructor(
 			R.id.button_save -> listener?.onSavePageClick()
 			// The dock button is a toggle: tap starts/stops autoscroll, long-press opens the panel.
 			R.id.button_timer -> listener?.onScrollTimerClick(isLongClick = true)
+			R.id.button_translate -> listener?.onTranslateClick(false)
 			R.id.button_pages_thumbs -> AppRouter.from(this)?.showChapterPagesSheet()
 			R.id.button_screen_rotation -> listener?.toggleScreenOrientation()
 			R.id.button_options -> listener?.openMenu()
@@ -266,6 +268,7 @@ class ReaderActionsView @JvmOverloads constructor(
 			?.showChapterPagesSheet(ChaptersPagesSheet.TAB_BOOKMARKS)
 
 		R.id.button_timer -> listener?.onScrollTimerClick(isLongClick = false)
+		R.id.button_translate -> listener?.onTranslateClick(true)
 		R.id.button_web_view -> listener?.onOpenWebClick(external = true)
 		R.id.button_options -> AppRouter.from(this)?.openReaderSettings()
 		else -> null
@@ -371,6 +374,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		binding.buttonScreenRotation.isVisible = ReaderControl.SCREEN_ROTATION in ordered
 		binding.buttonSave.isVisible = ReaderControl.SAVE_PAGE in ordered
 		binding.buttonTimer.isVisible = ReaderControl.TIMER in ordered
+		binding.buttonTranslate.isVisible = ReaderControl.TRANSLATE in ordered
 		binding.buttonBookmark.isVisible = ReaderControl.BOOKMARK in ordered
 		binding.buttonWebView.isVisible = ReaderControl.WEB_VIEW in ordered && isWebAvailable
 		binding.buttonExternalBrowser.isVisible = ReaderControl.EXTERNAL_BROWSER in ordered && isWebAvailable
@@ -405,6 +409,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		ReaderControl.SCREEN_ROTATION -> binding.buttonScreenRotation.slot()
 		ReaderControl.SAVE_PAGE -> binding.buttonSave.slot()
 		ReaderControl.TIMER -> binding.buttonTimer.slot()
+		ReaderControl.TRANSLATE -> binding.buttonTranslate.slot()
 		ReaderControl.WEB_VIEW -> binding.buttonWebView.slot()
 		ReaderControl.EXTERNAL_BROWSER -> binding.buttonExternalBrowser.slot()
 		ReaderControl.BOOKMARK -> binding.buttonBookmark.slot()

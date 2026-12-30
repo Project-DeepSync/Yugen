@@ -183,15 +183,6 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 				return
 			}
 			"Readers","Followers","Following","Messages","Requests","Chat" -> {
-				if (page == "Chat") {
-					// Compose handles IME padding. Do not also pan the entire settings window.
-					androidx.compose.runtime.DisposableEffect(Unit) {
-						val window = requireActivity().window
-						val previous = window.attributes.softInputMode
-						window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-						onDispose { window.setSoftInputMode(previous) }
-					}
-				}
 				PeoplePage(page,id,me,p,::back); return
 			}
 		}
@@ -216,6 +207,10 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 				item {
 					Box(Modifier.fillMaxWidth()) {
 						if(options.str("banner").isNotBlank()) ProfileBanner(options.str("banner"), settings.screenGradientEnabled)
+						else if (!own && settings.screenGradientEnabled) {
+							Spacer(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(accent.copy(alpha = .16f), Color.Transparent)))
+								.statusBarsPadding().height(148.dp))
+						}
 						Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top=if(options.str("banner").isBlank()) 64.dp else 116.dp,start=18.dp,end=12.dp),
 							verticalAlignment=Alignment.Bottom) {
 							Box(Modifier.background(c.surface,CircleShape).padding(4.dp)) {
@@ -223,11 +218,6 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 								if (avatar.isBlank()) Box(Modifier.size(78.dp).background(accent.copy(alpha=.2f),CircleShape),contentAlignment=Alignment.Center) {
 									Text(p.str("pseudo").take(1).uppercase(),color=accent,style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Bold)
 								} else AvatarBadge(p.str("pseudo"),avatar,78)
-							}
-							Spacer(Modifier.weight(1f))
-							if (!own && me>0) {
-								if (enhanced && options.optBoolean("messages",true)) ProfileIcon(R.drawable.ic_novel_comments,"Message"){page="Chat"}
-								FollowButton(p,enhanced) { revision++ }
 							}
 						}
 					}
@@ -245,11 +235,40 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 								ProfileIcon(R.drawable.ic_edit,"Edit profile"){page="Edit"}
 							}
 						}
-						Row(horizontalArrangement=Arrangement.spacedBy(18.dp)) {
-							for (key in listOf(if (enhanced) "Posts" else "Quotes","Followers","Following")) {
-								Row(Modifier.clickable(enabled=enhanced && key!="Posts" && !preview) { page=key }.padding(vertical=12.dp)) {
-									Text(p.optInt(key.lowercase(java.util.Locale.ROOT)).toString(),color=accent,fontWeight=FontWeight.Bold)
-									Text(" "+key.lowercase(),color=c.onSurfaceVariant)
+						val identity = listOfNotNull(
+							p.str("username").takeIf { it.isNotBlank() }?.let { "@$it" },
+							p.str("pronouns").takeIf { it.isNotBlank() },
+						).joinToString("  ·  ")
+						if (identity.isNotBlank()) Text(identity, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+						if (!own && p.optInt("followsMe") == 1) {
+							Surface(shape = CircleShape, color = accent.copy(alpha = .12f), contentColor = accent) {
+								Text("Follows you", Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+							}
+						}
+						Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+							horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+							for (key in listOf(if (enhanced) "Posts" else "Quotes", "Followers", "Following")) {
+								Row(Modifier.clickable(enabled = enhanced && !preview) {
+									if (key == "Posts") tab = "Activity" else page = key
+								}.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+									Text(p.optInt(key.lowercase(java.util.Locale.ROOT)).toString(), color = accent, fontWeight = FontWeight.Bold)
+									Text(" " + key.lowercase(), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+								}
+							}
+						}
+						if (!own && me > 0) {
+							Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+								FollowButton(p, enhanced, Modifier.weight(1f).heightIn(min = 48.dp), profileAction = true) { revision++ }
+								if (enhanced && options.optBoolean("messages", true)) {
+									FilledTonalIconButton(
+										onClick = { openProfile(context, id, "Chat") },
+										modifier = Modifier.size(48.dp),
+										colors = IconButtonDefaults.filledTonalIconButtonColors(
+											containerColor = c.onSurface.copy(alpha = .09f), contentColor = c.onSurface,
+										),
+									) {
+										Icon(painterResource(R.drawable.ic_novel_comments), "Message", Modifier.size(22.dp))
+									}
 								}
 							}
 						}
@@ -272,7 +291,10 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 							}
 							if (date.isNotEmpty()) {
 								Text("Member since",style=MaterialTheme.typography.titleSmall)
-								Text(since,color=c.onSurfaceVariant)
+								Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+									Icon(rememberAnyDrawablePainter(R.drawable.ic_yugen_logo_header), null, Modifier.size(18.dp), tint = accent)
+									Text(since,color=c.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
+								}
 							}
 						}
 					}
@@ -309,11 +331,11 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 					"Main" -> {
 						val cards=p.rows("quotes").sortedByDescending { it.optLong("id")==options.optLong("pinned") }
 						if(mine) item { TextButton({quotes=true},Modifier.padding(horizontal=12.dp)){Text("My quote cards")} }
-						item {
+						if (mine || cards.isNotEmpty()) item {
 							Text("PUBLISHED QUOTE CARDS", Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
 								style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
 						}
-						if (cards.isEmpty()) item {
+						if (mine && cards.isEmpty()) item {
 							Text("No published quotes yet.", Modifier.padding(horizontal = 18.dp),
 								style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
 						}
@@ -340,7 +362,7 @@ class CommunityProfileFragment : BaseComposeSettingsFragment(R.string.yugen_comm
 			CompositionLocalProvider(LocalContentColor provides if(solid || options.str("banner").isBlank())c.onSurface else Color.White) {
 				val atTop = settings.isStatusBarHidden && !accounts && !preview
 				val split = atTop && mine && enhanced
-				ProfileBar(if(accounts)"Add or manage accounts" else if(preview)"Preview" else "",::back,
+				ProfileBar(if(accounts)"Add or manage accounts" else if(preview)"Preview" else if (pinned && !own) p?.str("pseudo").orEmpty() else "",::back,
 					atTop = atTop,
 					leading = {
 						if (split) {

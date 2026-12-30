@@ -45,6 +45,7 @@ object ReaderBars {
 		ReaderBarItem(ReaderControl.OPTIONS, BOTTOM_END, true),
 		ReaderBarItem(ReaderControl.WEB_VIEW, TOP_END, true),
 		ReaderBarItem(ReaderControl.EXTERNAL_BROWSER, TOP_END, true),
+		ReaderBarItem(ReaderControl.TRANSLATE, TOP_END, true),
 		ReaderBarItem(ReaderControl.BOOKMARK, TOP_END, true),
 		ReaderBarItem(ReaderControl.SCREEN_ROTATION, BOTTOM_END, false),
 		ReaderBarItem(ReaderControl.SAVE_PAGE, BOTTOM_END, false),
@@ -85,7 +86,9 @@ object ReaderBars {
 		val known = items.map { it.control }.toSet()
 		val missing = ReaderControl.entries.filterNot { it in known }
 		val web = missing.filter { it in WEB_CONTROLS }.map { ReaderBarItem(it, TOP_END, true) }
-		val hidden = missing.filterNot { it in WEB_CONTROLS }.map { ReaderBarItem(it, DEFAULT_SLOT, false) }
+		val hidden = missing.filterNot { it in WEB_CONTROLS }.map {
+			ReaderBarItem(it, if (it == ReaderControl.TRANSLATE) TOP_END else DEFAULT_SLOT, false)
+		}
 		val bookmarkIndex = items.indexOfFirst { it.control == ReaderControl.BOOKMARK && it.slot == TOP_END }
 		val withWeb = if (web.isNotEmpty() && bookmarkIndex >= 0) {
 			items.take(bookmarkIndex) + web + items.drop(bookmarkIndex)

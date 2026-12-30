@@ -65,9 +65,10 @@ internal fun MentionField(
 		) {
 			matches.forEach { person ->
 				val name=person.str("pseudo")
-				val handle="@"+name.replace(unsafeHandle,"_")+"#"+person.optLong("id")+" "
+				val username = person.str("username")
+				val handle = if (username.isNotBlank()) "@$username " else "@"+name.replace(unsafeHandle,"_")+"#"+person.optLong("id")+" "
 				val start=cursor-query.length-1
-				DropdownMenuItem(text={Text(name)},leadingIcon={AvatarBadge(name,person.str("avatar_url"),32)},
+				DropdownMenuItem(text={Text(if (username.isBlank()) name else "$name · @$username")},leadingIcon={AvatarBadge(name,person.str("avatar_url"),32)},
 					enabled=value.length-query.length-1+handle.length<=maxLength,
 					onClick={ update(TextFieldValue(value.replaceRange(start,cursor,handle),TextRange(start+handle.length))) })
 			}

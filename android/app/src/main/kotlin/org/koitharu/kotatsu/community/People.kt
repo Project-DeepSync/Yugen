@@ -24,7 +24,10 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 @Composable
-internal fun FollowButton(person: JSONObject, enhanced: Boolean = true, changed: () -> Unit = {}) {
+internal fun FollowButton(
+	person: JSONObject, enhanced: Boolean = true, modifier: Modifier = Modifier,
+	profileAction: Boolean = false, changed: () -> Unit = {},
+) {
 	val context = LocalContext.current
 	val id = person.optLong("id")
 	val scope = rememberCoroutineScope()
@@ -44,7 +47,19 @@ internal fun FollowButton(person: JSONObject, enhanced: Boolean = true, changed:
 			finally { busy=false }
 		}
 	}
-	FilledTonalButton({ if (followed) confirm=true else update() },enabled=!busy) {
+	FilledTonalButton(
+		onClick = { if (followed) confirm=true else update() },
+		modifier = modifier, enabled = !busy,
+		shape = CircleShape,
+		colors = if (profileAction && !followed) ButtonDefaults.filledTonalButtonColors(
+			containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+		) else ButtonDefaults.filledTonalButtonColors(),
+		contentPadding = if (profileAction) PaddingValues(horizontal = 10.dp, vertical = 10.dp) else ButtonDefaults.ContentPadding,
+	) {
+		if (profileAction) {
+			Icon(painterResource(if (followed) R.drawable.ic_check else R.drawable.ic_follow_reader), null, Modifier.size(19.dp))
+			Spacer(Modifier.width(6.dp))
+		}
 		Text(when { followed -> "Following"; person.optInt("followsMe")==1 -> "Follow back"; else -> "Follow" })
 	}
 	if (confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Unfollow "+person.str("pseudo")+"?")},
@@ -79,7 +94,7 @@ internal fun MemberActivity(id:Long, me:Long, api:Api, since:String, accent:Colo
 		Box(Modifier.padding(horizontal=16.dp)) { ProfileTabs(filters,filter) { filter=it } }
 		if(error.isNotBlank()) TextButton({refresh++}){Text("$error · Retry")}
 		else if(posts==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-		else if(entries.isEmpty() && filter!="All") Text("No recent "+filter.lowercase()+".",Modifier.padding(18.dp))
+		else if(entries.isEmpty()) Text(if (filter == "All") "No recent activity to show." else "No recent "+filter.lowercase()+".",Modifier.padding(18.dp), color=MaterialTheme.colorScheme.onSurfaceVariant)
 		entries.forEach { entry -> key(entry) {
 			if(entry.has("post_id")) {
 				Column(Modifier.fillMaxWidth().clickable {
@@ -119,8 +134,10 @@ internal fun ReaderRow(person:JSONObject, me:Long, message:Boolean=false) {
 		AvatarBadge(person.str("pseudo"),person.str("avatar_url"),44)
 		Column(Modifier.weight(1f)) {
 			Text(person.str("pseudo"),fontWeight=FontWeight.Bold,maxLines=1)
+			val username = person.str("username")
 			val detail=when {
 				person.optInt("unread")>0 -> "${person.optInt("unread")} unread"
+				username.isNotBlank() -> "@$username"
 				person.optInt("followsMe")==1 -> "Follows you"
 				else -> person.str("bio")
 			}
@@ -355,7 +372,7 @@ internal fun PeoplePage(page:String,id:Long,me:Long,profile:JSONObject?,back:()-
 						IconButton({replyTo=null}) {Icon(painterResource(R.drawable.ic_close),"Cancel reply")}
 					}
 				}
-				ChatComposer(name,draft,{draft=it},media,busy) { message ->
+				ChatComposer(draft,{draft=it},media,busy) { message ->
 					if (replyTo != null && data?.optBoolean("threadedMessages") != true) error="Refresh this conversation to enable replies."
 					else change("POST",JSONObject().put("body",message).putOpt("parentId",replyTo?.optLong("id")))
 				}

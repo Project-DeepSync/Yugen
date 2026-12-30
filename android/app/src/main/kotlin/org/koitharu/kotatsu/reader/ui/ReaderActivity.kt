@@ -32,6 +32,8 @@ import androidx.activity.viewModels
 import org.koitharu.kotatsu.core.ui.menu.MenuPopup
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.graphics.Insets
+import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
@@ -181,6 +183,12 @@ class ReaderActivity :
     private var isMangaReader by mutableStateOf(false)
     private var mangaTarget by mutableStateOf<org.koitharu.kotatsu.community.CommunityTarget?>(null)
     private var commentsFabBottomPx by mutableStateOf(0)
+    private var translationRequest by mutableStateOf<Boolean?>(null)
+
+    override fun onTranslateClick(configure: Boolean) {
+        translationRequest = configure
+    }
+
     private var commentsFabBounds: androidx.compose.ui.geometry.Rect? = null
     private var quickSettingsOverlay: ComposeView? = null
     private val quickSettingsBackCallback = object : OnBackPressedCallback(false) {
@@ -195,8 +203,11 @@ class ReaderActivity :
     // Tracks whether the foldable device is in an unfolded state (half-opened or flat)
     private var isFoldUnfolded: Boolean = false
 
+    private var restoreTranslation = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoreTranslation = savedInstanceState?.getBoolean("reader.translation.active") == true
         setContentView(ActivityReaderBinding.inflate(layoutInflater))
         readerManager = ReaderManager(supportFragmentManager, viewBinding.container, settings)
         setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
@@ -426,6 +437,11 @@ class ReaderActivity :
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     Box(Modifier.fillMaxSize()) {
                         val showCommentsFab by org.koitharu.kotatsu.settings.compose.rememberBooleanPref("manga_comments_button", true)
+                        if (isMangaReader) {
+                            org.koitharu.kotatsu.reader.ui.config.PageAssistanceControls(
+                                toolbar = true, request = translationRequest, consumed = { translationRequest = null }
+                            ) {}
+                        }
                         if (isMangaReader && mangaUiVisible && showCommentsFab && !quickSettingsVisible) {
                             androidx.compose.runtime.DisposableEffect(Unit) {
                                 onDispose { commentsFabBounds = null }
@@ -674,8 +690,14 @@ class ReaderActivity :
 
     internal val pageAssistance by lazy { PageAssistance(this) }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Remember the intent for this reader only. Never put page data in the Bundle.
+        outState.putBoolean("reader.translation.active", restoreTranslation || pageAssistance.translating)
+    }
+
     override fun onPause() {
-        pageAssistance.clear()
+        pageAssistance.pause()
         super.onPause()
         viewModel.onPause()
     }
@@ -691,6 +713,7 @@ class ReaderActivity :
     }
 
     override fun onDestroy() {
+        pageAssistance.clear()
         // Backgrounding the reader keeps speaking; leaving it does not. A rotation is neither.
         if (isFinishing) {
             tts.stop()
@@ -748,6 +771,15 @@ class ReaderActivity :
         updateScrollTimerButton()
         if (readerManager.currentMode != mode) {
             readerManager.replace(mode)
+        }
+        if (restoreTranslation && !readerManager.isEpub) {
+            // The fragment transaction must finish first for webtoon language selection.
+            viewBinding.container.post {
+                if (restoreTranslation && !isFinishing && !isDestroyed && !readerManager.isEpub) {
+                    restoreTranslation = false
+                    if (!pageAssistance.active) pageAssistance.startSaved(true)
+                }
+            }
         }
         invalidateOptionsMenu()
         if (viewBinding.appbarTop.isVisible) {
@@ -807,27 +839,61 @@ class ReaderActivity :
         val bounds = android.graphics.Rect()
         if (!page.getGlobalVisibleRect(bounds) || bounds.width() < 64 || bounds.height() < 64) return false
         val scale = minOf(1f, 2048f / maxOf(bounds.width(), bounds.height()))
-        val bitmap = android.graphics.Bitmap.createBitmap((bounds.width() * scale).toInt(),
-            (bounds.height() * scale).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+        val root = viewBinding.root
+        // Keep the page (including translated lettering) at exactly its current
+        // position. Fade out sibling views without relayout or changing insets.
+        val chrome = root.children.filter { it !== viewBinding.container && it.isVisible && it.alpha > 0f }
+            .associateWith { it.alpha }
         capturing = true
-        try {
-            android.view.PixelCopy.request(window, bounds, bitmap, { result ->
-                capturing = false
-                if (isDestroyed || isFinishing || !isReaderResumed() || target != mangaTarget ||
-                    settings.inPrivateSpace || viewModel.uiState.value?.currentPage != state.currentPage) {
-                    bitmap.recycle()
-                } else if (result == android.view.PixelCopy.SUCCESS) {
-                    pageCapture = PageCapture(target, state.currentPage, bitmap)
-                } else {
-                    bitmap.recycle()
-                    android.widget.Toast.makeText(this, "Could not capture this page", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }, android.os.Handler(mainLooper))
-        } catch (_: IllegalArgumentException) {
+        chrome.keys.forEach { it.alpha = 0f }
+        fun restore() {
+            chrome.forEach { (view, alpha) -> view.alpha = alpha }
             capturing = false
-            bitmap.recycle()
-            return false
         }
+        fun valid() = !isDestroyed && !isFinishing && isReaderResumed() && target == mangaTarget &&
+            !settings.inPrivateSpace && window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE == 0 &&
+            viewModel.uiState.value?.let { !it.incognito && !it.isPeek && it.currentPage == state.currentPage } == true
+        var waiting = true
+        val timeout = Runnable {
+            if (waiting) {
+                waiting = false
+                restore()
+            }
+        }
+        val copy = Runnable {
+            if (!waiting) return@Runnable
+            waiting = false
+            root.removeCallbacks(timeout)
+            if (!valid() || page !== readerManager.currentReader?.view) {
+                restore()
+                return@Runnable
+            }
+            val bitmap = android.graphics.Bitmap.createBitmap((bounds.width() * scale).toInt(),
+                (bounds.height() * scale).toInt(), android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                android.view.PixelCopy.request(window, bounds, bitmap, { result ->
+                    restore()
+                    if (!valid()) {
+                        bitmap.recycle()
+                    } else if (result == android.view.PixelCopy.SUCCESS) {
+                        pageCapture = PageCapture(target, state.currentPage, bitmap)
+                    } else {
+                        bitmap.recycle()
+                        android.widget.Toast.makeText(this, "Could not capture this page", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }, android.os.Handler(mainLooper))
+            } catch (_: IllegalArgumentException) {
+                restore()
+                bitmap.recycle()
+            }
+        }
+        root.postDelayed(timeout, 1000L)
+        if (android.os.Build.VERSION.SDK_INT >= 29 && root.isHardwareAccelerated) {
+            root.viewTreeObserver.registerFrameCommitCallback(copy)
+        } else {
+            root.doOnPreDraw { root.postOnAnimation(copy) }
+        }
+        root.invalidate()
         return true
     }
 

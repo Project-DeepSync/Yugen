@@ -20,7 +20,7 @@ import java.io.File
 private val modelClient by lazy { OkHttpClient() }
 
 @Composable
-internal fun ModelDownloadDialog(japanese: Boolean, cancel: () -> Unit, ready: () -> Unit) {
+internal fun ModelDownloadDialog(japanese: Boolean, paddle: List<Model>?, cancel: () -> Unit, ready: () -> Unit) {
     val dir = LocalContext.current.noBackupFilesDir
     var missing by remember { mutableStateOf(emptyList<Model>()) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -32,8 +32,18 @@ internal fun ModelDownloadDialog(japanese: Boolean, cancel: () -> Unit, ready: (
     LaunchedEffect(attempt) {
         try {
             val models = withContext(Dispatchers.IO) {
-                Model.entries.filter { (japanese || it != Model.OCR && it != Model.VOCAB) &&
-                    !LemonInpaint.valid(File(dir, it.filename), it) }
+                buildList {
+                    add(Model.BUBBLE)
+                    add(Model.REPAIR)
+                    if (paddle != null) {
+                        add(Model.PADDLE_DETECT)
+                        addAll(paddle)
+                    } else if (japanese) {
+                        add(Model.TEXT)
+                        add(Model.OCR)
+                        add(Model.VOCAB)
+                    }
+                }.filterNot { LemonInpaint.valid(File(dir, it.filename), it) }
             }
             if (models.isEmpty()) { ready(); return@LaunchedEffect }
             current = 0
@@ -61,7 +71,7 @@ internal fun ModelDownloadDialog(japanese: Boolean, cancel: () -> Unit, ready: (
                         Icon(painterResource(R.drawable.ic_download), null, Modifier.padding(12.dp).size(23.dp))
                     }
                     Column {
-                        Text("LemonMTL", style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                        Text(if (paddle != null) "PaddleOCR + LemonMTL" else "LemonMTL", style = MaterialTheme.typography.labelMedium, color = colors.primary)
                         Text(if (failed) "Download paused" else if (running) "Downloading…" else "Advanced translation",
                             style = MaterialTheme.typography.titleMedium)
                     }
@@ -73,11 +83,14 @@ internal fun ModelDownloadDialog(japanese: Boolean, cancel: () -> Unit, ready: (
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(if (running) when (missing[current]) {
-                                Model.TEXT -> "Text detection"
+                                Model.PADDLE_DETECT, Model.TEXT -> "Text detection"
                                 Model.BUBBLE -> "Speech bubbles"
                                 Model.OCR -> "Japanese OCR"
                                 Model.VOCAB -> "Vocabulary"
                                 Model.REPAIR -> "Page cleanup"
+                                Model.PADDLE_LATIN -> "Latin OCR"
+                                Model.PADDLE_KOREAN -> "Korean OCR"
+                                Model.PADDLE_CJK -> "Chinese / Japanese OCR"
                             } else "Model files", style = MaterialTheme.typography.labelLarge)
                             Text(if (running) "${(fraction * 100).toInt()}%" else mb(total - done),
                                 color = colors.primary, style = MaterialTheme.typography.labelLarge)

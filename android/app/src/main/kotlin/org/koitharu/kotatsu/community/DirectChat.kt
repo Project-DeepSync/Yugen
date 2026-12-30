@@ -63,9 +63,8 @@ internal fun ChatLine(row: JSONObject, prior: JSONObject?, mine: Boolean, name: 
 }
 
 @Composable
-internal fun ChatComposer(name: String, draft: String, update: (String) -> Unit, media: DraftMedia, busy: Boolean, send: (String) -> Unit) {
+internal fun ChatComposer(draft: String, update: (String) -> Unit, media: DraftMedia, busy: Boolean, send: (String) -> Unit) {
 	val c = MaterialTheme.colorScheme
-	var tools by remember { mutableStateOf(false) }
 	var emojis by remember { mutableStateOf(false) }
 	var gifs by remember { mutableStateOf(false) }
 	val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) media.attach(uri) }
@@ -86,26 +85,27 @@ internal fun ChatComposer(name: String, draft: String, update: (String) -> Unit,
 	KeyboardMedia(media) {
 		Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(c.onSurface.copy(alpha = .075f), RoundedCornerShape(28.dp))
 			.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-			Box {
-				IconButton({ tools = true }, enabled = !busy && !media.uploading) { Icon(painterResource(R.drawable.ic_add), "Attachments") }
-				DropdownMenu(tools, { tools = false }, shape = RoundedCornerShape(22.dp)) {
-					DropdownMenuItem(text = { Text("Image") }, leadingIcon = { Icon(painterResource(R.drawable.ic_images), null) },
-						onClick = { tools = false; picker.launch("image/*") })
-					DropdownMenuItem(text = { Text("Search GIFs") }, leadingIcon = { Text("GIF", fontWeight = FontWeight.Bold) },
-						onClick = { tools = false; stickerMode = false; gifs = true })
-					DropdownMenuItem(text = { Text("Stickers") }, leadingIcon = { Icon(painterResource(R.drawable.ic_yugen_sticker), null) },
-						onClick = { tools = false; stickerMode = true; gifs = true })
-				}
+			val canAttach = !busy && !media.uploading
+			IconButton({ picker.launch("image/*") }, Modifier.width(40.dp), enabled = canAttach) {
+				Icon(painterResource(R.drawable.ic_images), "Attach image", Modifier.size(22.dp))
 			}
 			BasicTextField(draft, { if (it.length <= 2000) update(it) }, Modifier.weight(1f).then(media.receiver()).padding(vertical = 6.dp),
 				enabled = !busy, maxLines = 5, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
 				cursorBrush = SolidColor(c.primary), decorationBox = { input ->
 					Box {
-						if (draft.isEmpty()) Text("Message @$name", color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+						if (draft.isEmpty()) Text("Message", color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 						input()
 					}
 				})
-			IconButton({ emojis = true }, enabled = !busy) { Icon(painterResource(R.drawable.ic_emoji_mood), "Emoji") }
+			IconButton({ stickerMode = false; gifs = true }, Modifier.width(40.dp), enabled = canAttach) {
+				Text("GIF", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+			}
+			IconButton({ stickerMode = true; gifs = true }, Modifier.width(40.dp), enabled = canAttach) {
+				Icon(painterResource(R.drawable.ic_yugen_sticker), "Stickers", Modifier.size(22.dp))
+			}
+			IconButton({ emojis = true }, Modifier.width(40.dp), enabled = !busy) {
+				Icon(painterResource(R.drawable.ic_emoji_mood), "Emoji", Modifier.size(23.dp))
+			}
 			FilledIconButton({ send(message) }, enabled = !busy && !media.uploading && message.isNotBlank() && message.length <= 2000) {
 				Icon(painterResource(R.drawable.ic_arrow_up), "Send")
 			}

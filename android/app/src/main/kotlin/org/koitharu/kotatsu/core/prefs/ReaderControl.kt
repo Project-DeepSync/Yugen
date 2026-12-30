@@ -28,5 +28,6 @@ enum class ReaderControl(
 	WEB_VIEW(R.string.open_in_browser, R.drawable.ic_web),
 	EXTERNAL_BROWSER(R.string.open_in_external_browser, R.drawable.ic_open_external),
 	BOOKMARK(R.string.bookmark_add, R.drawable.ic_bookmark, R.string.highlight_in_novels),
+	TRANSLATE(R.string.reader_translate, R.drawable.ic_reader_translate),
 	OPTIONS(R.string.reader_bar_settings_button, R.drawable.ic_tune);
 }

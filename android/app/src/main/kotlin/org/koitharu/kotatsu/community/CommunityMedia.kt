@@ -50,7 +50,10 @@ internal fun attachmentUrl(context: Context, path: String) =
 @Composable
 internal fun CommunityText(text: String, maxLines: Int = Int.MAX_VALUE, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface, direct: Boolean = false, onHold: (() -> Unit)? = null) {
 	val media = mediaSuffix.find(text)?.takeIf { direct || !it.groupValues[1].startsWith("/api/message-media/") }
-	val body = if (media == null) text else text.substring(0, media.range.first).trimEnd()
+	val raw = if (media == null) text else text.substring(0, media.range.first).trimEnd()
+	val body = if (media?.groupValues?.get(1)?.startsWith("https://static.klipy.com/") == true)
+		raw.replace(Regex("""(?m)^KLIPY (?:GIF|sticker)(?: · ([^\n]+))?\z"""), "$1").trimEnd()
+	else raw
 	if (body.isNotEmpty()) EmojiText(body, color, maxLines)
 	if (media != null) CommunityImage(attachmentUrl(LocalContext.current, media.groupValues[1]), onHold = onHold)
 }
@@ -141,7 +144,7 @@ internal class DraftMedia(private val context: Context, private val scope: Corou
 	fun selectGif(gif: Gif) {
 		if (!uploading && Regex(GIF_LINK).matches(gif.url)) {
 			url = gif.url
-			credit = gif.credit
+			credit = gif.credit.substringAfter(" · ", "")
 		}
 	}
 
@@ -248,6 +251,12 @@ internal fun CommunityImage(url: String, modifier: Modifier? = null, onHold: (()
 			modifier = (if (modifier == null) Modifier.widthIn(max = 420.dp).heightIn(max = 300.dp).aspectRatio(ratio)
 				else Modifier.fillMaxSize()).combinedClickable(onClick = { expanded = true }, onLongClick = onHold),
 		)
+		if (modifier == null && url.startsWith("https://static.klipy.com/")) {
+			Text("KLIPY", Modifier.align(Alignment.BottomStart).padding(4.dp)
+				.background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .72f), androidx.compose.foundation.shape.RoundedCornerShape(5.dp))
+				.padding(horizontal = 5.dp, vertical = 2.dp),
+				style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
+		}
 	}
 	if (!expanded) return
 	Dialog(onDismissRequest = { expanded = false },

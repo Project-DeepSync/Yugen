@@ -36,10 +36,25 @@ private const val VISION_KEY = "reader_vision"
 private const val OPENAI = "https://api.openai.com/v1"
 private val visionClient by lazy {
     OkHttpClient.Builder().followRedirects(false).retryOnConnectionFailure(false)
+        .readTimeout(28, TimeUnit.SECONDS)
         .callTimeout(28, TimeUnit.SECONDS).build()
 }
 
-internal class VisionFailure(val reason: String) : Exception(reason)
+internal class VisionFailure(val reason: String, val httpCode: Int? = null) : Exception(reason)
+
+// Retry only explicit service failures or failures before a connection was made.
+// A timeout may already have consumed quota. Leave those retries to the reader.
+internal suspend fun <T> requestDialogue(request: suspend () -> T): T {
+    try {
+        return request()
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        if (e !is java.net.ConnectException && e !is java.net.UnknownHostException &&
+            !(e is VisionFailure && e.httpCode in setOf(502, 503, 504))) throw e
+    }
+    delay(900)
+    return request()
+}
 
 internal fun visionFailureReason(e: Exception): String = when (e) {
     is VisionFailure -> e.reason
@@ -96,13 +111,21 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
         valid
     }
     suspend fun translateSegments(lines: List<String>, source: String, target: String): List<String> = withContext(Dispatchers.IO) {
-        val prompt = LemonPrompt.build(lines, if (source == "auto") "the detected language" else source, target, "")
-        val answer = complete(prompt, null)
-        try { LemonPrompt.parse(answer, lines.size) }
+        val language = if (source == "auto") "the detected language" else source
+        val gemini = config.getBoolean("gemini")
+        val prompt = if (gemini) LemonPrompt.indexed(lines, language, target)
+            else LemonPrompt.build(lines, language, target, "")
+        val answer = try {
+            if (gemini) requestDialogue { complete(prompt, null, lines.size) } else complete(prompt, null)
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            throw VisionFailure((if (gemini) "Gemini · " else "") + visionFailureReason(e))
+        }
+        try { if (gemini) LemonPrompt.parseIndexed(answer, lines.size) else LemonPrompt.parse(answer, lines.size) }
         catch (_: IllegalArgumentException) { throw VisionFailure("AI returned mismatched dialogue") }
     }
 
-    private suspend fun complete(prompt: String, image: Bitmap?): String {
+    private suspend fun complete(prompt: String, image: Bitmap?, segments: Int = 0): String {
         val gemini = config.getBoolean("gemini")
         val model = config.getString("model").trim().removePrefix("models/")
         val encoded = image?.let { bitmap -> ByteArrayOutputStream().use {
@@ -116,8 +139,22 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
                 .header("x-goog-api-key", key)
             val parts = JSONArray().put(JSONObject().put("text", prompt))
             if (encoded != null) parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", encoded)))
+            val generation = JSONObject().put("responseMimeType", "application/json")
+            if (segments > 0) {
+                val properties = JSONObject()
+                val required = JSONArray()
+                repeat(segments) { i ->
+                    properties.put(LemonPrompt.segmentId(i), JSONObject().put("type", "STRING"))
+                    required.put(LemonPrompt.segmentId(i))
+                }
+                generation.put("responseSchema", JSONObject().put("type", "OBJECT")
+                    .put("properties", properties).put("required", required))
+                if (model == "gemini-3.6-flash" || model == "gemini-3-flash-preview") {
+                    generation.put("thinkingConfig", JSONObject().put("thinkingLevel", "MINIMAL"))
+                }
+            }
             JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-                .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+                .put("generationConfig", generation)
         } else {
             request.url(config.getString("base") + "/chat/completions").header("Authorization", "Bearer $key")
             val parts = JSONArray().put(JSONObject().put("type", "text").put("text", prompt))
@@ -131,7 +168,7 @@ internal class ReaderVision private constructor(private val config: JSONObject) 
                 404 -> "AI model or endpoint not found"
                 429 -> "AI rate or quota limit reached"
                 else -> "AI service error (${it.code})"
-            })
+            }, it.code)
             JSONObject(it.body.string())
         }
         val text = if (gemini) {

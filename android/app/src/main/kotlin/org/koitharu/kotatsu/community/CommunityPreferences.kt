@@ -81,6 +81,12 @@ internal fun ProfilePreferences(
 	val scope = rememberCoroutineScope()
 	val c = MaterialTheme.colorScheme
 	var name by rememberSaveable { mutableStateOf(account) }
+	var username by rememberSaveable(account) { mutableStateOf("") }
+	var pronouns by rememberSaveable(account) { mutableStateOf("") }
+	var identity by remember(account) { mutableStateOf<JSONObject?>(null) }
+	val normalized = username.trim().removePrefix("@").lowercase(java.util.Locale.ROOT)
+	val invalid = normalized.isNotEmpty() && !normalized.matches(Regex("[a-z0-9_]{3,24}"))
+	val identityChanged = identity?.let { normalized != it.str("username") || pronouns.trim() != it.str("pronouns") } == true
 	var bio by rememberSaveable { mutableStateOf("") }
 	var prefs by remember { mutableStateOf<JSONObject?>(null) }
 	var original by remember { mutableStateOf<SavedProfile?>(null) }
@@ -108,6 +114,12 @@ internal fun ProfilePreferences(
 	fun load() = runAction {
 		val profile = fetch("users/me")
 		val settings = fetch("forum/preferences")
+		identity = try { fetch("forum/profile/identity") } catch (e: CommunityError) {
+			if (e.status != 404) throw e
+			null
+		}
+		username = identity?.str("username").orEmpty()
+		pronouns = identity?.str("pronouns").orEmpty()
 		name = profile.str("pseudo")
 		bio = profile.str("bio")
 		original = values(name, bio, settings)
@@ -121,7 +133,7 @@ internal fun ProfilePreferences(
 	val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
 		if (uri != null) runAction { banner = upload(CommunityClient(server,token),uri) }
 	}
-	val changed = banner != savedBanner || prefs?.let { values(name, bio, it) != original } == true
+	val changed = identityChanged || banner != savedBanner || prefs?.let { values(name, bio, it) != original } == true
 	Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
 		Column(Modifier.weight(1f).fillMaxWidth().nestedScroll(rememberNestedScrollInteropConnection())
 			.padding(horizontal = 16.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
@@ -164,6 +176,16 @@ internal fun ProfilePreferences(
 					if (prefs != null) {
 						OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), enabled = enabled,
 							label = { Text("Display name") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+						if (identity != null) {
+							OutlinedTextField(username, { username = it.removePrefix("@").take(24) }, Modifier.fillMaxWidth(),
+								enabled = enabled, singleLine = true, isError = invalid, prefix = { Text("@") },
+								label = { Text("Username") }, shape = RoundedCornerShape(16.dp),
+								supportingText = { Text(if (invalid) "Use 3–24 letters (a–z), numbers or underscores." else "Public handle for search and mentions. Optional.") })
+							OutlinedTextField(pronouns, { pronouns = it.take(32) }, Modifier.fillMaxWidth(),
+								enabled = enabled, singleLine = true, label = { Text("Pronouns") },
+								placeholder = { Text("e.g. they/them") }, shape = RoundedCornerShape(16.dp),
+								supportingText = { Text("Shown on your profile. Leave blank to hide.") })
+						}
 						OutlinedTextField(bio, { bio = it.take(300) }, Modifier.fillMaxWidth(), enabled = enabled,
 							label = { Text("Bio") }, placeholder = { Text("What are you reading or watching?") },
 							minLines = 2, maxLines = 5, shape = RoundedCornerShape(16.dp))
@@ -226,15 +248,22 @@ internal fun ProfilePreferences(
 		if (changed) Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 			TextButton(enabled = enabled, onClick = {
 				val initial = original ?: return@TextButton
+				username = identity?.str("username").orEmpty()
+				pronouns = identity?.str("pronouns").orEmpty()
 				banner = savedBanner
 				name = initial.displayName
 				bio = initial.bio
 				prefs = JSONObject(prefs.toString()).put("replies", initial.replies).put("mentions", initial.mentions).put("discoverable", initial.discoverable)
 				problem = ""
 			}) { Text("Reset") }
-			Button(modifier = Modifier.weight(1f), enabled = enabled && name.isNotBlank(), onClick = {
+			Button(modifier = Modifier.weight(1f), enabled = enabled && !invalid && name.isNotBlank(), onClick = {
 				val current = prefs ?: return@Button
 				runAction {
+					if (identityChanged) {
+						identity = fetch("forum/profile/identity", "PUT", JSONObject().put("username", normalized).put("pronouns", pronouns.trim()))
+						username = identity?.str("username").orEmpty()
+						pronouns = identity?.str("pronouns").orEmpty()
+					}
 					if (profileOptions != null && banner != savedBanner) {
 						val updatedOptions = JSONObject(profileOptions.toString()).put("banner",banner)
 						fetch("forum/profile/showcase", "PUT", updatedOptions)

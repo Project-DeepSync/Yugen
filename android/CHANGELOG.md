@@ -7,6 +7,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.2.0-patch.2] - 2026-12-30
+
+### Manga translation
+
+- Choose **PaddleOCR** in Advanced mode for on-device text detection and recognition. Automatic mode compares language models. Pick a specific page language to download fewer files. Your translation provider still receives the recognized text.
+- Translate local CBZ and ZIP comics, including pages in nested folders.
+- Long webtoons load in sections. Google Translate can prepare up to two upcoming sections, and returning to a recent page reuses its translation. Switching apps keeps translation active in the same reader.
+- Improved Spanish language detection, Korean text recognition in dark bubbles, and Arabic translation instructions and right-to-left text layout. Cleanup better preserves bubble edges and leaves unchanged text alone.
+- Gemini now matches each translated line to its bubble even when replies arrive out of order. **Retry failed sections** keeps successful translations in place.
+- Adjust text size, case and ink color. **Blur while translating** gradually reveals each section as it finishes. You can also show the original or translate again.
+
+### Reader
+
+- Tap **Translate** to toggle translation or hold it for settings. New layouts include it in the top bar. If you customized your controls, you can add it to either reader bar.
+- The section comment crop tool now shows the chapter, page, selection dimensions, guides and drag handles. Reader controls stay out of the captured image.
+
+### Community
+
+- Choose a unique **@username** and optional pronouns in Edit Profile. Find members by username and tag them in conversations.
+- Updated member profiles with clearer Follow and Message buttons, a Follows you indicator, and easier access to activity and follower lists.
+- Opening a chat from Messages now uses the same composer spacing as other chats. Images, GIFs, stickers and emoji have dedicated controls.
+- KLIPY GIFs and stickers keep their attribution without an extra generic message.
+
+### Credits
+
+Thanks to @dibradouane for reporting Arabic translation issues in [#63](https://github.com/Project-DeepSync/Yugen/issues/63). Advanced translation builds on [LemonMTL](https://github.com/finnuen/LemonMTL), with PP-OCRv5 models from [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) via [RapidOCR](https://github.com/RapidAI/RapidOCR). [Koharu](https://github.com/koharu-rs/koharu) inspired the dialogue handling improvements.
+
 ## [0.2.0-patch.1] - 2026-12-30
 
 ### Fixed

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -30,7 +31,7 @@ internal fun ProfileBar(title:String,back:()->Unit,atTop:Boolean=false,leading:@
 		verticalAlignment=Alignment.CenterVertically) {
 		ProfileIcon(R.drawable.ic_arrow_back,"Back",back)
 		leading()
-		Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
+		Text(title,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
 		actions()
 	}
 }
@@ -52,11 +53,11 @@ internal fun ProfileSections(tabs:List<String>,selected:String,accent:Color,choo
 	Column {
 		Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround) {
 			tabs.forEach { label ->
-				Column(Modifier.width(IntrinsicSize.Max).clickable{choose(label)},horizontalAlignment=Alignment.CenterHorizontally) {
+				Column(Modifier.weight(1f).clickable{choose(label)},horizontalAlignment=Alignment.CenterHorizontally) {
 					Text(label,Modifier.padding(vertical=14.dp),fontSize=14.sp,maxLines=1,
 						fontWeight=if(label==selected) FontWeight.Bold else FontWeight.Medium,
 						color=if(label==selected) accent else MaterialTheme.colorScheme.onSurfaceVariant)
-					Spacer(Modifier.height(3.dp).fillMaxWidth().background(if(label==selected) accent else Color.Transparent,CircleShape))
+					Spacer(Modifier.height(3.dp).fillMaxWidth(.82f).background(if(label==selected) accent else Color.Transparent,CircleShape))
 				}
 			}
 		}

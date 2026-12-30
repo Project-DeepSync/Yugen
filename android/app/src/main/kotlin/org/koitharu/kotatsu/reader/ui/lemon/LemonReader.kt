@@ -11,45 +11,46 @@ import okhttp3.OkHttpClient
 import org.koitharu.kotatsu.reader.ui.LemonInpaint
 
 internal class LemonReader private constructor(
-    private val text: AnimeTextDetector,
+    private val text: AnimeTextDetector?,
     private val balloons: ComicTextBubbleDetector,
     private val ocr: CharSpotOcr?,
+    private val paddle: PaddleOcr?,
 ) : AutoCloseable {
     companion object {
-        suspend fun prepare(dir: File, client: OkHttpClient, japanese: Boolean, status: (String) -> Unit): LemonReader {
+        suspend fun prepare(dir: File, client: OkHttpClient, japanese: Boolean, paddleModel: List<Model>?, status: (String) -> Unit): LemonReader {
             suspend fun file(model: Model): File {
                 status("Preparing " + when (model) {
                     Model.TEXT -> "AnimeText"
                     Model.BUBBLE -> "bubble detection"
-                    else -> "CharSpot OCR"
+                    Model.OCR, Model.VOCAB -> "CharSpot OCR"
+                    else -> "PaddleOCR"
                 } + "…")
                 return LemonInpaint.download(dir, client, model)
             }
-            val detector = file(Model.TEXT)
+            // Only CharSpot consumes AnimeText boxes. ML Kit supplies its own bounds.
+            val detector = if (japanese) AnimeTextDetector(file(Model.TEXT)) else null
             val bubble = file(Model.BUBBLE)
             val reader = if (japanese) {
                 val weights = file(Model.OCR)
                 val vocab = file(Model.VOCAB)
                 CharSpotOcr(weights, vocab)
             } else null
-            return LemonReader(AnimeTextDetector(detector), ComicTextBubbleDetector(bubble), reader)
+            val paddle = paddleModel?.let { PaddleOcr(file(Model.PADDLE_DETECT), it.map { model -> file(model) }) }
+            return LemonReader(detector, ComicTextBubbleDetector(bubble), reader, paddle)
         }
     }
 
     private fun Box.rect() = RectF(left, top, right, bottom)
 
-    suspend fun read(page: Bitmap, local: List<Pair<RectF, String>>): List<Pair<RectF, String>> =
+    suspend fun read(page: Bitmap, local: List<Pair<RectF, String>>, detectionSide: Int, promotion: Regex): List<Pair<RectF, String>> =
         withContext(Dispatchers.Default) {
             val context = currentCoroutineContext()
             synchronized(this@LemonReader) {
                 context.ensureActive()
-                val detected = text.detect(page)
-                context.ensureActive()
-                val frames = balloons.detect(page).map { it.rect() }.sortedBy { it.width() * it.height() }
-                fun owner(r: RectF) = frames.indexOfFirst { it.contains(r.centerX(), r.centerY()) }
                 val words = mutableListOf<Pair<RectF, String>>()
+                if (paddle != null) words.addAll(paddle.read(page, detectionSide, context))
                 if (ocr != null) {
-                    for (box in detected) {
+                    for (box in checkNotNull(text).detect(page)) {
                         context.ensureActive()
                         val area = box.rect()
                         val value = ocr.read(page, box)
@@ -58,8 +59,18 @@ internal class LemonReader private constructor(
                 }
                 // Local OCR supplements missed regions, never overwrites a CharSpot result.
                 for ((area, line) in local) {
-                    if (words.none { RectF.intersects(it.first, area) }) words.add(area to line)
+                    if (words.none { (existing, _) ->
+                            val overlap = RectF(existing)
+                            overlap.intersect(area) && overlap.width() * overlap.height() >
+                                .40f * minOf(existing.width() * existing.height(), area.width() * area.height())
+                        }) words.add(area to line)
                 }
+                words.removeAll { promotion.containsMatchIn(it.second) }
+                // Balloon detection is only used to group multiple text blocks.
+                if (words.size < 2) return@synchronized words
+                context.ensureActive()
+                val frames = balloons.detect(page).map { it.rect() }.sortedBy { it.width() * it.height() }
+                fun owner(r: RectF) = frames.indexOfFirst { it.contains(r.centerX(), r.centerY()) }
                 val result = mutableListOf<Pair<RectF, String>>()
                 for ((id, group) in words.groupBy { owner(it.first) }) {
                     if (id < 0 || group.size == 1) {
@@ -82,8 +93,9 @@ internal class LemonReader private constructor(
         }
 
     @Synchronized override fun close() {
-        text.close()
+        text?.close()
         balloons.close()
         ocr?.close()
+        paddle?.close()
     }
 }

@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import org.koitharu.kotatsu.reader.ui.lemon.Model
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -102,6 +104,11 @@ internal fun ComicTranslationSheet(session: PageAssistance, close: () -> Unit,
     var order by remember { mutableStateOf(session.savedLayout(true)) }
     var quality by remember { mutableStateOf(session.quality) }
     var local by remember { mutableStateOf(session.localOnly) }
+    var paddle by remember { mutableStateOf(session.paddleEnabled) }
+    var ink by remember { mutableIntStateOf(prefs.getInt("comic_ink", 0)) }
+    var size by remember { mutableIntStateOf(prefs.getInt("comic_size", 100)) }
+    var letterCase by remember { mutableStateOf(ComicCase.entries.find { it.name == prefs.getString("comic_case", null) } ?: ComicCase.ORIGINAL) }
+    var blurPending by remember { mutableStateOf(!prefs.getBoolean("comic_show_pending", true)) }
     var font by remember { mutableStateOf(session.fontName) }
     var fontRevision by remember { mutableIntStateOf(0) }
     var engine by remember { mutableStateOf(session.selectedEngine ?: ComicEngine.GOOGLE) }
@@ -133,7 +140,7 @@ internal fun ComicTranslationSheet(session: PageAssistance, close: () -> Unit,
         }
     }
     val aiVision = engine == ComicEngine.AI && !advanced
-    val auto = if (!aiVision && (advanced || local || engine.keyed)) "Manga · Japanese / Webtoon · Korean" else "Detect automatically"
+    val auto = if (!aiVision && (advanced || local || engine.keyed)) "Automatic · manga or webtoon" else "Detect automatically"
     val hint = MaterialTheme.typography.bodySmall
     ModalBottomSheet(onDismissRequest = close, containerColor = c.surface,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -182,11 +189,23 @@ internal fun ComicTranslationSheet(session: PageAssistance, close: () -> Unit,
                     Choice("Reading order", order, listOf("auto" to "Automatic", "rtl" to "Right to left", "ltr" to "Left to right", "webtoon" to "Webtoon")) { order = it }
                 }
                 if (!aiVision) Group {
-                    if (advanced || !engine.keyed) Choice("OCR", if (local) "ml" else "auto", listOf(
-                        "auto" to if (advanced) "LemonMTL + ML Kit" else "Automatic", "ml" to "ML Kit · on device"
-                    )) { local = it == "ml" }
+                    if (advanced || !engine.keyed) Choice("OCR", when {
+                        advanced && paddle -> "paddle"
+                        local -> "ml"
+                        else -> "auto"
+                    }, buildList {
+                        add("auto" to if (advanced) "LemonMTL + ML Kit" else "Automatic")
+                        add("ml" to "ML Kit · on device")
+                        if (advanced) add("paddle" to "PaddleOCR · PP-OCRv5")
+                    }) { paddle = it == "paddle"; local = it == "ml" }
                     else Text("On-device OCR · ML Kit", style = MaterialTheme.typography.titleSmall)
-                    if (advanced && !local) Text("CharSpot reads Japanese. ML Kit reads other scripts.", style = hint, color = c.onSurfaceVariant)
+                    if (advanced && paddle) {
+                        val model = Model.paddleModels(source)
+                        Text(if (model == null) "Choose a page language above, such as Spanish, Korean or Chinese."
+                            else if (source == "auto") "Automatically selects Latin, Korean or Chinese/Japanese OCR · %.1f MB. Choose a language for a smaller download.".format((model.sumOf { it.bytes } + Model.PADDLE_DETECT.bytes) / 1e6)
+                            else "On-device text detection and recognition · %.1f MB for both models.".format((model.first().bytes + Model.PADDLE_DETECT.bytes) / 1e6),
+                            style = hint, color = c.onSurfaceVariant)
+                    } else if (advanced && !local) Text("CharSpot reads Japanese. ML Kit reads other scripts.", style = hint, color = c.onSurfaceVariant)
                     Row {
                         Text("Reading pictures", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Text(quality.label, color = c.primary, style = MaterialTheme.typography.titleMedium)
@@ -196,19 +215,50 @@ internal fun ComicTranslationSheet(session: PageAssistance, close: () -> Unit,
                         Text("Fast", Modifier.weight(1f), style = hint)
                         Text("Quality", style = hint)
                     }
-                    Text(quality.hint, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Text(if (advanced && paddle) "Higher quality scans at a larger resolution to find smaller lettering." else quality.hint, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
                 Group {
                     val fonts = remember(fontRevision) {
                         listOf("Bold", "Sans", "Serif", "Monospace") +
                             if (File(context.noBackupFilesDir, "comic.font").exists()) listOf("Custom") else emptyList()
                     }
-                    Choice("Lettering", font, fonts.map { it to it }) { font = it }
+                    Choice("Lettering font", font, fonts.map { it to it }) { font = it }
                     val face = remember(font, fontRevision) { FontFamily(comicTypeface(context, font)) }
-                    Text("The next chapter begins.", Modifier.fillMaxWidth().padding(vertical = 8.dp), fontFamily = face,
-                        textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+                    Choice("Lettering colour", ink.toString(), listOf(
+                        0 to "Automatic contrast", Color.Black.toArgb() to "Black", Color.White.toArgb() to "White",
+                        0xFF20469A.toInt() to "Blue", 0xFFB62C3A.toInt() to "Red", 0xFF157553.toInt() to "Green"
+                    ).map { it.first.toString() to it.second }) { ink = it.toInt() }
+                    Row {
+                        Text("Lettering size", Modifier.weight(1f))
+                        Text("$size%", color = c.primary)
+                    }
+                    Slider(size.toFloat(), { size = (it/10).roundToInt()*10 }, steps = 7, valueRange = 70f..150f)
+                    Text("100% fits the bubble. Larger sizes use spare space where available.", style = hint, color = c.onSurfaceVariant)
+                    Text("Letter case", style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth().background(c.onSurface.copy(alpha = .06f), RoundedCornerShape(20.dp)).padding(4.dp)) {
+                        ComicCase.entries.forEach { option ->
+                            val selected = letterCase == option
+                            Surface(onClick = { letterCase = option }, modifier = Modifier.weight(if (option == ComicCase.ORIGINAL) 1.4f else 1f),
+                                color = if (selected) c.primary else Color.Transparent, shape = RoundedCornerShape(16.dp)) {
+                                Text(option.label, Modifier.padding(vertical = 12.dp), textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.labelMedium, color = if (selected) c.onPrimary else c.onSurface)
+                            }
+                        }
+                    }
+                    Text(letterCase.format("The next chapter begins.", false, java.util.Locale.forLanguageTag(target)),
+                        Modifier.fillMaxWidth().background(if (ink == Color.White.toArgb()) Color.Black else Color.White, RoundedCornerShape(16.dp)).padding(14.dp),
+                        fontFamily = face, color = if (ink == 0) Color.Black else Color(ink),
+                        fontSize = MaterialTheme.typography.titleMedium.fontSize * (size/100f), textAlign = TextAlign.Center)
                     TextButton({ picker.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-opentype", "application/octet-stream")) },
                         enabled = !busy) { Text("Import TTF or OTF") }
+                }
+                Group {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Blur while translating", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Switch(blurPending, { blurPending = it })
+                    }
+                    Text(if (blurPending) "Each section comes into focus when it’s ready." else "Keep the original page clear while you wait.",
+                        style = hint, color = c.onSurfaceVariant)
                 }
             }
             if (error.isNotBlank()) Text(error, color = c.error, style = hint)
@@ -218,6 +268,10 @@ internal fun ComicTranslationSheet(session: PageAssistance, close: () -> Unit,
                 busy = true
                 scope.launch {
                     try {
+                        if (advanced && paddle && Model.paddleModels(source) == null) {
+                            error = "Select a supported page language for PaddleOCR."
+                            return@launch
+                        }
                         if (chosen == ComicEngine.AI && ReaderVision.load(context, true) == null) {
                             error = "Set up and choose an AI model first."
                             return@launch
@@ -228,6 +282,8 @@ internal fun ComicTranslationSheet(session: PageAssistance, close: () -> Unit,
                         }
                         if (chosen.keyed && secret.isNotBlank()) withContext(Dispatchers.IO) { store.set(chosen.secret, secret) }
                         prefs.edit().putString("comic_engine", chosen.name).putString("azure_region", region)
+                            .putInt("comic_size", size).putInt("comic_ink", ink).putString("comic_case", letterCase.name)
+                            .putBoolean("comic_show_pending", !blurPending).putBoolean("comic_paddle", paddle)
                             .putString("comic_scan", quality.name).putString("comic_font", font).putBoolean("comic_ml", local).apply()
                         start(source, target, order, advanced, local)
                     } catch (e: CancellationException) { throw e }
@@ -235,7 +291,8 @@ internal fun ComicTranslationSheet(session: PageAssistance, close: () -> Unit,
                     finally { busy = false }
                 }
             }, enabled = ready && !busy && (!engine.keyed || saved || key.isNotBlank()),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).height(52.dp)) { Text("Start translating") }
+                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).height(52.dp)) { Text(if (session.translating) "Translate again" else "Start translating") }
+            if (session.translating) TextButton({ session.clear(); close() }, Modifier.fillMaxWidth()) { Text("Show original") }
         }
     }
 }

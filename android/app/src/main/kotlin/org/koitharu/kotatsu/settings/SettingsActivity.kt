@@ -72,6 +72,11 @@ class SettingsActivity :
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		// Set before the first window layout. Otherwise Android can select adjustPan
+		// before the chat composes, shifting the page on top of its IME insets.
+		if (intent.action == org.koitharu.kotatsu.community.PROFILE_ACTION) {
+			window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+		}
 		setContentView(ActivitySettingsBinding.inflate(layoutInflater))
 		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
 		if (intent.action == org.koitharu.kotatsu.community.PROFILE_ACTION && !isMasterDetails) {

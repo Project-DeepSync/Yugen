@@ -2,6 +2,14 @@ package org.koitharu.kotatsu.reader.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.main.ui.nav.rememberAnyDrawablePainter
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -31,32 +39,47 @@ internal fun SectionCapture(page: PageCapture, close: () -> Unit, discuss: (Bitm
 	val preview = remember(image) { image.asImageBitmap() }
 	val initial = Rect(.08f, .24f, .92f, .76f)
 	var crop by remember(image) { mutableStateOf(initial) }
-	val accent = MaterialTheme.colorScheme.primary
-	Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-		Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+	val c = MaterialTheme.colorScheme
+	val accent = c.primary
+	var dragging by remember(image) { mutableStateOf(false) }
+	val guides by animateFloatAsState(if (dragging) 1f else 0f, label = "Crop guides")
+	Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+		Surface(Modifier.fillMaxSize(), color = c.surface) {
 			Column(Modifier.safeDrawingPadding().padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-				Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-					TextButton(close) { Text("Cancel") }
-					Text("Page ${page.index + 1}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-						textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-					TextButton({ crop = initial }) { Text("Reset") }
+				Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+					FilledTonalIconButton(close) {
+						Icon(rememberAnyDrawablePainter(R.drawable.ic_close), "Cancel", Modifier.size(21.dp))
+					}
+					Column(Modifier.weight(1f)) {
+						Text("Section comments", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+						val chapter = page.target.chapterTitle.ifBlank { page.target.workTitle }
+						Text("Page ${page.index + 1}  ·  $chapter", style = MaterialTheme.typography.bodySmall,
+							color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+					}
+					IconButton({ crop = initial }, enabled = crop != initial) {
+						Icon(rememberAnyDrawablePainter(R.drawable.ic_restart), "Reset selection", Modifier.size(23.dp))
+					}
 				}
 				Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-					Canvas(Modifier.aspectRatio(image.width.toFloat() / image.height).pointerInput(image) {
+					Canvas(Modifier.aspectRatio(image.width.toFloat() / image.height).clip(RoundedCornerShape(18.dp)).pointerInput(image) {
 						var horizontal = 0
 						var vertical = 0
-						detectDragGestures(onDragStart = { p ->
+						detectDragGestures(onDragEnd = { dragging = false }, onDragCancel = { dragging = false }, onDragStart = { p ->
+							dragging = true
 							val x = p.x / size.width
 							val y = p.y / size.height
-							val reach = 26.dp.toPx()
+							val reach = 24.dp.toPx()
+							val grabX = minOf(reach, crop.width * size.width * .32f)
+							val grabY = minOf(reach, crop.height * size.height * .32f)
 							horizontal = when {
-								abs(x - crop.left) * size.width < reach -> -1
-								abs(x - crop.right) * size.width < reach -> 1
+								abs(x - crop.left) * size.width < grabX -> -1
+								abs(x - crop.right) * size.width < grabX -> 1
 								else -> 0
 							}
 							vertical = when {
-								abs(y - crop.top) * size.height < reach -> -1
-								abs(y - crop.bottom) * size.height < reach -> 1
+								abs(y - crop.top) * size.height < grabY -> -1
+								abs(y - crop.bottom) * size.height < grabY -> 1
 								else -> 0
 							}
 						}) { change, amount ->
@@ -81,23 +104,53 @@ internal fun SectionCapture(page: PageCapture, close: () -> Unit, discuss: (Bitm
 						drawRect(dim, Offset(0f,r.bottom), Size(size.width, size.height-r.bottom))
 						drawRect(dim, Offset(0f,r.top), Size(r.left,r.height))
 						drawRect(dim, r.topRight, Size(size.width-r.right,r.height))
-						drawRect(Color.White, r.topLeft, r.size, style = Stroke(2.dp.toPx()))
-						for (point in listOf(r.topLeft, r.topRight, r.bottomLeft, r.bottomRight)) {
-							drawCircle(Color.White, 8.dp.toPx(), point)
-							drawCircle(accent, 5.dp.toPx(), point)
+						drawRect(Color.Black.copy(alpha = .45f), r.topLeft, r.size, style = Stroke(3.dp.toPx()))
+						drawRect(Color.White.copy(alpha = .9f), r.topLeft, r.size, style = Stroke(1.dp.toPx()))
+						if (guides > 0f) for (i in 1..2) {
+							val x = r.left + r.width * i / 3f
+							val y = r.top + r.height * i / 3f
+							val line = Color.White.copy(alpha = guides * .52f)
+							drawLine(line, Offset(x,r.top), Offset(x,r.bottom), 1.dp.toPx())
+							drawLine(line, Offset(r.left,y), Offset(r.right,y), 1.dp.toPx())
+						}
+						val arm = minOf(19.dp.toPx(), r.width / 4f, r.height / 4f)
+						for (corner in listOf(r.topLeft, r.topRight, r.bottomLeft, r.bottomRight)) {
+							val dx = if (corner.x == r.left) arm else -arm
+							val dy = if (corner.y == r.top) arm else -arm
+							for (outline in listOf(true, false)) {
+								val ink = if (outline) Color.Black.copy(alpha = .62f) else accent
+								val width = if (outline) 6.dp.toPx() else 4.dp.toPx()
+								drawLine(ink, corner, corner + Offset(dx,0f), width, StrokeCap.Round)
+								drawLine(ink, corner, corner + Offset(0f,dy), width, StrokeCap.Round)
+							}
 						}
 					}
 				}
-				Text("Drag the edges to crop or the center to move", style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 10.dp))
-				Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-					OutlinedButton({ discuss(null) }, Modifier.weight(1f)) { Text("View replies") }
+				Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+					Icon(rememberAnyDrawablePainter(R.drawable.ic_crop), null, Modifier.size(16.dp), tint = c.onSurfaceVariant)
+					Text(if (dragging) "${(crop.width * image.width).roundToInt()} × ${(crop.height * image.height).roundToInt()} px"
+						else "Drag edges to resize or the centre to move", style = MaterialTheme.typography.bodySmall,
+						color = c.onSurfaceVariant)
+				}
+				Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+					val shape = RoundedCornerShape(18.dp)
+					val inset = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+					FilledTonalButton({ discuss(null) }, Modifier.weight(1f).heightIn(min = 52.dp), shape = shape, contentPadding = inset) {
+						Icon(rememberAnyDrawablePainter(R.drawable.ic_novel_comments), null, Modifier.size(19.dp))
+						Spacer(Modifier.width(8.dp))
+						Text("Replies")
+					}
 					Button({
 						val x = (crop.left * image.width).toInt()
 						val y = (crop.top * image.height).toInt()
 						discuss(Bitmap.createBitmap(image, x, y, (crop.right * image.width).toInt() - x,
 							(crop.bottom * image.height).toInt() - y))
-					}, Modifier.weight(1f)) { Text("Comment") }
+					}, Modifier.weight(1.18f).heightIn(min = 52.dp), shape = shape, contentPadding = inset) {
+						Icon(rememberAnyDrawablePainter(R.drawable.ic_edit), null, Modifier.size(19.dp))
+						Spacer(Modifier.width(8.dp))
+						Text("Comment", fontWeight = FontWeight.SemiBold)
+					}
 				}
 			}
 		}
