@@ -119,8 +119,12 @@ jobs:
 
     - name: Build Release APK
       env:
-        KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY || secrets.KLIPY_PATCH_TEST_KEY }}
+        KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
       run: |
+        if [[ ! "$KLIPY_API_KEY" =~ ^[a-zA-Z0-9_-]{1,160}$ ]]; then
+          echo "::error::Set a valid KLIPY_API_KEY repository secret before releasing."
+          exit 1
+        fi
         ./gradlew assembleRelease --no-daemon --stacktrace \
           -PRELEASE_STORE_FILE=../release.keystore \
           -PRELEASE_STORE_PASSWORD="${{ secrets.RELEASE_STORE_PASSWORD }}" \
