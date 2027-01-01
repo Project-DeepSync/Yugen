@@ -24,8 +24,8 @@ android {
 		applicationId = 'com.kotatsu.deepsync'
 		minSdk = 26
 		targetSdk = 37
-		versionCode = 23
-		versionName = '0.2.0-patch.3'
+		versionCode = 24
+		versionName = '0.2.0-patch.4'
 		testInstrumentationRunner = 'org.koitharu.kotatsu.HiltTestRunner'
 		ksp {
 			arg('room.generateKotlin', 'true')
