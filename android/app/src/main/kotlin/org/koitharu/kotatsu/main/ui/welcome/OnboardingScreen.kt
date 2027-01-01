@@ -78,7 +78,7 @@ import org.koitharu.kotatsu.sync.ui.summaryRes
 import org.koitharu.kotatsu.sync.ui.titleRes
 import org.koitharu.kotatsu.settings.compose.ColorSchemePickerRow
 
-private const val PAGE_COUNT = 6
+private const val PAGE_COUNT = 7
 private const val SYNC_PAGE = 4
 private val CARD_SHAPE get() = RoundedCornerShape(org.koitharu.kotatsu.core.prefs.UiPackRuntime.radius.dp)
 private val SCREEN_PADDING = 20.dp
@@ -199,6 +199,7 @@ fun OnboardingScreen(
                 2 -> "Dock & Continue strip"
                 3 -> "Storage and access"
                 4 -> "Sync or restore"
+                5 -> "Find your way around"
                 else -> "Ready to explore"
             }
             Column(
@@ -231,7 +232,7 @@ fun OnboardingScreen(
                     }
                 }
                 Spacer(Modifier.height(36.dp))
-                Text((preferences.activeStyle?.name ?: preferences.uiPack.name) + "    /    0" + (pageIndex + 1) + "   OF   06",
+                Text((preferences.activeStyle?.name ?: preferences.uiPack.name) + "    /    0" + (pageIndex + 1) + "   OF   0$PAGE_COUNT",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Spacer(Modifier.height(12.dp))
@@ -271,6 +272,7 @@ fun OnboardingScreen(
                         githubChallenge = githubChallenge,
                         actions = actions,
                     )
+                    5 -> FeatureTour()
                     else -> {
                         Surface(shape = CARD_SHAPE, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -881,6 +883,32 @@ private fun ImportPill(accent: Color) {
 }
 
 // ── Slide 3: Finish ───────────────────────────────────────────────────────────
+
+@Composable
+private fun FeatureTour() {
+    val colors = MaterialTheme.colorScheme
+    val tips = listOf(
+        "Start in Explore" to "Open Sources and choose Manage extensions. Install a source you trust for the current mode, then tap it to browse.",
+        "Make Home yours" to "Open Home preferences to choose sources, filters and featured rows. Tap a cover to see details or save it to Favourites.",
+        "Switch modes" to "Tap the mode name at the top of Home, or hold the mode control in the dock and slide to another mode.",
+        "Discover and Catalogue" to "Tap the Explore heading to change feeds. Discover uses trackers. Catalogue searches your selected extensions.",
+        "Read and watch offline" to "Hold a chapter or episode for actions. Open Local in Favourites to find downloads and imported files.",
+        "Plugins and shortcuts" to "Open Settings → Plugins to change your interface, dock and Continue strip. Try holding a reader control for more options.",
+        "Community" to "Open Community to browse posts. Tap the plus to post or type @ in a reply to mention someone.",
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tips.forEachIndexed { index, (title, detail) ->
+            Row(Modifier.fillMaxWidth().background(colors.surfaceContainer, CARD_SHAPE).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("0${index + 1}", color = colors.primary, style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun FinishSlide(actions: OnboardingActions) {

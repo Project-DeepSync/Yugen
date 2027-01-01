@@ -4,7 +4,7 @@ import android.os.Bundle
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAppClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.BuildConfig
@@ -40,6 +40,7 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 				DropSauceTheme {
 					var enabled by rememberBooleanPref(AppSettings.KEY_DISCORD_RPC, false)
 					val status by client.status.collectAsState()
+					val events by client.events.collectAsState()
 					val available = client.isAvailable
 					SettingsScaffold {
 						item {
@@ -49,7 +50,10 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 										title = "Discord Rich Presence",
 										subtitle = "Share the title, chapter or episode and cover through Discord. Private Space and adult titles are excluded.",
 										checked = enabled,
-										onCheckedChange = { enabled = it },
+										onCheckedChange = {
+											enabled = it
+											if (!it) processLifecycleScope.launch(Dispatchers.IO) { client.clear() }
+										},
 										enabled = available || enabled,
 										icon = R.drawable.ic_discord, shape = pos.shape,
 									)
@@ -60,8 +64,8 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 										subtitle = when {
 											!client.isInstalled -> "Install Discord and sign in to share reading activity."
 											!available -> "Update Discord to use Android Rich Presence."
-											enabled && status == DiscordAppClient.Status.REJECTED -> "Discord rejected the last activity update."
-											enabled && status == DiscordAppClient.Status.CONNECTION -> "Could not share activity. Check that you’re signed in to Discord."
+											enabled && status == DiscordAppClient.Status.REJECTED -> "Discord rejected the request. See diagnostics for the retry time."
+											enabled && status == DiscordAppClient.Status.CONNECTION -> "Connection interrupted. Yugen will retry while activity is active."
 											enabled && status == DiscordAppClient.Status.ACKNOWLEDGED -> "Discord acknowledged the last update. Pausing playback clears the activity."
 											enabled && status == DiscordAppClient.Status.SENT -> "Update sent. Discord hasn’t confirmed it yet."
 											enabled -> "Read a chapter or play an episode to share activity."
@@ -70,10 +74,25 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 										shape = pos.shape,
 									)
 								}
-								if (BuildConfig.DEBUG && enabled && available) {
+								item { pos ->
+									ActionSettingsItem(
+										title = "RPC diagnostics",
+										subtitle = events.firstOrNull() ?: "No activity this session",
+										shape = pos.shape,
+										onClick = {
+											com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+												.setTitle("RPC diagnostics")
+												.setMessage("Recent events on this device, newest first. An acknowledgement confirms receipt by Discord, not visibility to friends.\n\n" +
+													events.joinToString("\n").ifEmpty { "No activity this session" })
+												.setPositiveButton(android.R.string.ok, null)
+												.show()
+										},
+									)
+								}
+								if ((BuildConfig.DEBUG || BuildConfig.APPLICATION_ID.endsWith(".releasetest")) && enabled && available) {
 									item { pos ->
 										ActionSettingsItem(
-											title = "Test Rich Presence",
+											title = "Test text-only presence",
 											subtitle = "Share “Testing Rich Presence” on Discord for 60 seconds without sharing a title.",
 											shape = pos.shape,
 											onClick = {
@@ -82,11 +101,11 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 													try {
 														val activity = JSONObject().put("name", "Yugen").put("type", 0)
 															.put("details", "Testing Rich Presence")
-														if (client.setActivity(owner, activity) != null) delay(60_000)
+														withTimeoutOrNull(60_000) { client.maintain(owner, activity) }
 													} catch (e: android.os.RemoteException) {
 														android.util.Log.w("YugenRPC", "Test disconnected")
 													} finally {
-														client.clear(owner)
+														kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { client.clear(owner) }
 														android.util.Log.d("YugenRPC", "Test finished")
 													}
 												}

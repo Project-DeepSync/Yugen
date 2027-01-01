@@ -400,6 +400,16 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(), TrackerLibraryDialog.H
 		renderConfig(binding, state.config)
 		renderHero(binding, state.hero)
 		renderRows(binding, state.rows)
+		binding.homeEmpty.isVisible = state.hero is HomeSectionState.Hidden &&
+			state.rows.all { it.state is HomeSectionState.Hidden }
+		binding.homeAddSources.setOnClickListener {
+			val kind = when (state.config.mode) {
+				HomeMode.ANIME -> org.koitharu.kotatsu.settings.sources.catalog.ExtensionKind.ANIME
+				HomeMode.NOVEL -> org.koitharu.kotatsu.settings.sources.catalog.ExtensionKind.NOVEL
+				HomeMode.MANGA -> org.koitharu.kotatsu.settings.sources.catalog.ExtensionKind.MANGA
+			}
+			router.openSourcesCatalog(kind = kind)
+		}
 		bindModeChip(binding, state.config.mode, animate = modeChanged)
 		modeShown = state.config.mode
 		if (modeChanged) playFeedReveal(binding)

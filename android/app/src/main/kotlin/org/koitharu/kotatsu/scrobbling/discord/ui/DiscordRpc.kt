@@ -2,14 +2,12 @@
 package org.koitharu.kotatsu.scrobbling.discord.ui
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.annotation.AnyThread
 import dagger.hilt.android.ViewModelLifecycle
 import dagger.hilt.android.lifecycle.RetainedLifecycle
 import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -22,10 +20,8 @@ import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.model.isTvMoviesSource
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.lifecycleScope
-import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
 import org.koitharu.kotatsu.parsers.model.Manga
-import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAppClient
 import javax.inject.Inject
@@ -33,7 +29,6 @@ import javax.inject.Inject
 private const val TEXT_MIN_LENGTH = 2
 private const val TEXT_LIMIT = 128
 private const val URL_LIMIT = 256 // Discord turns the whole status down over these, so longer links are left out
-private const val DEBOUNCE_TIMEOUT = 16_000L // 16 sec
 
 @ViewModelScoped
 class DiscordRpc @Inject constructor(
@@ -50,8 +45,6 @@ class DiscordRpc @Inject constructor(
 	private val githubUrl = "https://github.com/Project-DeepSync/Yugen"
 	private var startTime = 0L
 
-	@Volatile
-	private var lastUpdate = 0L
 	private var updateJob: Job? = null
 	private var shownActivity: String? = null
 	private var owner = Any()
@@ -64,13 +57,12 @@ class DiscordRpc @Inject constructor(
 		clearRpc()
 	}
 
-	fun clearRpc(): Unit = synchronized(this) {
+	fun clearRpc(keepReadingClock: Boolean = false): Unit = synchronized(this) {
+		if (!keepReadingClock) startTime = 0L
 		if (shownActivity == null) {
 			return@synchronized
 		}
 		shownActivity = null
-		startTime = 0L
-		lastUpdate = 0L
 		updateJob?.cancel()
 		val previous = owner
 		owner = Any()
@@ -83,13 +75,13 @@ class DiscordRpc @Inject constructor(
 		publish(manga, context.getString(R.string.chapter_d_of_d, state.chapterNumber, state.chaptersTotal), coverUrl, media, state.incognito || state.isPeek)
 	}
 
-	fun watch(manga: Manga, episode: String, incognito: Boolean, episodes: Int) {
+	fun watch(manga: Manga, episode: String, incognito: Boolean, episodes: Int, position: Long, duration: Long, speed: Float) {
 		val media = PresenceMedia.watching(manga.source.isTvMoviesSource, episodes, manga.mediaTags())
-		publish(manga, episode, manga.coverUrl, media, incognito)
+		publish(manga, episode, manga.coverUrl, media, incognito, playbackWindow(System.currentTimeMillis(), position, duration, speed))
 	}
 
 	@Synchronized
-	private fun publish(manga: Manga, progress: String, coverUrl: String?, media: PresenceMedia, hidden: Boolean) {
+	private fun publish(manga: Manga, progress: String, coverUrl: String?, media: PresenceMedia, hidden: Boolean, playback: LongRange? = null) {
 		if (!settings.isDiscordRpcEnabled || settings.inPrivateSpace || hidden || settings.isIncognitoModeEnabled || manga.isNsfw()) {
 			// also tears down a status left from before the setting was turned off mid-session
 			clearRpc()
@@ -104,7 +96,7 @@ class DiscordRpc @Inject constructor(
 			.put("name", appName)
 			.put("details", discordDetailsText(manga.title, largeText))
 			.put("state", media.state(progress).truncateDiscordText())
-			.put("timestamps", JSONObject().put("start", startTime))
+			.put("timestamps", JSONObject().put("start", playback?.first ?: startTime).apply { playback?.let { put("end", it.last) } })
 			.put(
 				"assets",
 				JSONObject()
@@ -126,14 +118,7 @@ class DiscordRpc @Inject constructor(
 			updateJob?.cancel()
 			val currentOwner = owner
 			updateJob = coroutineScope.launch {
-				while (true) {
-					delay(lastUpdate + DEBOUNCE_TIMEOUT - SystemClock.elapsedRealtime())
-					val connection = runCatchingCancellable { appClient.setActivity(currentOwner, activity) }
-						.onFailure { it.printStackTraceDebug() }
-						.getOrNull() ?: break
-					lastUpdate = SystemClock.elapsedRealtime()
-					connection.join() // then show it again, e.g. after Discord was updated
-				}
+				appClient.maintain(currentOwner, activity)
 			}
 		}
 	}

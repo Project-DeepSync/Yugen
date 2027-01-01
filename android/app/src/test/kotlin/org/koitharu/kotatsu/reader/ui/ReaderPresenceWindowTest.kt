@@ -9,28 +9,25 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderPresenceWindowTest {
-    @Test fun readingSurvivesAutosaveAndWakesAfterIdle() = runTest {
+    @Test fun handsFreeReadingSurvivesIdleUntilStopped() = runTest {
         val changes = mutableListOf<Boolean>()
-        val window = ReaderPresenceWindow(this) { changes.add(it) }
+        val window = ReaderPresenceWindow { changes.add(it) }
         window.start()
-        advanceTimeBy(11_000)
-        window.interact()
-        advanceTimeBy(299_999)
-        assertEquals(listOf(true), changes)
-        advanceTimeBy(1)
+        advanceTimeBy(20 * 60_000L)
         runCurrent()
-        window.interact()
+        assertEquals(listOf(true), changes)
         window.stop()
-        assertEquals(listOf(true, false, true, false), changes)
+        assertEquals(listOf(true, false), changes)
     }
 
-    @Test fun stoppedReaderCannotWakeAndOldTimeoutCannotClearRestart() = runTest {
+    @Test fun stopAndRestartAreIdempotent() = runTest {
         val changes = mutableListOf<Boolean>()
-        val window = ReaderPresenceWindow(this) { changes.add(it) }
+        val window = ReaderPresenceWindow { changes.add(it) }
         window.start()
         advanceTimeBy(30_000)
         window.stop()
-        window.interact()
+        window.stop()
+        window.start()
         window.start()
         advanceTimeBy(275_000)
         assertEquals(listOf(true, false, true), changes)

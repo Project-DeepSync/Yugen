@@ -902,12 +902,14 @@ class AnimePlayerActivity : AppCompatActivity() {
 
 			override fun onEvents(player: Player, events: Player.Events) {
 				if (!events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
-						Player.EVENT_PLAYBACK_STATE_CHANGED)) return
+						Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY,
+						Player.EVENT_PLAYBACK_PARAMETERS_CHANGED, Player.EVENT_TIMELINE_CHANGED)) return
 				bufferingTimeout?.cancel()
 				val title = AnimePlaybackSession.manga
 				when {
 					player.isPlaying && title != null && episodeChip.isNotBlank() ->
-						presence.rpc.watch(title, episodeChip, AnimePlaybackSession.incognito, AnimePlaybackSession.chapters.size)
+						presence.rpc.watch(title, episodeChip, AnimePlaybackSession.incognito, AnimePlaybackSession.chapters.size,
+							player.currentPosition, if (player.isCurrentMediaItemLive) -1L else player.duration, player.playbackParameters.speed)
 					player.playWhenReady && player.playbackState == Player.STATE_BUFFERING -> {
 						// Keep an existing activity through a short stall. Never publish before playback.
 						bufferingTimeout = lifecycleScope.launch {

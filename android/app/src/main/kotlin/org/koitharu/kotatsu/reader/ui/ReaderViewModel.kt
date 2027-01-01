@@ -285,7 +285,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     private var sharingWindowOpen = false
-    internal val presenceWindow = ReaderPresenceWindow(viewModelScope) { active ->
+    internal val presenceWindow = ReaderPresenceWindow { active ->
         synchronized(discordRpc) {
             sharingWindowOpen = active
             refreshPresence()
@@ -295,10 +295,11 @@ class ReaderViewModel @Inject constructor(
     private fun refreshPresence() = synchronized(discordRpc) {
         val state = uiState.value
         val details = mangaDetails.value
-        if (!sharingWindowOpen || state == null || details == null ||
-            isIncognitoMode.value != false || isPeekMode.value
-        ) {
+        if (!sharingWindowOpen || isIncognitoMode.value != false || isPeekMode.value) {
             discordRpc.clearRpc()
+        } else if (state == null || details == null) {
+            // A chapter reload can briefly remove metadata without ending the reading session.
+            discordRpc.clearRpc(keepReadingClock = true)
         } else {
             val manga = details.toManga()
             val cover = manga.coverUrl?.takeIf { it.isHttpUrl() } ?: details.sourceManga.coverUrl

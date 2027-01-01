@@ -1940,4 +1940,6 @@
     <string name="tracker_movies_list">Movies List</string>
     <string name="tracker_list_desc">Combine titles from connected trackers in one carousel</string>
 	<string name="video_platforms">Video platforms</string>
+    <string name="home_start_title">Nothing to show yet</string>
+    <string name="home_start_body">Home needs a source to show titles. Install an extension for this mode, or check your sources and filters in Home preferences.</string>
 </resources>

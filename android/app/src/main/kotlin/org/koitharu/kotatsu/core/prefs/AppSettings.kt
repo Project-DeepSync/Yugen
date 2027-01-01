@@ -353,7 +353,11 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	 */
 	var contentFilter: ContentWarning
 		get() = prefs.getString(KEY_CONTENT_FILTER, null)?.let { x -> ContentWarning.entries.find { it.name == x } }
-			?: if (prefs.getBoolean(KEY_DISABLE_NSFW_LEGACY, false)) ContentWarning.SAFE else ContentWarning.NSFW
+			?: when {
+				!prefs.contains(KEY_DISABLE_NSFW_LEGACY) -> ContentWarning.MIXED
+				prefs.getBoolean(KEY_DISABLE_NSFW_LEGACY, true) -> ContentWarning.SAFE
+				else -> ContentWarning.NSFW
+			}
 		set(value) = prefs.edit {
 			putString(KEY_CONTENT_FILTER, value.name)
 			if (value != ContentWarning.NSFW) remove(KEY_HOME_HERO_SNAPSHOT)

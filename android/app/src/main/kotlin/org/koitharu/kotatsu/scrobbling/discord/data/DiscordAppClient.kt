@@ -14,7 +14,9 @@ import android.os.RemoteException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
+import android.os.SystemClock
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,12 +24,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.koitharu.kotatsu.core.logs.breadcrumb
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
-import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,12 +53,12 @@ private const val READY_TIMEOUT = 20_000L // the Discord app may have to start f
 @Singleton
 class DiscordAppClient @Inject constructor(
 	@ApplicationContext private val context: Context,
+	private val settings: org.koitharu.kotatsu.core.prefs.AppSettings,
 ) {
 
 	private val mutex = Mutex()
 	private var session: Session? = null
 	private var owner: Any? = null
-	private var isRefused = false
 
 	enum class Status { CONNECTION, REJECTED, SENT, ACKNOWLEDGED }
 	private val _status = MutableStateFlow<Status?>(null)
@@ -74,53 +74,129 @@ class DiscordAppClient @Inject constructor(
 	val isInstalled: Boolean
 		get() = runCatching { context.packageManager.getPackageInfo(DISCORD_PACKAGE, 0) }.isSuccess
 
-	/**
-	 * Shows [activity] until the same [owner] calls [clear] or another one takes over. Returns a job
-	 * that ends when the Discord app drops the status, or null if it couldn't be shown.
-	 */
-	suspend fun setActivity(owner: Any, activity: JSONObject): Job? = mutex.withLock {
-		if (this.owner !== owner) {
+	private val recovery = RpcRecovery()
+	private var worker: Job? = null
+	private val _events = MutableStateFlow<List<String>>(emptyList())
+	val events = _events.asStateFlow()
+
+	private fun record(event: String) {
+		val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+		_events.value = (listOf("$time  $event") + _events.value).take(20)
+	}
+
+	private fun allowed() = settings.isDiscordRpcEnabled && !settings.inPrivateSpace && !settings.isIncognitoModeEnabled
+
+	/** The caller owns this job. A newer activity supersedes all retries for the old one. */
+	suspend fun maintain(owner: Any, activity: JSONObject) {
+		val job = currentCoroutineContext().job
+		mutex.withLock {
+			currentCoroutineContext().ensureActive()
+			worker?.cancel()
+			worker = job
 			this.owner = owner
-			isRefused = false
 		}
-		// a new chapter cancels the update before it, which must not start a slow connection over
-		withContext(NonCancellable) { connect() }
-		currentCoroutineContext().ensureActive()
-		session?.run {
-			setActivity(activity)
-			breadcrumb(TAG) { "Status sent to the Discord app" }
-			lost
-		}
-	}
-
-	suspend fun clear(owner: Any): Unit = mutex.withLock {
-		if (this.owner === owner) {
-			this.owner = null
-			closeSession()
-		}
-	}
-
-
-	private suspend fun connect() {
-		if (session?.lost?.isActive == true || isRefused) return
-		closeSession()
-		val answers = findServices().map { service ->
-			val newSession = Session(service.applicationInfo.uid)
-			session = newSession
-			val answer = runCatchingCancellable {
-				withTimeoutOrNull(READY_TIMEOUT) { newSession.open(ComponentName(service.packageName, service.name)) }
-			}.onFailure { it.printStackTraceDebug() }.getOrNull()
-			breadcrumb(TAG) { "${service.packageName} answered: $answer" }
-			if (answer == "READY") {
-				_status.value = null
+		while (true) {
+			currentCoroutineContext().ensureActive()
+			if (!allowed()) {
+				clear(owner)
 				return
 			}
-			closeSession()
-			answer
+			delay(recovery.next - SystemClock.elapsedRealtime())
+			val active = mutex.withLock {
+				currentCoroutineContext().ensureActive()
+				if (worker !== job) return
+				if (!allowed()) {
+					closeSession()
+					record("Sharing disabled")
+					_status.value = null
+					return
+				}
+				try {
+					val current = session?.takeIf { it.lost.isActive } ?: connect()
+					currentCoroutineContext().ensureActive()
+					if (!allowed()) {
+						closeSession()
+						_status.value = null
+						record("Sharing disabled")
+						return
+					}
+					recovery.sent(SystemClock.elapsedRealtime())
+					_status.value = Status.SENT
+					val started = activity.optJSONObject("timestamps")?.optLong("start") ?: 0L
+					val age = if (started > 0) " · timer ${(System.currentTimeMillis() - started).coerceAtLeast(0L) / 1000}s" else ""
+					record("Activity sent$age")
+					val response = withTimeoutOrNull(20_000L) { current.send(activity) }
+						?: throw RpcFailure("No acknowledgement within 20s")
+					if (response != "OK") throw RpcFailure(response)
+					recovery.acknowledged()
+					_status.value = Status.ACKNOWLEDGED
+					record("Discord acknowledged · ${current.receipt}")
+					current
+				} catch (cancel: kotlinx.coroutines.CancellationException) {
+					throw cancel
+				} catch (failure: Exception) {
+					retry((failure as? RpcFailure)?.message ?: "Transport error · ${failure.javaClass.simpleName}")
+					null
+				}
+			} ?: continue
+			if (!active.policy.awaitLoss(active.lost, ::allowed)) {
+				clear(owner)
+				return
+			}
+			mutex.withLock {
+				if (worker !== job) return
+				retry(active.failure ?: "Discord connection closed")
+			}
 		}
-		_status.value = if ("ERROR" in answers) Status.REJECTED else Status.CONNECTION
-		// asking again gets the same answer until the reader is reopened
-		isRefused = answers.isNotEmpty() && answers.all { it == "ERROR" }
+	}
+
+	private class RpcFailure(reason: String) : Exception(reason)
+
+	private fun retry(reason: String) {
+		closeSession()
+		val rejected = reason.startsWith("Rejected")
+		_status.value = if (rejected) Status.REJECTED else Status.CONNECTION
+		val wait = recovery.failed(SystemClock.elapsedRealtime(), rejected, reason.contains("rate limit"))
+		record("$reason · retry in ${(wait + 999) / 1000}s")
+	}
+
+	suspend fun clear(owner: Any? = null): Unit = mutex.withLock {
+		if (owner == null || this.owner === owner) {
+			val running = worker
+			this.owner = null
+			worker = null
+			closeSession()
+			_status.value = null
+			record("Activity cleared")
+			running?.cancel()
+		}
+	}
+
+	private suspend fun connect(): Session {
+		closeSession()
+		val services = findServices()
+		if (services.isEmpty()) throw RpcFailure("Discord service unavailable")
+		for (service in services) {
+			val candidate = Session(service.applicationInfo.uid)
+			session = candidate
+			record("Connecting to Discord")
+			val result = try {
+				withTimeoutOrNull(READY_TIMEOUT) {
+					candidate.open(ComponentName(service.packageName, service.name)) ?: "Service did not open"
+				} ?: "Connection timed out"
+			} catch (cancel: kotlinx.coroutines.CancellationException) {
+				closeSession()
+				throw cancel
+			}
+			if (result == "READY") {
+				record("Discord ready")
+				return candidate
+			}
+			closeSession()
+			if (result.startsWith("Rejected")) throw RpcFailure(result)
+			if (service == services.last()) throw RpcFailure(result)
+		}
+		throw RpcFailure("No connection")
 	}
 
 	private fun closeSession() {
@@ -135,10 +211,30 @@ class DiscordAppClient @Inject constructor(
 
 	private inner class Session(private val discordUid: Int) : Binder(), ServiceConnection {
 
+		val policy = RpcSessionPolicy()
+		@Volatile var receipt = "receipt only"
+			private set
+		@Volatile var failure: String? = null
+			private set
+		@Volatile private var latestNonce: String? = null
 		private val service = CompletableDeferred<IBinder?>()
 		private val answer = CompletableDeferred<String?>()
 		private var connection: IBinder? = null
-		@Volatile private var activityNonce: String? = null
+		@Volatile private var pending: Pair<String, CompletableDeferred<String>>? = null
+
+		suspend fun send(activity: JSONObject): String {
+			val result = CompletableDeferred<String>()
+			val nonce = UUID.randomUUID().toString()
+			latestNonce = nonce
+			pending = nonce to result
+			try {
+				if (!lost.isActive) throw RpcFailure(failure ?: "Disconnected before send")
+				setActivity(activity, nonce)
+				return result.await()
+			} finally {
+				pending = null
+			}
+		}
 
 		/** Ends when the connection does. */
 		val lost = Job()
@@ -157,13 +253,8 @@ class DiscordAppClient @Inject constructor(
 			return answer.await()
 		}
 
-		fun setActivity(activity: JSONObject?) {
+		private fun setActivity(activity: JSONObject?, nonce: String = UUID.randomUUID().toString()) {
 			val args = JSONObject().put("pid", Process.myPid()).put("activity", activity ?: JSONObject.NULL)
-			val nonce = UUID.randomUUID().toString()
-			if (activity != null) {
-				activityNonce = nonce
-				_status.value = Status.SENT
-			}
 			val frame = JSONObject().put("cmd", "SET_ACTIVITY").put("args", args).put("nonce", nonce)
 			connection?.call(CONNECTION, FIRST_CALL) { writeString(frame.toString()) }
 		}
@@ -180,6 +271,7 @@ class DiscordAppClient @Inject constructor(
 
 		private fun onLost() {
 			lost.complete()
+			pending?.second?.complete(failure ?: "Disconnected during update")
 			service.complete(null)
 			answer.complete(null)
 		}
@@ -204,23 +296,33 @@ class DiscordAppClient @Inject constructor(
 			if (code == FIRST_CALL) {
 				val message = runCatching { JSONObject(data.readString().orEmpty()) }.getOrNull()
 				val event = message?.optString("evt")
-				val isUpdate = message != null && message.optString("nonce") == activityNonce
-				if (org.koitharu.kotatsu.BuildConfig.DEBUG) {
-					// Never log the payload, user identity or reading history.
-					val status = when {
-						event == "ERROR" -> "RPC rejected"
-						event == "READY" -> "RPC ready"
-						isUpdate && message?.optString("cmd") == "SET_ACTIVITY" -> "Activity acknowledged"
-						else -> "RPC event"
+				val request = pending
+				val matches = request != null && message?.optString("nonce") == request.first
+				when {
+					event == "ERROR" -> {
+						val dataObject = message?.optJSONObject("data")
+						val code = dataObject?.optInt("code", -1) ?: -1
+						val limited = dataObject?.optString("message")?.contains("rate limit", ignoreCase = true) == true
+						// Do not keep Discord's raw message. It may echo activity or account data.
+						val reason = "Rejected" + (if (code >= 0) " ($code)" else "") +
+							(if (limited) " · rate limit" else "")
+						if (!answer.isCompleted) answer.complete(reason)
+						else if (policy.appliesToSession(if (message.isNull("nonce")) null else message.optString("nonce"), latestNonce)) {
+							failure = reason
+							onLost()
+						}
 					}
-					android.util.Log.d("YugenRPC", status)
+					event == "READY" -> answer.complete("READY")
+					matches && message?.optString("cmd") == "SET_ACTIVITY" -> {
+						val result = message.optJSONObject("data")
+						receipt = when {
+							result == null -> "receipt only"
+							result.has("details") || result.has("state") -> "activity returned"
+							else -> "no activity fields"
+						}
+						request?.second?.complete("OK")
+					}
 				}
-				if (event == "ERROR" && (isUpdate || !answer.isCompleted)) {
-					_status.value = Status.REJECTED
-				} else if (isUpdate && message?.optString("cmd") == "SET_ACTIVITY") {
-					_status.value = Status.ACKNOWLEDGED
-				}
-				if (event == "READY" || event == "ERROR") answer.complete(event)
 			} else {
 				breadcrumb(TAG) { "Discord app closed the connection" }
 				onLost()

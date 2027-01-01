@@ -653,7 +653,6 @@ class ReaderActivity :
             scrollTimer.onUserInteraction()
         }
         idlingDetector.onUserInteraction()
-        viewModel.presenceWindow.interact()
     }
 
     internal val speechWebtoon get() = readerManager.currentReader is org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonReaderFragment

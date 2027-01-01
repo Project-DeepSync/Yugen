@@ -7,6 +7,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.2.0-patch.4] - 2027-01-01
+
+### Discord Rich Presence
+
+- Keep reading activity active while the reader is visible, even when you haven’t turned a page for several minutes.
+- Keep the reading timer through chapter reloads and reconnects. Yugen now waits for a connection failure before retrying instead of periodically resending the same activity.
+- Show playback progress for videos with a known duration and adjust it when you seek or change speed.
+- Check recent connection events and retry times in **Settings → Services → Discord Rich Presence → RPC diagnostics**. Acknowledgements confirm receipt by Discord. Visibility to friends can still vary.
+
+### Getting started
+
+- New installations start with adult content disabled. Existing saved preferences are preserved.
+- An empty Home screen now explains how to get started and links to extensions for your current mode.
+- A new onboarding tour covers Home, Explore, switching modes, offline reading, plugins and Community.
+
 ## [0.2.0-patch.3] - 2026-12-30
 
 ### Catalogue and Explore
